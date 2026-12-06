@@ -27,7 +27,7 @@ case "$1" in
     # logi ei kasva lõputult
     [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1000000 ] && mv -f "$LOG" "$LOG.1"
     cd "$APP" || exit 1
-    PORT="$PORT" DATA_DIR="$VAR/data" nohup "$NODE" server.js >> "$LOG" 2>&1 &
+    LOG_FILE="$LOG" PORT="$PORT" DATA_DIR="$VAR/data" nohup "$NODE" server.js >> "$LOG" 2>&1 &
     echo $! > "$PIDF"
     sleep 1
     running || exit 1

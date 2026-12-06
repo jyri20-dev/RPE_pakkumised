@@ -12,14 +12,17 @@ RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NA
 
    Kui ühes kirjavahetuses on mitu hanget, tehakse igaühe jaoks eraldi pakkumine.
 2. **Kliendi kululoend (.xlsx).** Kollasega märgitud read loetakse pakkumise ridadeks. Hiljem saad sama faili alla laadida nii, et ühikhinnad ja maksumused on sisse kirjutatud.
-3. **Eritingimused (.docx) ja .txt** loetakse tekstina, näiteks sulgemise kestuse ja ümbersõidu pikkuse leidmiseks. PDF-ist kopeeri vajalik lõik eraldi tekstikasti.
-4. **Arvutus.** Rea 70901 summa koosneb vahendite rendist (kogus × kuud × kuuhind), paigaldusest, demontaažist, hooldustest, sõiduajast, transpordist (km), LK-projektist, kooskõlastusest, infotahvlitest ja juurdehindlusest.
-5. **Väljund:**
+3. **Word (.docx), PDF ja .txt** loetakse tekstina. Neist leitakse näiteks sulgemise kestus, ümbersõidu pikkus ja teed, jalakäijate ja ühistranspordi nõuded ning liikluskorralduse peatükk. Joonist (DWG) ja skaneeritud PDF-i ei loeta.
+4. **Küsimused kliendile.** Küsimused koostatakse puuduva info ja vastuolude põhjal. Näiteks kui kululoendis on tähiseid 23 tk ja projektis 21 tk, tehakse selle kohta küsimus. Küsimuste kirja saab Outlooki kleepida.
+5. **Logi.** Iga analüüs salvestatakse: näha on etapid, loetud failid, leitud ja puuduv info ning vead. „Kopeeri logi“ annab teksti, mida saab edasi saata. Logi lehel on ka serveri logi.
+6. **Tehisaru (valikuline).** Kui lisad seadetes Anthropic API võtme, loeb Claude kirja ja kõik manused läbi (PDF-id saadetakse otse). Seejärel täidab ta väljad, soovitab vahendid ja koostab küsimused. Võti on ainult NAS-is. Kui tehisaru analüüs ebaõnnestub, kasutatakse reegleid.
+7. **Arvutus.** Rea 70901 summa koosneb vahendite rendist (kogus × kuud × kuuhind), paigaldusest, demontaažist, hooldustest, sõiduajast, transpordist (km), LK-projektist, kooskõlastusest, infotahvlitest ja juurdehindlusest.
+8. **Väljund:**
    - kaaskiri kopeeritakse Outlooki koos tabeliga, avaneb e-kirjana või prinditakse PDF-iks;
    - kliendi kululoend tuleb tagasi täidetud kujul;
    - kululoendi saab alla laadida ka CSV-na.
-6. **Pakkumiste nimekiri** staatustega mustand, saadetud, võidetud ja kaotatud. Seal on otsing ja koopia tegemine.
-7. **Hinnakiri ja seaded** on ühised kõigile pakkumistele. Rakendusele saab panna ka parooli.
+9. **Pakkumiste nimekiri** staatustega mustand, saadetud, võidetud ja kaotatud. Seal on otsing ja koopia tegemine.
+10. **Hinnakiri ja seaded** on ühised kõigile pakkumistele. Rakendusele saab panna ka parooli.
 
 Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine, mitte tehisintellekt.
 

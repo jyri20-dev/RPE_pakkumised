@@ -16,9 +16,14 @@ const PRICES_FILE = path.join(DATA_DIR, 'hinnakiri.json');
 const SEED = require('./seed.js');
 const { analyse, analyseDoc } = require('./lib/parse');
 const { parseKululoend, fillKululoend, docxText } = require('./lib/office');
+const { pdfText } = require('./lib/pdf');
+const { questions } = require('./lib/questions');
+const { aiAnalyse, mergeAi } = require('./lib/ai');
+const { makeLog } = require('./lib/log');
 const FILES_DIR = path.join(DATA_DIR, 'failid');
 
 for (const d of [DATA_DIR, OFFERS_DIR, TRASH_DIR, FILES_DIR]) fs.mkdirSync(d, { recursive: true });
+const log = makeLog(DATA_DIR);
 
 // ---------- failid ----------
 function readJSON(file, fallback) {
@@ -71,8 +76,8 @@ function authed(req) {
 }
 function publicSettings() {
   const s = readJSON(SETTINGS_FILE, {});
-  const out = Object.assign({}, s); delete out.pw;
-  out.hasPassword = !!s.pw;
+  const out = Object.assign({}, s); delete out.pw; delete out.ai_key;
+  out.hasPassword = !!s.pw; out.hasAiKey = !!s.ai_key;
   return out;
 }
 
@@ -126,7 +131,9 @@ async function api(req, res, parts) {
     if (method === 'GET') return send(res, 200, publicSettings());
     if (method === 'PUT') {
       const b = await readBody(req); const s = readJSON(SETTINGS_FILE, {});
-      for (const k of ['firma', 'allkiri', 'km', 'kehtivus', 'tingimused', 'baas', 'ei_sisalda', 'domeen']) if (k in b) s[k] = b[k];
+      for (const k of ['firma', 'allkiri', 'km', 'kehtivus', 'tingimused', 'baas', 'ei_sisalda', 'domeen', 'ai_on', 'ai_model']) if (k in b) s[k] = b[k];
+      if (typeof b.ai_key === 'string' && b.ai_key.trim()) s.ai_key = b.ai_key.trim();
+      if (b.ai_key_remove) delete s.ai_key;
       if (b.newPassword !== undefined) {
         if (s.pw && !checkPw(b.oldPassword, s)) return send(res, 403, { error: 'Praegune parool on vale' });
         if (b.newPassword) s.pw = hashPw(b.newPassword); else delete s.pw;
@@ -139,32 +146,93 @@ async function api(req, res, parts) {
   if (parts[0] === 'parsi' && method === 'POST') {
     const b = await readBody(req);
     const st = readJSON(SETTINGS_FILE, {});
-    const groups = analyse(String(b.text || ''), { ownDomain: st.domeen || 'rpe.ee' });
+    const prices = readJSON(PRICES_FILE, []);
+    const etapid = []; const t0 = Date.now();
+    const step = (etapp, fn) => { const t = Date.now(); try { const r = fn(); etapid.push({ etapp, ok: true, ms: Date.now() - t }); return r; } catch (e) { etapid.push({ etapp, ok: false, ms: Date.now() - t, viga: e.message }); console.error('[parsi]', etapp, e); return null; } };
+    const text = String(b.text || '');
+    const groups = step('E-kirja lahtilugemine', () => analyse(text, { ownDomain: st.domeen || 'rpe.ee' })) || [{ rh: '', found: ['E-kirja lugemine ebaõnnestus'], sentences: [], links: [], la: 'Töömaa tähistus' }];
     const files = [];
     for (const f of (b.files || []).slice(0, 20)) {
       const name = String(f.name || 'fail'); const buf = Buffer.from(String(f.data || ''), 'base64');
       const ext = path.extname(name).toLowerCase();
-      const r = { name, kind: 'muu' };
-      try {
+      const r = { name, kind: 'muu', bytes: buf.length };
+      step('Fail: ' + name, () => {
         if (ext === '.xlsx' || ext === '.xlsm') {
           const k = parseKululoend(buf);
           if (k) { const fileId = crypto.randomBytes(8).toString('hex'); fs.writeFileSync(path.join(FILES_DIR, fileId + '.xlsx'), buf); Object.assign(r, { kind: 'kululoend', fileId, kl: k }); }
-          else r.note = 'Exceli failist ei leitud kollaseid kululoendi ridu.';
-        } else if (ext === '.docx') { Object.assign(r, { kind: 'doc', doc: analyseDoc(docxText(buf)) }); }
-        else if (ext === '.txt' || ext === '.eml' || ext === '.md') { Object.assign(r, { kind: 'doc', doc: analyseDoc(buf.toString('utf8')) }); }
-        else r.note = ext === '.pdf' ? 'PDF-i ei loe – kopeeri vajalik lõik (nt liikluskorralduse peatükk) tekstikasti.' : ext === '.dwg' ? 'Joonist (DWG) ei loe – vaata AutoCADis.' : 'Seda failitüüpi ei loe.';
-      } catch (e) { r.note = 'Faili lugemine ebaõnnestus: ' + e.message; }
-      // pakkumine, kuhu fail tõenäoliselt kuulub
-      const hay = (name + ' ' + (r.kl ? r.kl.title : '') + ' ' + (r.doc ? r.doc.text.slice(0, 3000) : '')).toLowerCase();
+          else r.note = 'Exceli failist ei leitud kollaseid kululoendi ridu (päis „Artikli nr“ ja kollane täide).';
+        } else if (ext === '.docx') Object.assign(r, { kind: 'doc', doc: analyseDoc(docxText(buf)) });
+        else if (ext === '.pdf') {
+          const t = pdfText(buf);
+          if (t.replace(/\s/g, '').length < 50) r.note = 'PDF-ist ei saanud teksti (tõenäoliselt skaneeritud pilt).';
+          else Object.assign(r, { kind: 'doc', doc: analyseDoc(t) });
+          r.pdfBase64 = buf.length < 25e6 ? buf.toString('base64') : null;
+        } else if (['.txt', '.eml', '.md', '.csv'].includes(ext)) Object.assign(r, { kind: 'doc', doc: analyseDoc(buf.toString('utf8')) });
+        else r.note = ext === '.dwg' ? 'Joonist (DWG) ei loe – vaata AutoCADis.' : 'Seda failitüüpi ei loe.';
+        if (r.doc) r.note = `Loetud ${r.doc.text.length} märki teksti${r.doc.lk ? ', leitud liikluskorralduse peatükk' : ''}.`;
+      });
+      files.push(r);
+    }
+    if (String(b.extra || '').trim()) files.push({ name: 'Kleebitud tekst', kind: 'doc', doc: analyseDoc(String(b.extra)) });
+
+    // Tehisaru
+    let aiInfo = { kasutatud: false };
+    if (st.ai_key && st.ai_on && b.ai !== false) {
+      const a = await aiAnalyse({ key: st.ai_key, model: st.ai_model, text, files, prices });
+      aiInfo = { kasutatud: true, ok: a.ok, viga: a.error, mudel: a.model || st.ai_model, ms: a.ms, tokenid: a.usage, vastus: a.raw };
+      etapid.push({ etapp: 'Tehisaru analüüs', ok: a.ok, ms: a.ms, viga: a.error });
+      if (a.ok) step('Tehisaru tulemuse liitmine', () => mergeAi(groups, a.data, prices));
+    }
+    for (const f of files) delete f.pdfBase64;
+
+    // Fail → pakkumine
+    groups.forEach(g => { g.sentences = g.sentences || []; g.links = g.links || []; g.found = g.found || []; });
+    for (const r of files) {
+      const hay = (r.name + ' ' + (r.kl ? r.kl.title : '') + ' ' + (r.doc ? r.doc.text.slice(0, 5000) : '')).toLowerCase();
       r.guess = 0;
       groups.forEach((g, i) => {
         const keys = [g.rh, ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s*\(\d+\))/g) || []), ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s+sil)/g) || [])].filter(Boolean);
         if (keys.some(k => hay.includes(String(k).toLowerCase()))) r.guess = i;
       });
-      files.push(r);
     }
-    if (b.extra) files.push({ name: 'Kleebitud tekst', kind: 'doc', doc: analyseDoc(String(b.extra)), guess: 0 });
-    return send(res, 200, { groups, files });
+    // Dokumentidest leitud info täiendab e-kirja (kui tehisaru seda juba ei andnud)
+    groups.forEach((g, i) => {
+      const docs = files.filter(f => f.guess === i && f.doc).map(f => f.doc);
+      if (!g.sulg) { const d = docs.find(x => x.sulg); if (d) g.sulg = d.sulg; }
+      if (!g.ymbersoit_km) { const d = docs.find(x => x.ymbersoit_km); if (d) g.ymbersoit_km = d.ymbersoit_km; }
+      if (!g.ai && (!g.la || g.la === 'Töömaa tähistus')) { const d = docs.find(x => x.la); if (d) g.la = d.la; }
+      if (!g.nm) { const d = docs.find(x => x.nm); if (d) g.nm = d.nm; }
+      if (g.sulg) g.found = g.found.filter(f => !/sulgemise/.test(f));
+    });
+    groups.forEach((g, i) => {
+      g.kysimused = step('Küsimused ' + (g.rh || i + 1), () => {
+        const rule = questions(g, files.filter(f => f.guess === i));
+        const ai = (g.ai && g.ai.kysimused) || [];
+        return ai.length ? [...ai, ...rule.filter(r => !ai.some(a => a.slice(0, 25) === r.slice(0, 25)))] : rule;
+      }) || [];
+    });
+    const kokkuvote = `${groups.length} päring(ut): ${groups.map(g => (g.rh ? 'RH ' + g.rh : 'nr puudub') + ' ' + String(g.nm || '').slice(0, 50)).join('; ')}`;
+    const logId = log.write({
+      kokkuvote, kestus_ms: Date.now() - t0, etapid, ai: aiInfo,
+      sisend: { kirja_pikkus: text.length, kiri: text.slice(0, 20000), failid: files.map(f => ({ nimi: f.name, liik: f.kind, baite: f.bytes, markus: f.note || '', tekst: f.doc ? f.doc.text.slice(0, 6000) : undefined, read: f.kl ? f.kl.rows : undefined })) },
+      tulemus: groups.map(g => ({ rh: g.rh, nm: g.nm, kl: g.kl, ki: g.ki, email: g.email, tl: g.tl, dl: g.dl, ku: g.ku, sulg: g.sulg, la: g.la, puudu: g.found.filter(f => /^Ei leidnud/.test(f)), kysimused: g.kysimused, ai: g.ai }))
+    });
+    return send(res, 200, { groups, files, logId, ai: { kasutatud: aiInfo.kasutatud, ok: aiInfo.ok, viga: aiInfo.viga } });
+  }
+  if (parts[0] === 'ai-test' && method === 'POST') {
+    const st = readJSON(SETTINGS_FILE, {});
+    if (!st.ai_key) return send(res, 400, { error: 'API võti puudub' });
+    const a = await aiAnalyse({ key: st.ai_key, model: st.ai_model, text: 'Test: vasta {"paringud":[]}', files: [], prices: [] });
+    return send(res, a.ok ? 200 : 502, a.ok ? { ok: true, mudel: a.model, ms: a.ms } : { error: a.error });
+  }
+  if (parts[0] === 'logi') {
+    if (parts[1] === 'server') {
+      const lf = process.env.LOG_FILE;
+      let t = ''; try { t = lf ? fs.readFileSync(lf, 'utf8') : ''; } catch (e) { t = 'Logifaili ei saa lugeda: ' + e.message; }
+      return send(res, 200, { tekst: t.split('\n').slice(-300).join('\n') || '(logi on tühi või puudub)' });
+    }
+    if (parts[1]) { const r = log.get(parts[1]); return r ? send(res, 200, r) : send(res, 404, { error: 'Logi ei leitud' }); }
+    return send(res, 200, log.list());
   }
   if (parts[0] === 'hinnakiri') {
     if (method === 'GET') return send(res, 200, readJSON(PRICES_FILE, []));
@@ -213,7 +281,7 @@ async function api(req, res, parts) {
   }
   if (parts[0] === 'varukoopia' && method === 'GET') {
     res.setHeader('Content-Disposition', `attachment; filename="rpe-pakkumised-${new Date().toISOString().slice(0, 10)}.json"`);
-    const s = readJSON(SETTINGS_FILE, {}); delete s.pw;
+    const s = readJSON(SETTINGS_FILE, {}); delete s.pw; delete s.ai_key;
     return send(res, 200, { versioon: 1, seaded: s, hinnakiri: readJSON(PRICES_FILE, []), pakkumised: listOffers() });
   }
   return send(res, 404, { error: 'Tundmatu päring' });
@@ -226,8 +294,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Keelatud', 'text/plain');
     return serveStatic(req, res, u.pathname);
   } catch (e) {
-    console.error(e);
+    console.error(new Date().toISOString(), req.method, req.url, e);
     send(res, 500, { error: 'Serveri viga: ' + e.message });
   }
 });
+process.on('uncaughtException', e => console.error(new Date().toISOString(), 'uncaughtException', e));
+process.on('unhandledRejection', e => console.error(new Date().toISOString(), 'unhandledRejection', e));
 server.listen(PORT, () => console.log(`RPE Pakkumised töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));
