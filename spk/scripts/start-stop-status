@@ -5,7 +5,7 @@ APP="/var/packages/$PKG/target"
 VAR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
 PIDF="$VAR/rpe.pid"
 LOG="$VAR/rpe.log"
-PORT=8095
+PORT=8573
 [ -f "$VAR/port" ] && PORT="$(cat "$VAR/port")"
 
 find_node() {

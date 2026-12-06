@@ -6,7 +6,7 @@
       "desc": "Hinnapakkumiste koostaja",
       "icon": "images/icon_{0}.png",
       "protocol": "http",
-      "port": "8095",
+      "port": "8573",
       "url": "/",
       "allUsers": true,
       "grantPrivilege": "all",

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const PORT = parseInt(process.env.PORT || '8095', 10);
+const PORT = parseInt(process.env.PORT || '8573', 10);
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const OFFERS_DIR = path.join(DATA_DIR, 'pakkumised');

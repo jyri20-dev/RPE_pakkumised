@@ -3,8 +3,8 @@ WORKDIR /app
 COPY package.json server.js seed.js ./
 COPY lib ./lib
 COPY public ./public
-ENV PORT=8095 DATA_DIR=/data
+ENV PORT=8573 DATA_DIR=/data
 VOLUME /data
-EXPOSE 8095
+EXPOSE 8573
 USER node
 CMD ["node", "server.js"]

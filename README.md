@@ -28,7 +28,7 @@ Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine, mitte
 1. **Package Center → Node.js v20**: paigalda, kui see puudub.
 2. Laadi alla `RPEPakkumised-*.spk`. Selle leiad GitHubi **Actions → SPK pakett → Artifacts** alt või **Releases** alt. Paketi saad ehitada ka ise käsuga `sh build-spk.sh`.
 3. **Package Center → Manual Install (Käsitsi paigaldamine)** → vali .spk fail. Kinnita hoiatus kolmanda osapoole paketi kohta.
-4. Ava `http://<NAS-i-IP>:8095` või DSM-i peamenüüst **RPE Pakkumised**.
+4. Ava `http://<NAS-i-IP>:8573` või DSM-i peamenüüst **RPE Pakkumised**.
 5. Ava **Seaded** ja määra parool. Seejärel täida **Hinnakiri**.
 
 Andmed asuvad kaustas `/var/packages/RPEPakkumised/var/data`. Need säilivad uuendamisel. Varukoopia saad alla laadida lehelt **Seaded → Varukoopia**.
@@ -44,7 +44,7 @@ docker compose up -d --build
 ## Arendus
 
 ```
-node server.js          # http://localhost:8095, andmed ./data
+node server.js          # http://localhost:8573, andmed ./data
 node test/run.js        # e-kirja lahtilugemise test
 sh build-spk.sh         # dist/RPEPakkumised-<versioon>.spk
 ```
