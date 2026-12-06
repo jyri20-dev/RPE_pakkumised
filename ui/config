@@ -1,0 +1,16 @@
+{
+  ".url": {
+    "SYNO.SDS.RPEPakkumised": {
+      "type": "url",
+      "title": "RPE Pakkumised",
+      "desc": "Hinnapakkumiste koostaja",
+      "icon": "images/icon_{0}.png",
+      "protocol": "http",
+      "port": "8095",
+      "url": "/",
+      "allUsers": true,
+      "grantPrivilege": "all",
+      "advanceGrantPrivilege": true
+    }
+  }
+}

@@ -1,0 +1,28 @@
+name: SPK pakett
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Testid
+        run: node test/run.js
+      - name: Ehita SPK
+        run: sh build-spk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RPEPakkumised-spk
+          path: dist/*.spk
+      - name: Release (ainult v* sildi korral)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.spk

@@ -1,0 +1,10 @@
+# Varuvariant Synology Container Manageri jaoks (kui SPK-d ei soovi kasutada)
+services:
+  rpe-pakkumised:
+    build: .
+    container_name: rpe-pakkumised
+    ports:
+      - "8095:8095"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

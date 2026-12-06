@@ -1,0 +1,99 @@
+/* RPE Pakkumised – asfalt, liiklusmärgi kollane, signaalpunane */
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ee,#16181b);--card:light-dark(#fff,#1f2226);--ink:light-dark(#1b1d20,#ecebe6);--mut:light-dark(#62666d,#a3a7ad);--line:light-dark(#dcdad3,#33373d);--asf:#23262b;--yel:#ffc400;--red:light-dark(#c4221c,#ff6b5f);--grn:light-dark(#1d7a3a,#5fd28a);--in:light-dark(#fbfaf7,#181a1e);--hd:"Barlow Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--hd);font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:22px;margin-bottom:12px}
+a{color:inherit}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:42px;width:100%}
+textarea{resize:vertical}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:#c99a00;vertical-align:middle}
+:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+button,.btn{min-height:42px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.pri,.btn.pri{background:var(--yel);border-color:#c99a00;color:#1b1d20}
+button.dang{color:var(--red)}
+button.x{min-width:40px;padding:0;color:var(--red);border-color:transparent;background:none}
+button.link{background:none;border:0;color:#c9c7bf;min-height:auto;padding:4px 8px}
+.pad{padding:24px max(4vw,16px)}
+
+.top{background:var(--asf);color:#f4f2ea;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:14px max(4vw,16px) 22px;position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(-45deg,var(--yel) 0 16px,#1b1d20 16px 32px)}
+.brand{font-family:var(--hd);font-size:26px;text-decoration:none;color:#f4f2ea}.brand b{color:var(--yel)}
+nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+nav a{color:#c9c7bf;text-decoration:none;padding:8px 12px;border-radius:6px;font-weight:600}
+nav a.on{background:#3a3e45;color:#fff}
+
+.wrap{max-width:1360px;margin:0 auto;padding:24px max(4vw,16px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{flex:1}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mut);font-weight:500}
+label>input,label>select,label>textarea{margin-top:4px}
+label.ck{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px}
+.hint{font-size:14px;color:var(--mut);margin:2px 0 12px}
+
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;text-align:left;color:var(--mut);font-weight:600;padding:6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td input,td select{min-height:38px;padding:5px 8px}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.w-q{width:84px}.w-p{width:110px}.w-a{width:90px}
+.zero{border-color:var(--red)!important}
+.scroll{overflow-x:auto}
+
+/* nimekiri */
+.list tbody tr{cursor:pointer}
+.list tbody tr:hover{background:light-dark(#faf6e4,#262a2f)}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px;white-space:nowrap}
+.b-mustand{background:light-dark(#eceae4,#33373d)}
+.b-saadetud{background:light-dark(#fff1bf,#4a3d0c);color:light-dark(#6b5200,#ffd95e)}
+.b-voidetud{background:light-dark(#d9f1df,#173a22);color:var(--grn)}
+.b-kaotatud{background:light-dark(#f8dcda,#4a1c19);color:var(--red)}
+.late{color:var(--red);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;padding:4px 12px;border-radius:20px;font-weight:500}
+.chips button.on{background:var(--asf);color:#fff;border-color:var(--asf)}
+.tpls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:12px}
+.tpls button{min-height:64px;justify-content:flex-start;text-align:left}
+.empty{padding:32px;text-align:center;color:var(--mut)}
+
+/* redaktor */
+.ed{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px}
+.side{position:sticky;top:12px;align-self:start}
+.tot{background:var(--asf);color:#f4f2ea;border-radius:10px;padding:20px;margin-bottom:18px}
+.tot small{display:block;color:#bdbbb3;font-size:14px}
+.big{font-family:var(--hd);font-weight:700;font-size:clamp(38px,5vw,54px);line-height:1;color:var(--yel);margin:6px 0 4px;white-space:nowrap}
+.brk{margin-top:14px;display:grid;gap:8px}
+.brk div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}
+.brk i{grid-column:1/-1;height:7px;background:#3a3e45;border-radius:4px;overflow:hidden;display:block}
+.brk i b{display:block;height:100%;background:var(--yel)}
+.warn{margin-top:12px;font-size:14px;color:#ffb3ad}
+.acts{display:grid;gap:8px}
+.saved{font-size:14px;color:var(--mut)}
+.edhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.edhead h1{flex:1 1 300px}
+.edhead select{width:auto}
+.paper{background:#fff;color:#1b1d20;border-radius:10px;border:1px solid var(--line);padding:clamp(18px,4vw,44px);max-width:860px}
+.paper table{font-size:14px;margin:12px 0}
+.paper th,.paper td{border:1px solid #ccc;padding:5px 7px;color:#1b1d20}
+.paper th{background:#f1efe8}
+.note{background:light-dark(#fff8db,#2d2810);border:1px solid light-dark(#efd77a,#5a4b12);border-radius:8px;padding:10px 12px}
+@media(max-width:900px){.ed{grid-template-columns:1fr}.side{position:static}}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--asf);color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.show{opacity:1}
+.login{max-width:380px;margin:60px auto}
+
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+
+/* Printimisel ainult kaaskiri */
+@media print{
+  body{background:#fff}
+  .top,.noprint,#toast{display:none!important}
+  .wrap{padding:0}
+  .paper{border:0;padding:0;max-width:none}
+}

@@ -1,0 +1,55 @@
+#!/bin/sh
+# RPE Pakkumised – käivitus/peatamine Synology DSM 7 all
+PKG="RPEPakkumised"
+APP="/var/packages/$PKG/target"
+VAR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+PIDF="$VAR/rpe.pid"
+LOG="$VAR/rpe.log"
+PORT=8095
+[ -f "$VAR/port" ] && PORT="$(cat "$VAR/port")"
+
+find_node() {
+  for n in /var/packages/Node.js_v22/target/usr/local/bin/node \
+           /var/packages/Node.js_v20/target/usr/local/bin/node \
+           /var/packages/Node.js_v18/target/usr/local/bin/node \
+           /usr/local/bin/node /usr/bin/node; do
+    [ -x "$n" ] && { echo "$n"; return 0; }
+  done
+  return 1
+}
+running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+
+case "$1" in
+  start)
+    running && exit 0
+    NODE="$(find_node)" || { echo "$(date) Node.js ei leitud – paigalda Package Centerist Node.js v20" >> "$LOG"; exit 1; }
+    mkdir -p "$VAR/data"
+    # logi ei kasva lõputult
+    [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1000000 ] && mv -f "$LOG" "$LOG.1"
+    cd "$APP" || exit 1
+    PORT="$PORT" DATA_DIR="$VAR/data" nohup "$NODE" server.js >> "$LOG" 2>&1 &
+    echo $! > "$PIDF"
+    sleep 1
+    running || exit 1
+    exit 0
+    ;;
+  stop)
+    if running; then
+      kill "$(cat "$PIDF")"
+      i=0; while running && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done
+      running && kill -9 "$(cat "$PIDF")"
+    fi
+    rm -f "$PIDF"
+    exit 0
+    ;;
+  status)
+    running && exit 0 || exit 3
+    ;;
+  log)
+    echo "$LOG"
+    exit 0
+    ;;
+  *)
+    exit 1
+    ;;
+esac
