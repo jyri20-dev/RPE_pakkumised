@@ -331,6 +331,7 @@ async function api(req, res, parts) {
     const aiState = S.ai ? (S.ai.ok ? (S.ai.osaline ? 'osaline' : 'ok') : 'viga') : 'valjas';
     res.setHeader('X-RPE-AI', aiState);
     A('Hanke ülevaade', `${info.viitenumber || ''} ${info.nimi || S.docs.length + ' faili'}`.trim());
+    if (b.fmt === 'vaade') { const V = require('./lib/hange-view'); const M = V.build(S); return send(res, 200, { mudel: M, tekst: V.toText(M), aiOlek: aiState, failid: S.docs.map(d => d.name), link: info.link || link || '' }); }
     if (b.fmt === 'json') { const o = Object.assign({}, S); delete o.allText; return send(res, 200, o); }
     const xl = b.fmt === 'xlsx';
     const fn = ('Hanke_ulevaade_' + (info.viitenumber || '') + '_' + (info.nimi || '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 90).replace(/[\s_.,-]+$/, '') + (xl ? '.xlsx' : '.pdf');

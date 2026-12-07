@@ -1917,22 +1917,39 @@ async function createBlankOffer(button) {
     button.disabled = false;
   }
 }
-let HANGE_PREFILL = '', HANGE_FILES = null;
+let HANGE_PREFILL = '', HANGE_FILES = null, HANGE_AUTO = false;
 // Hanke ülevaade: riigihangete registri link ja/või dokumendid → PDF või Excel (kohustused, mahud, tehnika, riskid, hinnaarvutus)
 function hangeView(prefill) {
   app.innerHTML = `<div class="wrap"><div class="phead"><h1>Hanke ülevaade</h1></div>
   <p class="hint lead">Kleebi riigihangete registri link või lisa hanke dokumendid. Rakendus loeb kõik failid (docx, pdf, xls, xlsx, odt, ZIP, hankepass) ja koostab ülevaate: tähtajad, kvalifikatsioon ja referentsid, kohustused, mahud ja sagedused, tehnika, raha ja riskid. Excelis on ka mahtude, masinate ja hinna arvutus.</p>
   <div class="card"><label>Riigihangete registri link või kogu kiri<textarea id="hg_link" rows="4" placeholder="https://riigihanked.riik.ee/rhr-web/#/procurement/…/general-info&#10;või kleebi siia kolleegi/tellija kiri koos lingiga – küsimus (nt „too välja kohustused ja masinad“) läheb ülevaatesse"></textarea></label>
     <div class="drop" id="hg_drop" style="margin-top:12px"><input type="file" id="hg_files" multiple accept=".zip,.docx,.pdf,.xls,.xlsx,.xlsm,.odt,.ods,.xml,.txt" aria-label="Hanke dokumendid"><p class="hint" style="margin:8px 0 0">või lohista hanke dokumendid / registrist alla laaditud ZIP siia (kui lisad failid, kasutatakse lingist ainult hanke andmeid)</p></div>
-    <div class="row" style="margin-top:14px;gap:10px;flex-wrap:wrap"><button class="pri" id="hg_pdf">Laadi PDF</button><button id="hg_xls">Laadi Excel</button>${SET.hasAiKey && SET.ai_on ? `<label class="ck"><input type="checkbox" id="hg_ai"${lsGet('rpe_hg_ai', true) !== false ? ' checked' : ''}>Täpne ülevaade tehisaruga (soovitatav)</label>` : '<span class="hint">Tehisaru pole sisse lülitatud – ülevaade tehakse reeglite järgi (Seaded → Tehisaru).</span>'}<span class="saved" id="hg_st" role="status" aria-live="polite"></span></div>
-    <p class="hint">Ülevaade on koostatud dokumentide tekstist reeglite järgi – kontrolli olulised tingimused alati originaalist. Masinate arv ja niitmise maht on hinnang (eeldusi saab Excelis muuta).</p></div></div>`;
+    <div class="row" style="margin-top:14px;gap:10px;flex-wrap:wrap"><button class="pri" id="hg_show">Näita ülevaadet</button><button id="hg_pdf">Laadi PDF</button><button id="hg_xls">Laadi Excel</button>${SET.hasAiKey && SET.ai_on ? `<label class="ck"><input type="checkbox" id="hg_ai"${lsGet('rpe_hg_ai', true) !== false ? ' checked' : ''}>Täpne ülevaade tehisaruga (soovitatav)</label>` : '<span class="hint">Tehisaru pole sisse lülitatud – ülevaade tehakse reeglite järgi (Seaded → Tehisaru).</span>'}<span class="saved" id="hg_st" role="status" aria-live="polite"></span></div>
+    <p class="hint">Ülevaade on koostatud dokumentide tekstist – kontrolli olulised tingimused alati originaalist. Masinate arv ja mahud on hinnang (eeldusi saab Excelis muuta).</p></div><div id="hg_out"></div></div>`;
   if (prefill || HANGE_PREFILL) { $('hg_link').value = prefill || HANGE_PREFILL; HANGE_PREFILL = ''; }
   if (HANGE_FILES && HANGE_FILES.length) { try { const dt = new DataTransfer(); for (const f of HANGE_FILES) dt.items.add(f); $('hg_files').files = dt.files; } catch (e) { /* vana brauser */ } HANGE_FILES = null; }
   if ($('hg_ai')) $('hg_ai').onchange = () => lsSet('rpe_hg_ai', $('hg_ai').checked);
+  if (HANGE_AUTO) { HANGE_AUTO = false; setTimeout(() => $('hg_show') && $('hg_show').click(), 50); }
   const dz = $('hg_drop');
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
   dz.ondragleave = () => dz.classList.remove('over');
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) $('hg_files').files = e.dataTransfer.files; };
+  const show = async btn => {
+    const raw = $('hg_link').value.trim(), fl = [...$('hg_files').files];
+    const link = /^https?:\/\/\S+$/.test(raw) ? raw : '', text = link ? '' : raw;
+    if (!raw && !fl.length) { toast('Lisa hanke link, kiri lingiga või dokumendid.'); return; }
+    btn.disabled = true; $('hg_out').innerHTML = ''; $('hg_st').textContent = (raw && !fl.length ? 'Loen registrist ja laen dokumente… ' : 'Loen dokumente… ') + ($('hg_ai') && $('hg_ai').checked ? 'Tehisaru koostab ülevaadet (1–3 min).' : '');
+    try {
+      const files = await Promise.all(fl.map(f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f); })));
+      const r = await fetch('/api/hange/ylevaade', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link, text, files, fmt: 'vaade', ai: !!($('hg_ai') && $('hg_ai').checked) }) });
+      if (r.status === 401) { showLogin(); return; }
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('Viga ' + r.status));
+      $('hg_st').textContent = { ok: 'Valmis (tehisaruga)', osaline: 'Valmis – tehisaru osaliselt, vaata Märkusi', viga: 'Tehisaru viga – ülevaade tehtud reeglite järgi (vaata Märkusi)', valjas: 'Valmis (reeglite järgi)' }[j.aiOlek] || 'Valmis';
+      renderHange(j);
+    } catch (e) { $('hg_st').textContent = ''; toast('Ülevaadet ei saanud teha: ' + e.message); }
+    finally { btn.disabled = false; }
+  };
+  $('hg_show').onclick = () => show($('hg_show'));
   const go = async (fmt, btn) => {
     const raw = $('hg_link').value.trim(), fl = [...$('hg_files').files];
     const link = /^https?:\/\/\S+$/.test(raw) ? raw : '', text = link ? '' : raw;
@@ -1955,13 +1972,26 @@ function hangeView(prefill) {
   $('hg_pdf').onclick = () => go('pdf', $('hg_pdf'));
   $('hg_xls').onclick = () => go('xlsx', $('hg_xls'));
 }
+// Hanke ülevaade ekraanil (sama sisu mis Excelis ja PDF-is)
+function renderHange(j) {
+  const M = j.mudel, out = $('hg_out'); const cp = j.tekst;
+  const kv = rows => `<table class="hgkv"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
+  const body = sec => sec.kv ? kv(sec.kv) : sec.items ? `<ul class="hgl">${sec.items.map(i => `<li${i.warn ? ' class="hgw"' : ''}>${esc(i.t)}</li>`).join('')}</ul>` : sec.groups ? sec.groups.map(g => `<h4>${esc(g.g)}</h4><table class="hgkv hgob"><tbody>${g.rows.map(r => `<tr><th>${esc(r.teema || '')}</th><td>${esc(r.noue)}${r.tahendus ? `<div class="hgm">→ ${esc(r.tahendus)}</div>` : ''}${r.kontroll ? '<div class="hgm hgw">⚠ kontrolli originaalist</div>' : ''}</td><td class="hgs">${esc(r.allikas || '')}</td></tr>`).join('')}</tbody></table>`).join('') : '';
+  const open = new Set(['pohi', 'mahud', 'tehnika', 'referentsid', 'riskid', 'kusimused', 'markused']);
+  out.innerHTML = `<div class="card hgres"><div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">${esc(M.pealkiri)}</h2><div class="hint" style="margin:2px 0 0">${esc([M.liik, M.ids, M.ai ? 'tehisaruga' : 'reeglite järgi'].filter(Boolean).join(' · '))}</div></div><div class="row" style="gap:8px"><button type="button" id="hg_cp">Kopeeri tekstina</button></div></div>
+    ${M.kokkuvote ? `<p class="note" style="margin:12px 0">${esc(M.kokkuvote)}</p>` : ''}
+    ${M.sektsioonid.map(sec => `<details class="hgsec"${open.has(sec.id) ? ' open' : ''}><summary><b>${esc(sec.t)}</b></summary>${body(sec)}</details>`).join('')}
+    <p class="hint" style="margin-top:12px">Loetud: ${esc((j.failid || []).join(', ') || '–')}. ${j.link ? `<a href="${esc(j.link)}" target="_blank" rel="noopener">Hange registris</a>` : ''}</p></div>`;
+  $('hg_cp').onclick = async () => { try { await navigator.clipboard.writeText(cp); toast('Ülevaade kopeeritud.'); } catch (e) { toast('Kopeerimine ei õnnestunud – ava Excel või PDF.'); } };
+  out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 async function importView() {
   if (saveT) await saveNow();
   app.innerHTML = `<div class="wrap request-import"><div class="phead"><h1>Uus pakkumine päringust</h1><button type="button" id="im_blank">Loo tühi mustand</button><a class="btn" href="#/abi/pakkumine">Abi</a></div>
   <p class="hint lead">Lisa päring, kontrolli leitud andmed ja loo pakkumise mustand.</p>
   <div class="card request-source"><h2><span class="stepn">1</span>Lisa päringu tekst või fail</h2><p class="hint">Kleebi siia kogu kirjavahetus või vali allpool päringu failid. Võid kasutada mõlemat.</p>
     <textarea id="im_txt" rows="10" aria-label="Päringu e-kiri" placeholder="Kleebi päringu tekst siia"></textarea>
-    <div id="im_hgq" class="note" hidden style="margin-top:8px"><b>See kiri küsib hanke ülevaadet</b> (kohustused, tähtsamad asjad, masinad).<div class="row" style="margin-top:8px"><button type="button" class="pri" id="im_hgq_go">Tee hanke ülevaade (Excel / PDF)</button><span class="hint">või analüüsi edasi hinnapakkumiseks</span></div></div>
+    <div id="im_hgq" class="note" hidden style="margin-top:8px"><b>See kiri küsib hanke ülevaadet</b> (kohustused, tähtsamad asjad, masinad).<div class="row" style="margin-top:8px"><button type="button" class="pri" id="im_hgq_go">Tee hanke ülevaade</button><span class="hint">või analüüsi edasi hinnapakkumiseks</span></div></div>
     <h3 class="request-files-title">E-kiri ja manused</h3>
     <div class="drop" id="im_drop"><input type="file" id="im_files" multiple accept=".xlsx,.xlsm,.xls,.docx,.odt,.ods,.txt,.pdf,.dxf,.dwg,.zip,.png,.jpg,.jpeg,.webp,.eml,.msg" aria-label="Päringu e-kiri ja manused"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
     <details class="upload-guide"><summary>Milliseid faile saab lugeda?</summary><p class="hint" id="im_hint"></p>
@@ -1980,7 +2010,7 @@ async function importView() {
   // Kiri küsib hanke ülevaadet (registri link + „kohustused / masinad / mida pean teadma“) → otse hanke ülevaatesse
   const hgCheck = () => { const t = $('im_txt').value; $('im_hgq').hidden = !(/riigihanked\.riik\.ee\/\S*procurement\/\d{5,}/i.test(t) && /kohustus|tähtsamad asjad|mida (ma )?pean teadma|masinaid|masinad|tehnikat vaja|ülevaade|too (mulle )?(kõik )?(välja|kokku)|tingimused välja|analüüsi (seda )?hanget/i.test(t)); };
   $('im_txt').addEventListener('input', hgCheck);
-  $('im_hgq_go').onclick = () => { HANGE_PREFILL = $('im_txt').value; HANGE_FILES = [...$('im_files').files]; location.hash = '#/hange'; };
+  $('im_hgq_go').onclick = () => { HANGE_AUTO = true; HANGE_PREFILL = $('im_txt').value; HANGE_FILES = [...$('im_files').files]; location.hash = '#/hange'; };
   // Tehisaruga loeb tehisaru kõik manused ise (ka joonised ja pildid) – lisateksti kast on siis peidetud valikulise lingi taha
   const aiOn = () => !!($('im_ai') && $('im_ai').checked);
   const hintUpd = () => {
@@ -2067,7 +2097,7 @@ function drawImport() {
   <p class="hint">Leitud ${G.length === 1 ? '1 päring' : G.length + ' päringut'}. Paranda vajadusel andmeid ja vali, millisest päringust teed pakkumise.</p>
   <p class="hint">${IMP.ai && IMP.ai.kasutatud ? (IMP.ai.ok ? 'Analüüsis tehisaru ja reeglid.' : `<span style="color:var(--red)">Tehisaru analüüs ebaõnnestus. ${esc(IMP.ai.viga)}</span> Tulemus põhineb reeglitel.`) : 'Tulemus põhineb reeglitel.'} <a href="#/logi/${esc(IMP.logId)}">Vaata analüüsi logi</a></p>
   ${IMP.ai && IMP.ai.kasutatud && (IMP.ai.failid || []).some(f => f.kuidas === 'ei saadetud' || f.pohjus) ? `<ul class="note warnn">${IMP.ai.failid.filter(f => f.kuidas === 'ei saadetud' || f.pohjus).map(f => `<li>${esc(f.nimi)}: ${f.kuidas === 'ei saadetud' ? 'tehisarule ei saadetud' : 'saadeti ' + esc(f.kuidas)} – ${esc(f.pohjus)}</li>`).join('')}</ul>` : ''}
-  ${IMP.ylevaade ? `<div class="note" style="margin:10px 0 14px"><b>Kiri küsib hanke ülevaadet</b> (kohustused, tähtsamad asjad, masinad) – mitte hinnapakkumist.<div class="row" style="margin-top:8px;gap:8px"><button type="button" class="pri" id="im_hg">Tee hanke ülevaade (Excel / PDF)</button></div></div>` : ''}
+  ${IMP.ylevaade ? `<div class="note" style="margin:10px 0 14px"><b>Kiri küsib hanke ülevaadet</b> (kohustused, tähtsamad asjad, masinad) – mitte hinnapakkumist.<div class="row" style="margin-top:8px;gap:8px"><button type="button" class="pri" id="im_hg">Tee hanke ülevaade</button></div></div>` : ''}
   ${RPELingid.resultHtml(IMP)}
   ${nConf ? `<p class="note" style="margin-bottom:14px">Reeglid ja tehisaru lugesid ${nConf === 1 ? 'ühe välja' : nConf + ' välja'} erinevalt – vali õige väärtus (vaikimisi on valitud tehisaru oma).</p>` : ''}
   ${G.map((g, i) => `<div class="card grp"><label class="ck grpck"><input type="checkbox" data-gon="${i}" checked><b>Kaasa see päring${g.rh ? ' – RH ' + esc(g.rh) : ''}</b></label>
@@ -2097,7 +2127,7 @@ function drawImport() {
   const syncChips = (i, k) => document.querySelectorAll(`[data-pick="${i}"][data-pk="${k}"]`).forEach(b => { const c = G[i].vastuolud[k]; b.classList.toggle('on', String((b.dataset.pv === 'r' ? c.reeglid : c.tehisaru) ?? '') === String(G[i][k] ?? '')); });
   $('im_res').oninput = e => { const d = e.target.dataset; if (d.g !== undefined && d.k === 'kysimused_t') { G[d.g].kysimused = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); return; } if (d.g !== undefined) { G[d.g][d.k] = e.target.type === 'number' ? num(e.target.value) : RPEUI.val(e.target); if (G[d.g].vastuolud && G[d.g].vastuolud[d.k]) syncChips(d.g, d.k); } if (d.fj !== undefined) IMP.files[d.fj].guess = +e.target.value; };
   $('im_res').onclick = e => {
-    if (e.target.id === 'im_hg') { HANGE_PREFILL = IMP.text || IMP.ylevaade.link; HANGE_FILES = $('im_files') ? [...$('im_files').files] : null; location.hash = '#/hange'; return; }
+    if (e.target.id === 'im_hg') { HANGE_AUTO = true; HANGE_PREFILL = IMP.text || IMP.ylevaade.link; HANGE_FILES = $('im_files') ? [...$('im_files').files] : null; location.hash = '#/hange'; return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pick !== undefined) {
       const i = +b.dataset.pick, k = b.dataset.pk, c = G[i].vastuolud[k]; const v = b.dataset.pv === 'r' ? c.reeglid : c.tehisaru;

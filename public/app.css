@@ -1338,3 +1338,17 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 .offer-docs .hint{margin:2px 0 4px}
 .offer-sign-review{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft2)}
 .offer-sign-review a{display:inline-block;margin-top:8px;font-size:14px}
+
+/* Hanke ülevaade ekraanil */
+.hgsec { border-top: 1px solid var(--line, #e3e0da); padding: 8px 0; }
+.hgsec > summary { cursor: pointer; padding: 4px 0; font-size: 1.02rem; }
+.hgkv { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
+.hgkv th { text-align: left; vertical-align: top; width: 190px; padding: 5px 10px 5px 0; font-weight: 600; }
+.hgkv td { vertical-align: top; padding: 5px 0; line-height: 1.45; }
+.hgob td.hgs { width: 110px; font-size: .8rem; color: var(--mut, #6b6760); padding-left: 10px; }
+.hgob th { width: 150px; }
+.hgm { font-size: .88rem; color: var(--mut, #6b6760); margin-top: 2px; }
+.hgl { margin: 6px 0 10px 18px; padding: 0; line-height: 1.5; }
+.hgw { color: #a35200; }
+.hgres h4 { margin: 12px 0 2px; font-size: .95rem; }
+@media (max-width: 700px) { .hgkv th { width: 110px; } .hgob td.hgs { display: none; } }

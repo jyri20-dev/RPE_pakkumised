@@ -492,5 +492,48 @@
    }
   ]
  },
- "kusimused": []
+ "kusimused": [],
+ "liik": "Haljasalade hooldus",
+ "mahud": [
+  [
+   "Niitmine hooajas",
+   "II klass 18, III klass 6, IV klass 2 korda hooajas (1.05–31.10, 184 p); pindalad osade kaupa vt pakkumustabelid"
+  ],
+  [
+   "Prügikastid",
+   "Osa 1 – 35, Osa 2 – 10, Osa 3 – 4, Osa 4 – 13 tk; tühjendus iga 10–12 p"
+  ],
+  [
+   "Bussipaviljonid",
+   "Osa 1 – 3 tk (märgpesu hiljemalt 31.05)"
+  ]
+ ],
+ "tahtajad": [
+  [
+   "Pakkumuse tähtaeg",
+   "vt Põhiandmed"
+  ],
+  [
+   "Hooaeg",
+   "1.05–31.10 igal aastal 2027–2029"
+  ],
+  [
+   "Puuduste kõrvaldamine",
+   "Kiireloomulised 24 h, muud 3 kalendripäeva"
+  ]
+ ],
+ "hinnastamine": [
+  [
+   "Niitmine klassiti (m²)",
+   "€/m²/kord × kordi hooajas; trimmerdamine ja puhastus sees"
+  ],
+  [
+   "Prügikastide tühjendus (tk)",
+   "€/tk/kord × ~17 korda hooajas"
+  ],
+  [
+   "Lisaread",
+   "Bussipaviljonid, ohtlikud puud, haljastusjäätmete vedu"
+  ]
+ ]
 }

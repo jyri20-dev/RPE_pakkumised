@@ -296,6 +296,8 @@ Teine: https://pilv.example.ee/s/VanaShare123456 kasutaja: rpe salasõna on "Kal
       assert.strictEqual(j.status, 200, JSON.stringify(j.data).slice(0, 300));
       assert.deepStrictEqual([j.data.info.viitenumber, j.data.info.maksumus], ['318356', 450000]);
       assert.ok(j.data.docs.some(d => d.name === 'HD IV Kululoend.xlsx') && j.data.docs.length >= 5, 'dokumendipakett loetud');
+      const vv = await app.call('hange/ylevaade', 'POST', { link, fmt: 'vaade' });
+      assert.strictEqual(vv.status, 200); assert.ok(vv.data.mudel && vv.data.mudel.sektsioonid.length >= 3 && /KOHUSTUSED|PÕHIANDMED/.test(vv.data.tekst), 'ekraanivaade: mudel ja kopeeritav tekst');
       const pdf = await app.raw('hange/ylevaade', 'POST', { link });
       assert.strictEqual(pdf.headers.get('content-type'), 'application/pdf');
       assert.ok(/filename\*=UTF-8''Hanke_ulevaade_318356/.test(pdf.headers.get('content-disposition')));

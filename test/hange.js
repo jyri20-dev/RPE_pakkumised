@@ -83,7 +83,7 @@ t('PDF: loetav, sisaldab jaotisi ja täpitähti', () => {
   const buf = H.hangePdf(Object.assign({}, S, { info: Object.assign({}, S.info, { link: 'https://riigihanked.riik.ee/rhr-web/#/procurement/11121684/general-info' }) }));
   assert.strictEqual(buf.slice(0, 5).toString(), '%PDF-');
   const tx = pdfText(buf);
-  for (const s of ['HANKE ÜLEVAADE', 'Rapla valla haljasalade hooldus', 'Kvalifikatsioon ja referentsid', 'Niitmise maht hooajas', 'Riskid ja sanktsioonid', 'Küsi hankijalt', 'leppetrahvi 15%']) assert.ok(tx.includes(s), 'PDF-is puudub: ' + s);
+  for (const s of ['HANKE ÜLEVAADE', 'Rapla valla haljasalade hooldus', 'Referentsid ja kvalifikatsioon', 'niita hooajas', 'Suurimad riskid', 'Küsi hankijalt', 'leppetrahvi 15%']) assert.ok(tx.includes(s), 'PDF-is puudub: ' + s);
 });
 
 t('Excel: 5 lehte nagu näidisel, kollased sisestuslahtrid, valemid ja viited lehtede vahel', () => {
@@ -127,6 +127,32 @@ t('kirjast: ülevaate soov ja registri link; päring ja teema', () => {
   assert.strictEqual(H.overviewRequest('Palun hinnapakkumist. https://riigihanked.riik.ee/rhr-web/#/procurement/11121684/general-info'), null, 'tavaline hinnapäring');
   assert.strictEqual(H.requestOf(MAIL), 'Palun too mulle kõik kohustused välja, kõik tähtsamad asjad mida pean teadma ja mis masinaid vaja jne.');
   assert.strictEqual(S.teema, 'Rapla valla haljasalade hooldus 2027-2029');
+});
+
+t('ülevaate mudel (ekraan/tekst): niitmine ja mitte-niitmise hange', () => {
+  const V = require('../lib/hange-view');
+  const M = V.build(S);
+  const ids = M.sektsioonid.map(x => x.id);
+  for (const k of ['pohi', 'mahud', 'tehnika', 'kohustused', 'riskid']) assert.ok(ids.includes(k), 'puudub sektsioon ' + k);
+  assert.strictEqual(M.liik, 'Haljasalade hooldus');
+  assert.ok(V.toText(M).includes('KOHUSTUSED') && V.toText(M).includes('herbitsiid'));
+  // teehooldus / ehitus: sama ülesehitus, ilma niitmiseta
+  const rd = docx(['TEHNILINE KIRJELDUS', 'Riigihanke nimetus: Tallinna Peterburi tee remont ja liikluskorraldus', 'Töövõtja peab ehitama asfaltbetoonkatte 4 200 m² ulatuses ning paigaldama 36 liiklusmärki.',
+    'Tööde valmimise tähtaeg on 30. september 2027. Garantii on 24 kuud alates üleandmisest.', 'Töövõtja peab tagama ajutise liikluskorralduse vastavalt kooskõlastatud skeemile ning hoidma ümbersõidumärgid nähtavad.',
+    'Materjalid peavad vastama standardile EVS-EN 13108. Leppetrahv on 0,2% päevas lepingu maksumusest.', 'Pakkuja peab olema teostanud viimase 3 aasta jooksul vähemalt 2 sarnast teetööd.']);
+  const S3 = H.summarize({ info: { nimi: 'Tallinna Peterburi tee remont', hankija: 'Tallinna Transpordiamet', maksumus: 350000 }, docs: H.readDocs([{ name: 'Tehniline kirjeldus.docx', buf: rd }]) });
+  const M3 = V.build(S3);
+  const g = (M3.sektsioonid.find(x => x.id === 'kohustused') || { groups: [] }).groups.map(x => x.g);
+  assert.ok(g.includes('Maksmine ja garantii') && g.includes('Materjalid ja kvaliteet'), 'üldised rühmad: ' + g);
+  assert.ok(!M3.sektsioonid.some(x => x.id === 'sagedus' && /hooldusklass/.test(JSON.stringify(x))));
+  assert.ok(V.toText(M3).includes('Garantii'));
+  assert.ok(pdfText(H.hangePdf(S3)).includes('Kohustused'));
+  const { hangeExcel } = require('../lib/hange-excel');
+  S3.ai = { ok: true, pealkiri: 'Peterburi tee remont', mahud: [['Asfaltkate', '4 200 m²'], ['Liiklusmärgid', '36 tk']], tahtajad: [['Valmimine', '30.09.2027']], hinnastamine: [['Asfaltkate (m²)', 'km-ta'], ['Liiklusmärgid (tk)', '']], pohiandmed: [['Hankija', 'Tallinna Transpordiamet']], esitada: [], riskid: [], sagedus: [], tehnika: [['Freespink', 'vana kate']], tehnika_osad: [], referentsid: [], kohustused: [], kusimused: [], osad: [], eeldused: {}, hind: {}, flags: [] };
+  const xb = hangeExcel(S3); assert.ok(xb.length > 3000);
+  const M4 = V.build(S3);
+  assert.ok(M4.sektsioonid.find(x => x.id === 'mahud').kv.some(r => r[0] === 'Asfaltkate'));
+  assert.ok(M4.sektsioonid.find(x => x.id === 'hinnastamine'));
 });
 
 if (process.env.HANGE_PDF) fs.writeFileSync(process.env.HANGE_PDF, H.hangePdf(S));
