@@ -931,3 +931,66 @@ label.cfl input{border-color:light-dark(#e0a345,#a8701c)}
 /* dialoogi jalus kitsal ekraanil: nupud murduvad, mitte tekst nupu sees */
 .dfoot{flex-wrap:wrap}
 @media(max-width:480px){.dfoot{padding:12px 16px}.dfoot>button{white-space:nowrap}#cldlg #cl_off{flex:1 1 100%;order:-1}#cldlg .dfoot .sp{display:none}#cldlg .dfoot>button:not(#cl_off){flex:1 1 0}}
+
+/* hind otse pakkumises */
+.pcell{width:96px;text-align:right}
+.pcell.own{border-color:light-dark(#d9a24a,#a56d1c);background:var(--soft)}
+.pcell::placeholder{color:light-dark(#8a7a6a,#9a8a7a)}
+.tohk{display:block;margin:3px 0 0 auto;font-size:12px}
+.pown{display:block;margin:2px 0 0;font-size:11.5px}
+/* algne päring */
+details.srcd>summary{cursor:pointer;color:var(--mut);font-size:14px}
+.srcfiles{margin:8px 0;padding-left:20px;font-size:13px;color:var(--mut);columns:2 280px}
+/* analüüsi edenemine */
+.prog{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--soft2);border:1px solid var(--line)}
+.prog .spin{width:20px;height:20px;border-radius:50%;border:3px solid rgb(250 162 28/.25);border-top-color:var(--or);animation:spin .8s linear infinite;flex:none}
+.prog .pt{flex:1 1 260px}.prog .pt b{display:block}.prog .pt small{color:var(--mut)}
+.prog .ptime{font-variant-numeric:tabular-nums;color:var(--mut);font-weight:600}
+.prog.slow{border-color:rgb(250 162 28/.6);background:var(--soft)}
+.prog.fail{border-color:var(--red);background:light-dark(#fdeee9,#36170f)}.prog.fail .spin{display:none}
+.psteps{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.psteps li.on{color:var(--head);font-weight:600}.psteps li.done{color:var(--grn)}.psteps li.done::before{content:"✓ "}
+@media(prefers-reduced-motion:reduce){.prog .spin{animation:none}}
+
+/* ---- redaktor: sektsioonid ruudustikus, kokkupandavad ---- */
+.edtools{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:-6px 0 10px}
+.edtools button{min-height:32px;padding:4px 12px;font-size:13px}
+.ed.edg{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+.ed.edg>div,.ed.edg>.side{display:contents}
+.ed.edg .edc{margin:0;min-width:0}
+.ed.edg .tot{position:relative;top:auto;max-height:none;overflow:hidden}
+.ed.edg .side{position:static;max-height:none;overflow:visible}
+/* laiadel ekraanidel: päring vasakul laialt, kokkuvõte ja saatmine paremal; vahendid ja tööd täislaiuses */
+@media(min-width:781px){
+  .ed.edg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"obj obj" "sum acts" "kys lnk" "rent rent" "too too" "var ktxt" "kl kl" "ver ver"}
+}
+@media(min-width:1180px){
+  .ed.edg{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"obj obj sum" "obj obj acts" "kys lnk ver" "rent rent rent" "too too too" "var var ktxt" "kl kl kl"}
+}
+@media(min-width:781px){
+  .edc[data-ek=obj]{grid-area:obj}.edc[data-ek=sum]{grid-area:sum}.edc[data-ek=acts]{grid-area:acts}.edc[data-ek=kys]{grid-area:kys}.edc[data-ek=lnk]{grid-area:lnk}
+  .edc[data-ek=rent]{grid-area:rent}.edc[data-ek=too]{grid-area:too}.edc[data-ek=var]{grid-area:var}.edc[data-ek=ktxt]{grid-area:ktxt}.edc[data-ek=kl]{grid-area:kl}.edc[data-ek=ver]{grid-area:ver}
+  .edc[data-ek=obj]>.cbody>.g{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+}
+.chead{cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none}
+.chead h2{margin:0}
+h2.chead{margin-bottom:0}
+.edc:not(.fold)>.chead{margin-bottom:12px}
+.cfold{flex:none;width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;border:1px solid var(--line);background:var(--soft2);display:inline-grid;place-items:center}
+.cfold::before{content:"";width:8px;height:8px;border-right:2px solid var(--or2);border-bottom:2px solid var(--or2);transform:rotate(45deg) translate(-1px,-1px);transition:transform .15s}
+.edc.fold .cfold::before{transform:rotate(-45deg)}
+.edc.fold>.cbody{display:none}
+.edc.fold{padding-bottom:16px}
+/* kokkuvõte alati all ribana */
+.ed.edg~.mbar,.mbar{}
+@media(min-width:901px){body:has(.ed.edg) .mbar{display:flex;align-items:center;gap:12px;position:sticky;bottom:0;z-index:12;margin:18px calc(-1 * max(4vw,16px)) 0;padding:10px max(4vw,16px);background:linear-gradient(140deg,#6a3804,var(--br) 55%,#3a1c00);color:#f6ede3;box-shadow:0 -8px 24px -12px rgb(0 0 0/.5)}
+  body:has(.ed.edg) .mbar div{flex:1;min-width:0}body:has(.ed.edg) .mbar small{display:block;font-size:12px;color:#dccbb8}
+  body:has(.ed.edg) .mbar b{font-family:var(--hd);font-size:22px;color:var(--or);font-variant-numeric:tabular-nums}
+  body:has(.ed.edg) .mbar button{background:rgb(255 255 255/.1);border-color:rgb(255 255 255/.25);color:#fff;font-size:14px;padding:6px 12px}}
+/* rendivahendite rühmad */
+#t_rent tr.rgrp td{background:var(--soft2);padding:8px 10px;border-top:2px solid var(--line)}
+#t_rent tr.rgrp td b{color:var(--head)}
+#t_rent tr.rgrp td span{color:var(--mut);font-size:13px;margin-left:8px}
+@media(max-width:600px){#t_rent tr.rgrp{display:block}#t_rent tr.rgrp td{display:block;padding:8px 10px!important}#t_rent tr.rgrp td::before{content:none!important}}
+@media(min-width:1180px){#t_rent td.nmc{display:flex;gap:8px;align-items:center}#t_rent td.nmc>*{flex:1 1 0;min-width:0}#t_rent td.nmc select{margin-top:0!important}}
+@media(min-width:1180px){.ed.edg:has(.edc[data-ek=obj].fold){grid-template-rows:min-content;grid-template-areas:"obj obj sum" "kys lnk sum" "ver ver acts" "rent rent rent" "too too too" "var var ktxt" "kl kl kl"}}

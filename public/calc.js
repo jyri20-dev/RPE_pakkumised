@@ -15,6 +15,9 @@
   const LA = ['Sulgemine ja ümbersõit', 'Ajutised foorid', 'Eesõigusmärgid', 'Töömaa tähistus', 'Liiklusreguleerijad', 'Liikuv töökoht (TMA)'];
 
   const priceOf = (prices, id) => (prices || []).find(p => p.id === id) || { p: 0, nm: '?' };
+  // Rea hind: pakkumises käsitsi sisestatud (r.hind) või hinnakirjast
+  const hasOwn = r => r && r.hind !== undefined && r.hind !== null && r.hind !== '';
+  const rowPrice = (r, prices) => hasOwn(r) ? num(r.hind) : num(priceOf(prices, r && r.pid).p);
   const has = (prices, id) => (prices || []).some(p => p.id === id);
 
   // ---------- arvutus ----------
@@ -24,7 +27,8 @@
     const pp = id => num(priceOf(prices, id).p);
     const to = pp('too'), kmp = pp('km');
     const rentRows = Array.isArray(c.rent) ? c.rent : [];
-    const rent = rentRows.reduce((s, r) => s + num(r.q) * num(r.m) * pp(r.pid), 0);
+    const rp = r => hasOwn(r) ? num(r.hind) : pp(r.pid);
+    const rent = rentRows.reduce((s, r) => s + num(r.q) * num(r.m) * rp(r), 0);
     const br = num(c.br);
     const hb = c.hb === undefined || c.hb === null || c.hb === '' ? br : num(c.hb);
     const km = num(c.km), kk = num(c.kk), hh = num(c.hh);
@@ -42,12 +46,12 @@
     const tk = c.tk === undefined || c.tk === null || c.tk === '' ? 1 : (num(c.tk) || 1); // öötöö lisa (variant „Öine töö“)
     const labour = (travelH + workH) * to * tk;
     const once = (c.lkp ? pp('lkp') : 0) + (c.koo ? pp('koo') : 0) + num(c.it) * pp('info');
-    const lisa = (Array.isArray(c.lisa) ? c.lisa : []).reduce((s, x) => s + num(x.q) * pp(x.pid), 0);
+    const lisa = (Array.isArray(c.lisa) ? c.lisa : []).reduce((s, x) => s + num(x.q) * rp(x), 0);
     const sub = rent + transport + labour + once + lisa;
     const mkp = num(c.mk) / 100;
     const mk = sub * mkp;
     const lk = sub + mk;
-    const monthRent = rentRows.reduce((s, r) => s + num(r.q) * pp(r.pid), 0);
+    const monthRent = rentRows.reduce((s, r) => s + num(r.q) * rp(r), 0);
     const visitCost = 2 * km * kmp + (tripH + hh) * hb * to; // üks hoolduskäik (transport + sõit + töö)
     const monthMaint = num(c.hk) * visitCost;
     const ext = (monthRent + monthMaint) * (1 + mkp);
@@ -463,7 +467,7 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
   // Hoiatused redaktorile (lihttekst; app.js lisab lingid)
   function warnings(c, r, prices) {
     const w = [];
-    const z = (prices || []).filter(p => !num(p.p) && (p.id === 'too' || (p.id === 'km' && num(c.km)) || (c.rent || []).some(x => x.pid === p.id) || (c.lisa || []).some(x => x.pid === p.id) || (p.id === 'lkp' && c.lkp) || (p.id === 'koo' && c.koo) || (p.id === 'info' && num(c.it))));
+    const z = (prices || []).filter(p => !num(p.p) && (p.id === 'too' || (p.id === 'km' && num(c.km)) || (c.rent || []).some(x => x.pid === p.id && !hasOwn(x)) || (c.lisa || []).some(x => x.pid === p.id && !hasOwn(x)) || (p.id === 'lkp' && c.lkp) || (p.id === 'koo' && c.koo) || (p.id === 'info' && num(c.it))));
     if (z.length) w.push({ k: 'price', t: `Hinnakirjas puudub hind: ${z.map(p => p.nm).join(', ')}.` });
     const z0 = r.rows.filter(x => x.zero).map(x => x.art);
     if (z0.length) w.push({ k: 'kl', t: `Kululoendi ridadel ${z0.join(', ')} on ühikhind 0 – sisesta hind või võta linnuke ära („ei paku“). Kaaskirjas on nende hind „—“.` });
@@ -480,6 +484,6 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
     return w;
   }
 
-  const api = { num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings };
+  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RPECalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

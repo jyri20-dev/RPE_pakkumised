@@ -146,12 +146,12 @@
     const draw = (msg) => {
       const C = getC(); const el = document.getElementById('ed_ll'); if (!el || !C || C.id !== id) return;
       const L = C.lingid; const fl = L.failid || [];
-      el.innerHTML = `<h3 class="acth">Lingitud dokumendid</h3>
+      el.innerHTML = `<h3 class="acth chead"><button type="button" class="cfold" aria-label="Ava või sulge lingitud dokumendid"></button>Lingitud dokumendid${fl.length ? ` <span class="opt">${fl.length} faili</span>` : ''}</h3><div class="cbody">
         ${L.asukoht && L.asukoht.lat !== undefined ? `<p class="hint" style="margin:0 0 6px">Objekti asukoht: ${E(ll(L.asukoht.lat, L.asukoht.lon))} (Google Maps link) · <a href="https://www.openstreetmap.org/?mlat=${E(L.asukoht.lat)}&mlon=${E(L.asukoht.lon)}#map=14/${E(L.asukoht.lat)}/${E(L.asukoht.lon)}" target="_blank" rel="noopener noreferrer">kaart ↗</a></p>` : ''}
         ${L.rhr ? `<p class="hint" style="margin:0 0 6px">RH ${E(L.rhr.viitenumber)} · ${E(L.rhr.hankija)}${L.rhr.tahtaeg ? ' · tähtaeg ' + E(fmtD(L.rhr.tahtaeg)) : ''}</p>` : ''}
         <ul class="vlist">${L.lingid.map(l => `<li><div><b><a href="${E(l.url)}" target="_blank" rel="noopener noreferrer">${E(l.label || l.tyyp)}</a></b><small>${E(l.tyyp)}${l.teade ? ' · ' + E(l.teade) : ''}</small></div></li>`).join('')}</ul>
         ${fl.length ? `<ul class="vlist">${fl.map(f => `<li data-fid="${E(f.id)}"><div><a href="#" data-llopen="${E(f.id)}">${E(f.name)}</a><small>${E(f.link || '')}${f.size ? ' · ' + mb(f.size) : ''}${f.kululoend ? ' · kliendi kululoend (alles)' : f.fileId ? ' · alles hoitud' : ' · ajutine'}${f.aegunud ? ' · <b>kustutatud (allalaadimine aegus) – laadi uuesti lingilt</b>' : ''}</small></div>${f.fileId || f.aegunud ? '' : `<span class="vbtn"><button type="button" class="sm2" data-llkeep="${E(f.id)}" title="Kopeeri fail pakkumise juurde (ei kustu)">Jäta alles</button></span>`}</li>`).join('')}</ul>` : '<p class="hint">Faile ei laaditud.</p>'}
-        <div class="row" style="margin-top:8px"><button type="button" class="sm2" id="ll_again">Laadi uuesti lingilt</button><span class="saved" id="ll_st" role="status">${E(msg || '')}</span></div>`;
+        <div class="row" style="margin-top:8px"><button type="button" class="sm2" id="ll_again">Laadi uuesti lingilt</button><span class="saved" id="ll_st" role="status">${E(msg || '')}</span></div></div>`;
     };
     draw();
     const el = document.getElementById('ed_ll');

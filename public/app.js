@@ -21,7 +21,7 @@ function toast(t) {
 }
 
 async function api(path, opt = {}) {
-  const r = await fetch('/api/' + path, { method: opt.method || 'GET', headers: (opt.method || 'GET') !== 'GET' ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin' });
+  const r = await fetch('/api/' + path, { signal: opt.signal, method: opt.method || 'GET', headers: (opt.method || 'GET') !== 'GET' ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin' });
   if (r.status === 401 && !['login', 'mina', 'seadistus', 'taasta', 'unustasin'].includes(path)) { ME = null; showLogin(); throw new Error('login'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || ('Viga ' + r.status)), { status: r.status, data: d });
@@ -1076,7 +1076,7 @@ async function editView(id) {
       <div id="etBox" style="margin-top:12px"></div>
       <label style="margin-top:12px">Päringust leitud info ja märkused (kirja ei lähe)<textarea data-f="markus" rows="${Math.min(12, 2 + String(C.markus || '').split('\n').length)}">${esc(C.markus)}</textarea></label>
       ${C.epost ? `<p class="hint" style="margin:10px 0 0">Saabus e-postiga: ${esc(C.epost.saatja)}${C.epost.aeg ? ', ' + esc(fmtDate(C.epost.aeg)) : ''} – „${esc(C.epost.teema)}“. ${C.epost.fail ? `<a href="/api/epost/kiri/${esc(C.epost.fail)}">Laadi algne kiri (.eml)</a>` : ''}</p>` : ''}
-      ${C.allikas ? `<details style="margin-top:10px"><summary>Algne päring${C.allikas.failid && C.allikas.failid.length ? ' ja manused: ' + esc(C.allikas.failid.join(', ')) : ''}</summary><pre style="white-space:pre-wrap;font-size:13px;max-height:360px;overflow:auto">${esc(C.allikas.kiri)}</pre></details>` : ''}
+      ${C.allikas ? `<details class="srcd" style="margin-top:10px"><summary>Algne päring${C.allikas.failid && C.allikas.failid.length ? ` ja manused (${C.allikas.failid.length} faili)` : ''}</summary>${C.allikas.failid && C.allikas.failid.length ? `<ul class="srcfiles">${C.allikas.failid.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<pre style="white-space:pre-wrap;font-size:13px;max-height:360px;overflow:auto">${esc(C.allikas.kiri)}</pre></details>` : ''}
       ${C.allikas && C.allikas.kiri ? `<p class="hint" style="margin:10px 0 0">Kas rakendus luges päringu valesti? Paranda väljad ülal ja <button type="button" class="link2" id="fbOpen">salvesta see testjuhtumiks</button>.</p>${fbPanel('ed')}` : ''}
     </section>
     <section class="card"><h2>Küsimused kliendile</h2><p class="hint">Üks rida = üks küsimus. Nupp koostab neist kirja, mille saad Outlooki kleepida.</p>
@@ -1121,13 +1121,14 @@ async function editView(id) {
   <div class="paper" id="o_letter"></div></div>`;
   rentUI(); klUI(); lisaUI(); varUI(); etUI(); learnUI(); out();
   w1Editor();
+  edLayout();
 
   app.oninput = e => {
     const t = e.target, d = t.dataset;
     if (d.f) { C[d.f] = t.type === 'checkbox' ? t.checked : NUMF.includes(d.f) ? num(t.value) : RPEUI.val(t); if (d.f === 'staatus') { t.className = 'stsel st-' + t.value; snapUI(); } }
-    else if (d.ri !== undefined) { C.rent[d.ri][d.k] = d.k === 'q' || d.k === 'm' ? num(t.value) : t.value; if (d.k === 'pid') rentUI(); }
+    else if (d.ri !== undefined) { if (d.k === 'hind') { const v = t.value.trim(); if (v === '') delete C.rent[d.ri].hind; else C.rent[d.ri].hind = num(v.replace(',', '.')); t.classList.toggle('own', v !== ''); t.classList.toggle('zero', !num(v.replace(',', '.')) && !num(P(C.rent[d.ri].pid).p)); } else C.rent[d.ri][d.k] = d.k === 'q' || d.k === 'm' ? num(t.value) : t.value; if (d.k === 'pid') rentUI(); }
     else if (d.ki !== undefined) { C.kl_rows[d.ki][d.k] = t.type === 'checkbox' ? t.checked : (d.k === 'q' || d.k === 'p') ? num(t.value) : t.value; }
-    else if (d.li !== undefined) { C.lisa[d.li][d.k] = d.k === 'q' ? num(t.value) : t.value; if (d.k === 'pid') lisaUI(); }
+    else if (d.li !== undefined) { if (d.k === 'hind') { const v = t.value.trim(); if (v === '') delete C.lisa[d.li].hind; else C.lisa[d.li].hind = num(v.replace(',', '.')); t.classList.toggle('own', v !== ''); } else C.lisa[d.li][d.k] = d.k === 'q' ? num(t.value) : t.value; if (d.k === 'pid') lisaUI(); }
     else if (d.vf !== undefined) {
       const v = C.variandid[d.vi]; if (!v) return; const f = d.vf;
       v[f] = t.type === 'checkbox' ? t.checked : ['hk', 'ph', 'dh', 'oolisa'].includes(f) ? num(t.value) : t.value;
@@ -1142,11 +1143,12 @@ async function editView(id) {
     if (d.f === 'staatus' && ['saadetud', 'voidetud', 'kaotatud'].includes(t.value)) learnRec();
     out(); scheduleSave();
   };
-  app.onchange = e => { if (e.target.type === 'checkbox' || e.target.tagName === 'SELECT') app.oninput(e); };
+  app.onchange = e => { if (e.target.type === 'checkbox' || e.target.tagName === 'SELECT') app.oninput(e); else if (e.target.dataset.k === 'hind') { if (e.target.dataset.ri !== undefined) rentUI(); else if (e.target.dataset.li !== undefined) lisaUI(); out(); } };
   app.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if (d.dri !== undefined) { C.rent.splice(+d.dri, 1); rentUI(); out(); scheduleSave(); }
+    if (d.tohk !== undefined) { const [k, i] = d.tohk.split(':'); await priceToList(k, +i); }
+    else if (d.dri !== undefined) { C.rent.splice(+d.dri, 1); rentUI(); out(); scheduleSave(); }
     else if (d.dki !== undefined) { C.kl_rows.splice(+d.dki, 1); klUI(); out(); scheduleSave(); }
     else if (d.dli !== undefined) { C.lisa.splice(+d.dli, 1); lisaUI(); out(); scheduleSave(); }
     else if (d.dvi !== undefined) { C.variandid.splice(+d.dvi, 1); varUI(); out(); scheduleSave(); }
@@ -1200,9 +1202,9 @@ async function editView(id) {
   };
   $('cpB').onclick = () => {
     const r = calc(C);
-    copyText([`Ajutine liikluskorraldus – ${C.nr} ${C.rh} ${C.nm}`, ...C.rent.map(x => `${x.nm || P(x.pid).nm}: ${x.q} × ${x.m} kuud × ${eur(num(P(x.pid).p))} = ${eur(num(x.q) * num(x.m) * num(P(x.pid).p))}`),
+    copyText([`Ajutine liikluskorraldus – ${C.nr} ${C.rh} ${C.nm}`, ...C.rent.map(x => `${x.nm || P(x.pid).nm}: ${x.q} × ${x.m} kuud × ${eur(RC.rowPrice(x, PRICES))} = ${eur(num(x.q) * num(x.m) * num(P(x.pid).p))}`),
       `Töö ja sõiduaeg: ${(r.workH + r.travelH).toFixed(1)} h (sh sõit ${r.travelH.toFixed(1)} h) = ${eur(r.labour)}`, `Transport: ${r.trips} sõitu (paigaldus/demontaaž/etapid ${r.crewTrips}, hooldus ${r.visits}), ${Math.round(r.drive)} km = ${eur(r.transport)}`,
-      `Projekt, kooskõlastus, infotahvlid: ${eur(r.once)}`, ...C.lisa.map(x => `${x.nm || P(x.pid).nm}: ${x.q} × ${eur(num(P(x.pid).p))} = ${eur(num(x.q) * num(P(x.pid).p))}`), `Juurdehindlus ${num(C.mk)}%: ${eur(r.mk)}`, `KOKKU 70901: ${eur(r.lk)}`, `Pikendus: ${eur(r.ext)}/kuu · lisakäik ${eur(r.callout)}`].join('\n'));
+      `Projekt, kooskõlastus, infotahvlid: ${eur(r.once)}`, ...C.lisa.map(x => `${x.nm || P(x.pid).nm}: ${x.q} × ${eur(RC.rowPrice(x, PRICES))} = ${eur(num(x.q) * RC.rowPrice(x, PRICES))}`), `Juurdehindlus ${num(C.mk)}%: ${eur(r.mk)}`, `KOKKU 70901: ${eur(r.lk)}`, `Pikendus: ${eur(r.ext)}/kuu · lisakäik ${eur(r.callout)}`].join('\n'));
   };
   $('dup').onclick = async () => {
     await saveNow();
@@ -1217,11 +1219,34 @@ async function editView(id) {
 }
 let b_confirm = null;
 
+// Hind otse pakkumises: tühi = hinnakirja hind; sisestatud hind kehtib sellele reale (admin saab selle hinnakirja salvestada)
+function priceCell(kind, i, r) {
+  const own = RC.hasOwn(r), list = num(P(r.pid).p), val = own ? num(r.hind) : list;
+  const zero = !val;
+  return `<input class="w-p pcell${zero ? ' zero' : ''}${own ? ' own' : ''}" data-${kind}="${i}" data-k="hind" type="text" inputmode="decimal" value="${own ? esc(String(r.hind).replace('.', ',')) : ''}" placeholder="${list ? esc(String(list).replace('.', ',')) : '0,00'}" aria-label="Hind (tühi = hinnakirjast)" title="${own ? 'Selle pakkumise hind' + (list ? ' (hinnakirjas ' + eur(list) + ')' : '') : 'Hinnakirjast – sisesta hind, kui see puudub või erineb'}">`
+    + (own && isAdmin() && num(r.hind) !== list && P(r.pid).id ? `<button type="button" class="link2 tohk" data-tohk="${kind}:${i}" title="Salvesta see hind hinnakirja (kehtib edaspidi kõigile pakkumistele)">→ hinnakirja</button>` : (own ? '<small class="hint pown">oma hind</small>' : ''));
+}
+async function priceToList(kind, i) {
+  const r = (kind === 'ri' ? C.rent : C.lisa)[i]; const it = PRICES.find(p => p.id === r.pid); if (!it) return;
+  if (!confirm(`Salvestada hinnakirja „${it.nm}“ hinnaks ${eur(num(r.hind))}? See kehtib kõigile uutele ja avatud pakkumistele (saadetud pakkumised jäävad saatmise hetke hindadega).`)) return;
+  const all = await api('hinnakiri'); const x = all.find(p => p.id === r.pid); if (!x) return;
+  x.p = num(r.hind); await api('hinnakiri', { method: 'PUT', body: all }); PRICES = all;
+  (kind === 'ri' ? C.rent : C.lisa).forEach(y => { if (y.pid === r.pid && RC.hasOwn(y) && num(y.hind) === x.p) delete y.hind; });
+  rentUI(); lisaUI(); out(); scheduleSave(); toast('Hinnakiri uuendatud.');
+}
+// Rendivahendid rühmadena: liiklusmärgid, tõkked ja tähised, foorid ja valgustus, muu
+const RENT_GROUPS = [['mark', 'Liiklusmärgid ja tahvlid', /märk|tahvel|skeem|viit|595|eelinfo/i, ['mark', 'yms', 'pmk']], ['tok', 'Tõkked, piirded ja tähised', /tõke|piire|684|686|tähis|aed|koonus|barjäär/i, ['tok', 'ptah', 'ptp']], ['foor', 'Foorid ja valgustus', /foor|vilk|tuli|lamp|aku/i, ['foor', 'aku', 'vil']], ['muu', 'Muud vahendid', null, []]];
+const rentGroup = r => { for (const [k, , re, ids] of RENT_GROUPS) if (ids.includes(r.pid)) return k; const nm = (r.nm || '') + ' ' + (P(r.pid).nm || ''); for (const [k, , re] of RENT_GROUPS) if (re && re.test(nm)) return k; return 'muu'; };
 function rentUI() {
   const opts = pid => PRICES.filter(p => p.k === 'kuu').map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.nm)}</option>`).join('');
-  $('t_rent').tBodies[0].innerHTML = C.rent.map((r, i) => `<tr><td class="nmc"><input data-ri="${i}" data-k="nm" value="${esc(r.nm)}" placeholder="Kirjeldus (nt Sulgemismärgid mõlemal pool)" aria-label="Kirjeldus"><select data-ri="${i}" data-k="pid" style="margin-top:4px" aria-label="Hinnakirja vahend">${opts(r.pid)}</select></td>
+  const row = (r, i) => `<tr><td class="nmc"><input data-ri="${i}" data-k="nm" value="${esc(r.nm)}" placeholder="Kirjeldus (nt Sulgemismärgid mõlemal pool)" aria-label="Kirjeldus"><select data-ri="${i}" data-k="pid" style="margin-top:4px" aria-label="Hinnakirja vahend">${opts(r.pid)}</select></td>
     <td class="n"><input class="w-q" data-ri="${i}" data-k="q" type="number" min="0" value="${esc(r.q)}" aria-label="Kogus"></td><td class="n"><input class="w-q" data-ri="${i}" data-k="m" type="number" min="0" step="0.5" value="${esc(r.m)}" aria-label="Kuud"></td>
-    <td class="n${num(P(r.pid).p) ? '' : ' late'}">${eur(P(r.pid).p)}</td><td class="n" id="rs${i}"></td><td class="xc"><button class="x" data-dri="${i}" aria-label="Eemalda vahend" title="Eemalda vahend">✕</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Vahendeid pole lisatud. Lisa vahend või vali „Asenda soovitusega“.</td></tr>';
+    <td class="n">${priceCell('ri', i, r)}</td><td class="n" id="rs${i}"></td><td class="xc"><button class="x" data-dri="${i}" aria-label="Eemalda vahend" title="Eemalda vahend">✕</button></td></tr>`;
+  const groups = RENT_GROUPS.map(([k, t]) => ({ k, t, rows: C.rent.map((r, i) => [r, i]).filter(([r]) => rentGroup(r) === k) })).filter(g => g.rows.length);
+  $('t_rent').tBodies[0].innerHTML = groups.map(g => {
+    const kuu = g.rows.reduce((t, [r]) => t + num(r.q) * RC.rowPrice(r, PRICES), 0), tk = g.rows.reduce((t, [r]) => t + num(r.q), 0);
+    return `<tr class="rgrp"><td colspan="6"><b>${esc(g.t)}</b> <span>${tk} tk · ${eur(kuu)}/kuu</span></td></tr>` + g.rows.map(([r, i]) => row(r, i)).join('');
+  }).join('') || '<tr><td colspan="6" class="empty">Vahendeid pole lisatud. Lisa vahend või vali „Asenda soovitusega“.</td></tr>';
   labelCells();
 }
 function klUI() {
@@ -1237,10 +1262,54 @@ const lisaPrices = () => PRICES.filter(p => !p.fix && p.k !== 'kuu');
 function lisaUI() {
   const opts = pid => [...lisaPrices(), ...(lisaPrices().some(p => p.id === pid) ? [] : [P(pid)])].map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.nm)} (${esc(KIND[p.k] || p.k || '')})</option>`).join('');
   $('t_lisa').tBodies[0].innerHTML = C.lisa.map((r, i) => `<tr><td class="nmc"><input data-li="${i}" data-k="nm" value="${esc(r.nm)}" placeholder="Kirjeldus (nt Reguleerijad silla avamisel)" aria-label="Kirjeldus"><select data-li="${i}" data-k="pid" style="margin-top:4px" aria-label="Hinnakirja teenus">${opts(r.pid)}</select></td>
-    <td class="n"><input class="w-q" data-li="${i}" data-k="q" type="number" min="0" step="0.5" value="${esc(r.q)}" aria-label="Kogus"></td><td class="n${num(P(r.pid).p) ? '' : ' late'}">${eur(num(P(r.pid).p))}</td><td class="n" id="ls${i}"></td>
+    <td class="n"><input class="w-q" data-li="${i}" data-k="q" type="number" min="0" step="0.5" value="${esc(r.q)}" aria-label="Kogus"></td><td class="n">${priceCell('li', i, r)}</td><td class="n" id="ls${i}"></td>
     <td class="xc"><button class="x" data-dli="${i}" aria-label="Eemalda teenus" title="Eemalda teenus">✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Lisateenuseid pole.</td></tr>';
   labelCells();
 }
+// ---------- redaktori paigutus: sektsioonid ruudustikus vasakult paremale, igaüks kokkupandav ----------
+// [võti, pealkirja algus, laius (1 / 2 / 'full'), vaikimisi kokku]
+const ED_SECTIONS = [['obj', 'Objekt ja päring', 1, false], ['kys', 'Küsimused kliendile', 1, false], ['sum', null, 1, false],
+  ['rent', 'Rendivahendid', 2, false], ['acts', null, 1, false], ['too', 'Töö, sõidud', 2, false], ['lnk', 'Lingitud dokumendid', 1, false],
+  ['var', 'Variandid', 2, false], ['ktxt', 'Kaaskirja tekstid', 1, true], ['kl', 'Kululoendi read', 'full', false], ['ver', 'Versioonid', 1, true]];
+const ED_SUM = 'sum', ED_ACTS = 'acts';
+let ED_FOLD = (() => { try { return JSON.parse(localStorage.getItem('rpe_ed_fold') || '{}'); } catch (e) { return {}; } })();
+function edCard(el) {
+  if (el.dataset.ek || !(el.classList.contains('card') || el.classList.contains('tot'))) return;
+  // ise end ümber joonistavad kaardid: lingitud dokumendid (oma pealkiri .chead + .cbody), versioonid
+  if (el.id === 'ed_ver') { el.dataset.ek = 'ver'; el.classList.add('edc'); return; }
+  if (el.id === 'ed_ll') {
+    el.dataset.ek = 'lnk'; el.classList.add('edc'); if (ED_FOLD.lnk) el.classList.add('fold');
+    el.addEventListener('click', e => { const hd = e.target.closest('.chead'); if (!hd || e.target.closest('a,input') || (e.target.closest('button') && !e.target.closest('.cfold'))) return; const f = !el.classList.contains('fold'); el.classList.toggle('fold', f); ED_FOLD.lnk = f; try { localStorage.setItem('rpe_ed_fold', JSON.stringify(ED_FOLD)); } catch (er) { /* */ } });
+    return;
+  }
+  const h = el.querySelector(':scope > h2, :scope > .row > h2, :scope > .vhead h2, :scope > h3');
+  const t = el.classList.contains('tot') ? '' : (h ? h.textContent.trim() : '');
+  const def = el.classList.contains('tot') ? ED_SECTIONS.find(x => x[0] === ED_SUM) : el.classList.contains('acts') ? ED_SECTIONS.find(x => x[0] === ED_ACTS) : ED_SECTIONS.find(x => x[1] && t.startsWith(x[1])) || ['x' + t.slice(0, 20), t, 1, false];
+  const [k, , w, fold0] = def; const ix = ED_SECTIONS.indexOf(def);
+  el.dataset.ek = k; el.style.order = ix >= 0 ? ix : 50; el.classList.add('edc');
+  if (!h || el.classList.contains('tot')) return;
+  // pealkiri nupuks, ülejäänu kokkupandavaks
+  const head = h.closest('.row') && h.closest('.row').parentElement === el ? h.closest('.row') : h;
+  const body = document.createElement('div'); body.className = 'cbody';
+  while (head.nextSibling) body.appendChild(head.nextSibling);
+  el.appendChild(body);
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cfold'; btn.setAttribute('aria-label', 'Ava või sulge: ' + t);
+  head.classList.add('chead'); head.prepend(btn);
+  const set = f => { el.classList.toggle('fold', f); btn.setAttribute('aria-expanded', String(!f)); };
+  set(ED_FOLD[k] !== undefined ? ED_FOLD[k] : fold0);
+  head.addEventListener('click', e => { if (e.target.closest('input,select,textarea,a') || (e.target.closest('button') && e.target.closest('button') !== btn)) return; const f = !el.classList.contains('fold'); set(f); ED_FOLD[k] = f; try { localStorage.setItem('rpe_ed_fold', JSON.stringify(ED_FOLD)); } catch (er) { /* */ } });
+}
+function edLayout() {
+  const ed = app.querySelector('.ed'); if (!ed) return;
+  ed.classList.add('edg');
+  if (!$('ed_tools')) ed.insertAdjacentHTML('beforebegin', '<div class="edtools noprint" id="ed_tools"><span class="hint" style="margin:0">Sektsioonid:</span><button type="button" data-edall="0">Ava kõik</button><button type="button" data-edall="1">Sulge kõik</button></div>');
+  $('ed_tools').onclick = e => { const b = e.target.closest('[data-edall]'); if (!b) return; const f = b.dataset.edall === '1'; ed.querySelectorAll('.edc.chead, .edc').forEach(c => { if (!c.querySelector('.cfold')) return; c.classList.toggle('fold', f); ED_FOLD[c.dataset.ek] = f; }); try { localStorage.setItem('rpe_ed_fold', JSON.stringify(ED_FOLD)); } catch (er) { /* */ } };
+  const scan = () => ed.querySelectorAll('.card, .tot').forEach(c => { if (c.closest('.cbody')) return; if (c.parentElement === ed || c.parentElement.parentElement === ed) edCard(c); });
+  scan();
+  // hiljem lisanduvad kaardid (versioonid, lingitud dokumendid)
+  if (!ed._mo) { ed._mo = new MutationObserver(() => scan()); ed._mo.observe(ed, { childList: true, subtree: true }); }
+}
+
 // ---------- variandid (kaaskirja võrdlustabel) ----------
 function varUI() {
   const box = $('varBox'); if (!box) return;
@@ -1338,8 +1407,8 @@ async function fbSave(id) {
 }
 function out() {
   const r = calc(C), vat = num(SET.km);
-  C.rent.forEach((x, i) => { const e = $('rs' + i); if (e) e.textContent = eur(num(x.q) * num(x.m) * num(P(x.pid).p)); });
-  C.lisa.forEach((x, i) => { const e = $('ls' + i); if (e) e.textContent = eur(num(x.q) * num(P(x.pid).p)); });
+  C.rent.forEach((x, i) => { const e = $('rs' + i); if (e) e.textContent = eur(num(x.q) * num(x.m) * RC.rowPrice(x, PRICES)); });
+  C.lisa.forEach((x, i) => { const e = $('ls' + i); if (e) e.textContent = eur(num(x.q) * RC.rowPrice(x, PRICES)); });
   r.rows.forEach((x, i) => { const e = $('ks' + i); if (!e) return; e.textContent = x.on ? eur(x.s) : 'ei paku'; const tr = e.closest('tr'); tr.classList.toggle('off', !x.on); const pi = tr.querySelector('[data-k="p"]'); if (pi) pi.classList.toggle('zero', x.on && !num(x.p)); });
   if ($('ed_sub')) $('ed_sub').textContent = [C.rh ? 'RH ' + C.rh : '', C.nm || 'Objekt määramata', C.kl].filter(Boolean).join(' · ');
   if ($('o_tot_m')) $('o_tot_m').textContent = eur(r.tot);
@@ -1404,13 +1473,53 @@ async function importView() {
     if (!text.trim() && !fl.length && !$('im_extra').value.trim()) { toast('Kleebi kiri või lisa manus.'); return; }
     const totalSize = fl.reduce((s, f) => s + f.size, 0);
     if (totalSize > 40e6) { toast(`Failid kokku ${Math.round(totalSize / 1e6)} MB – lubatud kuni 40 MB.`); return; }
-    $('im_go').disabled = true;
-    $('im_st').textContent = $('im_ai') && $('im_ai').checked ? 'Loen ja analüüsin tehisaruga (kuni 1–2 min)…' : 'Loen…';
+    const useAi = !!($('im_ai') && $('im_ai').checked);
     const files = await Promise.all(fl.map(f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f); })));
-    try { const lp = await RPELingid.beforeParse(text, $('im_st')); IMP = await api('parsi', { method: 'POST', body: Object.assign({ text, files, extra: $('im_extra').value, ai: !!($('im_ai') && $('im_ai').checked) }, lp) }); IMP.text = text; $('im_st').textContent = ''; drawImport(); $('im_res').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    catch (e) { $('im_st').textContent = ''; if (e.message !== 'login') toast('Viga: ' + e.message); }
-    finally { const b = $('im_go'); if (b) b.disabled = false; }
+    await runParse({ text, files, extra: $('im_extra').value, ai: useAi });
   };
+  // Analüüsi edenemine: mida tehakse, kaua on läinud; kauem kui tavaliselt → teade ja valikud; 5 min → katkestus
+  async function runParse(body) {
+    const st = $('im_st'), go = $('im_go'); go.disabled = true;
+    const ctl = new AbortController(); let aborted = '', t0 = Date.now();
+    const steps = [['ll', 'Lingid'], ['read', 'Failide lugemine'], ...(body.ai ? [['ai', 'Tehisaru'],] : []), ['done', 'Tulemus']];
+    st.innerHTML = `<div class="prog" id="im_prog" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div class="pt"><b id="im_ph">Alustan…</b><small id="im_sub"></small><ul class="psteps" id="im_steps">${steps.map(([k, t]) => `<li data-st="${k}">${t}</li>`).join('')}</ul></div><span class="ptime" id="im_tm">0:00</span><span id="im_btns" class="row" style="gap:6px"></span></div>`;
+    const setStep = k => { const order = steps.map(x => x[0]); const ix = order.indexOf(k); document.querySelectorAll('#im_steps li').forEach((li, i) => { li.className = i < ix ? 'done' : i === ix ? 'on' : ''; }); };
+    const ph = (t, sub) => { const a = $('im_ph'); if (a) a.textContent = t; const b = $('im_sub'); if (b && sub !== undefined) b.textContent = sub; };
+    let phase = 'll';
+    const tick = setInterval(() => {
+      const sec = Math.round((Date.now() - t0) / 1000), tm = $('im_tm'); if (!tm) { clearInterval(tick); return; }
+      tm.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      if (phase === 'read' && body.ai && sec - (window._imReadAt || 0) > 6) { phase = 'ai'; setStep('ai'); ph('Tehisaru loeb päringut ja dokumente…', 'Tavaliselt 30–90 s; suurte PDF-idega kuni 3 min.'); }
+      const pr = $('im_prog');
+      if (sec === 120 && pr && !pr.classList.contains('slow')) {
+        pr.classList.add('slow'); ph('Võtab tavalisest kauem…', body.ai ? 'Tehisaru võib olla aeglane või ülekoormatud. Võid oodata (kuni 5 min), katkestada või jätkata ilma tehisaruta.' : 'Failide lugemine võtab kaua (suured failid?). Võid oodata kuni 5 min või katkestada.');
+        $('im_btns').innerHTML = (body.ai ? '<button type="button" id="im_noai">Jätka ilma tehisaruta</button>' : '') + '<button type="button" class="dang" id="im_abort">Katkesta</button>';
+        if ($('im_noai')) $('im_noai').onclick = () => { aborted = 'noai'; ctl.abort(); };
+        $('im_abort').onclick = () => { aborted = 'user'; ctl.abort(); };
+      }
+      if (sec >= 300) { aborted = 'timeout'; ctl.abort(); }
+    }, 1000);
+    const fail = (msg, retry) => {
+      clearInterval(tick); const pr = $('im_prog'); if (!pr) return; pr.classList.remove('slow'); pr.classList.add('fail');
+      ph(msg.t, msg.s); $('im_btns').innerHTML = retry ? '<button type="button" class="pri" id="im_retry">Proovi uuesti</button>' + (body.ai ? '<button type="button" id="im_retry2">Proovi ilma tehisaruta</button>' : '') : '';
+      if ($('im_retry')) $('im_retry').onclick = () => runParse(body);
+      if ($('im_retry2')) $('im_retry2').onclick = () => runParse(Object.assign({}, body, { ai: false }));
+    };
+    try {
+      setStep('ll'); ph('Kontrollin kirjas olevaid linke…', '');
+      const lp = await RPELingid.beforeParse(body.text, $('im_sub'));
+      phase = 'read'; window._imReadAt = Math.round((Date.now() - t0) / 1000); setStep('read');
+      ph(lp && lp.lingid ? 'Laen lingitud dokumente ja loen faile…' : 'Loen kirja ja manuseid…', lp && lp.lingid ? 'Lingitud dokumente oodatakse kuni 1 min.' : '');
+      IMP = await api('parsi', { method: 'POST', body: Object.assign({}, body, lp), signal: ctl.signal }); IMP.text = body.text;
+      clearInterval(tick); setStep('done'); st.innerHTML = ''; drawImport(); $('im_res').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      if (e.message === 'login') { clearInterval(tick); return; }
+      if (aborted === 'noai') { clearInterval(tick); return runParse(Object.assign({}, body, { ai: false })); }
+      if (aborted === 'user') fail({ t: 'Analüüs katkestatud.', s: 'Server võib seda veel lõpuni teha – tulemus ilmub analüüsi logisse (Seaded → Logid).' }, true);
+      else if (aborted === 'timeout') fail({ t: 'Vastust ei tulnud 5 minuti jooksul.', s: 'Proovi uuesti või ilma tehisaruta. Kui kordub, vaata Seaded → Logid → Serveri logi.' }, true);
+      else fail({ t: 'Analüüs ebaõnnestus: ' + e.message, s: e.status === 413 ? 'Failid on liiga suured.' : (e.message === 'Failed to fetch' ? 'Ühendus serveriga katkes – kontrolli võrku või kas NAS töötab.' : '') }, true);
+    } finally { const b = $('im_go'); if (b) b.disabled = false; }
+  }
 }
 function drawImport() {
   const G = IMP.groups;
