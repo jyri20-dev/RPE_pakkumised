@@ -14,6 +14,7 @@ input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:#c99a00
 button,.btn{min-height:42px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button.pri,.btn.pri{background:var(--yel);border-color:#c99a00;color:#1b1d20}
 button.dang{color:var(--red)}
+button:disabled,.btn:disabled{opacity:.45;cursor:not-allowed}
 button.x{min-width:40px;padding:0;color:var(--red);border-color:transparent;background:none}
 button.link{background:none;border:0;color:#c9c7bf;min-height:auto;padding:4px 8px}
 .pad{padding:24px max(4vw,16px)}
@@ -24,6 +25,10 @@ button.link{background:none;border:0;color:#c9c7bf;min-height:auto;padding:4px 8
 nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 nav a{color:#c9c7bf;text-decoration:none;padding:8px 12px;border-radius:6px;font-weight:600}
 nav a.on{background:#3a3e45;color:#fff}
+nav.me{margin-left:auto}
+nav.me a{font-weight:500}
+.role{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:light-dark(#fff1bf,#4a3d0c);color:light-dark(#6b5200,#ffd95e);font-weight:600}
+.login a{color:inherit}
 
 .wrap{max-width:1360px;margin:0 auto;padding:24px max(4vw,16px)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}

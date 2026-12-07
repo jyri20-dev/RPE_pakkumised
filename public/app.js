@@ -17,7 +17,7 @@ function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('sh
 
 async function api(path, opt = {}) {
   const r = await fetch('/api/' + path, { method: opt.method || 'GET', headers: (opt.method || 'GET') !== 'GET' ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin' });
-  if (r.status === 401 && path !== 'login') { showLogin(); throw new Error('login'); }
+  if (r.status === 401 && !['login', 'mina', 'seadistus', 'taasta', 'unustasin'].includes(path)) { ME = null; showLogin(); throw new Error('login'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || ('Viga ' + r.status));
   return d;
@@ -47,7 +47,8 @@ function labelCells() {
 }
 
 // ---------- olek ----------
-let SET = {}, PRICES = [];
+let SET = {}, PRICES = [], ME = null;
+const isAdmin = () => !!(ME && ME.roll === 'admin');
 const P = id => PRICES.find(p => p.id === id) || { p: 0, nm: '?' };
 
 // ---------- arvutus ----------
@@ -86,7 +87,9 @@ async function route() {
     if (view === 'logi') return await logView(id);
     if (view === 'hinnakiri') return await pricesView();
     if (view === 'margid') return await signsView();
-    if (view === 'seaded') return await settingsView();
+    if (view === 'seaded') return isAdmin() ? await settingsView() : await listView();
+    if (view === 'kasutajad') return isAdmin() ? await usersView() : await listView();
+    if (view === 'konto') return await accountView();
     return await listView();
   } catch (e) { if (e.message !== 'login') app.innerHTML = `<p class="pad">Viga: ${esc(e.message)}</p>`; }
 }
@@ -243,17 +246,122 @@ async function drawQuote() {
   };
 }
 
-// ---------- sisselogimine ----------
-function showLogin() {
-  $('nav').hidden = true;
-  app.innerHTML = `<form class="card login" id="lf"><h2>Logi sisse</h2><label>Parool<input type="password" id="lpw" autocomplete="current-password" autofocus></label><p class="hint" id="lerr"></p><button class="pri" style="width:100%">Sisene</button></form>`;
+// ---------- sisselogimine, esimene admin, parooli taastamine ----------
+function authShell(inner) { $('nav').hidden = true; document.querySelector('nav.me').hidden = true; app.innerHTML = `<div class="card login">${inner}</div>`; }
+function showLogin(msg) {
+  authShell(`<form id="lf"><h2>Logi sisse</h2>${msg ? `<p class="note">${esc(msg)}</p>` : ''}
+    <label>E-post<input type="email" id="lem" autocomplete="username" required autofocus></label>
+    <label style="margin-top:10px">Parool<input type="password" id="lpw" autocomplete="current-password" required></label>
+    <p class="hint" id="lerr" style="color:var(--red)"></p><button class="pri" style="width:100%">Sisene</button>
+    <p class="hint" style="margin-top:14px;text-align:center"><a href="#" id="lforgot">Unustasid parooli?</a></p></form>`);
   $('lf').onsubmit = async e => {
     e.preventDefault();
-    try { await api('login', { method: 'POST', body: { password: $('lpw').value } }); $('nav').hidden = false; await boot(); }
+    try { await api('login', { method: 'POST', body: { email: $('lem').value, password: $('lpw').value } }); if (/^#\/taasta/.test(location.hash)) location.hash = '#/'; await boot(); }
     catch (er) { $('lerr').textContent = er.message; }
   };
+  $('lforgot').onclick = e => { e.preventDefault(); showForgot($('lem').value); };
 }
-$('logout').onclick = async () => { await api('logout', { method: 'POST' }); showLogin(); };
+function showForgot(email) {
+  authShell(`<form id="ff"><h2>Parooli taastamine</h2><p class="hint">Sisesta oma e-post. Saadame sinna lingi, millega saad uue parooli määrata.</p>
+    <label>E-post<input type="email" id="fem" value="${esc(email || '')}" required autofocus></label>
+    <p class="hint" id="ferr"></p><button class="pri" style="width:100%">Saada link</button>
+    <p class="hint" style="margin-top:14px;text-align:center"><a href="#" id="fback">← Tagasi sisselogimisse</a></p></form>`);
+  $('fback').onclick = e => { e.preventDefault(); showLogin(); };
+  $('ff').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+    try { const r = await api('unustasin', { method: 'POST', body: { email: $('fem').value } }); $('ferr').style.color = ''; $('ferr').textContent = r.teade + ' Vaata ka rämpsposti kausta.'; }
+    catch (er) { $('ferr').style.color = 'var(--red)'; $('ferr').textContent = er.message; }
+    finally { b.disabled = false; }
+  };
+}
+function showReset(token) {
+  authShell(`<form id="rf"><h2>Määra uus parool</h2>
+    <label>Uus parool (vähemalt 8 märki)<input type="password" id="rp1" autocomplete="new-password" minlength="8" required autofocus></label>
+    <label style="margin-top:10px">Korda parooli<input type="password" id="rp2" autocomplete="new-password" required></label>
+    <p class="hint" id="rerr" style="color:var(--red)"></p><button class="pri" style="width:100%">Salvesta ja logi sisse</button></form>`);
+  $('rf').onsubmit = async e => {
+    e.preventDefault();
+    if ($('rp1').value !== $('rp2').value) { $('rerr').textContent = 'Paroolid ei ühti.'; return; }
+    try { await api('taasta', { method: 'POST', body: { token, password: $('rp1').value } }); location.hash = '#/'; toast('Parool on määratud.'); await boot(); }
+    catch (er) { $('rerr').textContent = er.message; }
+  };
+}
+function showSetup(oldPw) {
+  authShell(`<form id="sf1"><h2>Loo admin kasutaja</h2><p class="hint">Rakendusel pole veel kasutajaid. Esimene kasutaja on admin: tema saab lisada teisi kasutajaid ja muuta seadeid.</p>
+    ${oldPw ? '<label>Senine rakenduse parool<input type="password" id="sold" required></label>' : ''}
+    <label style="margin-top:10px">Nimi<input id="snm" required autofocus></label>
+    <label style="margin-top:10px">E-post<input type="email" id="sem" required autocomplete="username"></label>
+    <label style="margin-top:10px">Parool (vähemalt 8 märki)<input type="password" id="sp1" minlength="8" required autocomplete="new-password"></label>
+    <label style="margin-top:10px">Korda parooli<input type="password" id="sp2" required autocomplete="new-password"></label>
+    <p class="hint" id="serr" style="color:var(--red)"></p><button class="pri" style="width:100%">Loo admin ja logi sisse</button></form>`);
+  $('sf1').onsubmit = async e => {
+    e.preventDefault();
+    if ($('sp1').value !== $('sp2').value) { $('serr').textContent = 'Paroolid ei ühti.'; return; }
+    try { await api('seadistus', { method: 'POST', body: { nimi: $('snm').value, email: $('sem').value, password: $('sp1').value, oldPassword: oldPw ? $('sold').value : undefined } }); await boot(); }
+    catch (er) { $('serr').textContent = er.message; }
+  };
+}
+$('logout').onclick = async () => { await api('logout', { method: 'POST' }); ME = null; showLogin(); };
+
+// ---------- minu konto ----------
+async function accountView() {
+  app.innerHTML = `<div class="wrap"><h1 style="margin-bottom:16px">Minu konto</h1>
+  <form class="card" id="acf"><h2>Andmed</h2><div class="g"><label>Nimi<input name="nimi" value="${esc(ME.nimi)}"></label><label>E-post<input value="${esc(ME.email)}" disabled></label><label>Roll<input value="${ME.roll === 'admin' ? 'Admin' : 'Kasutaja'}" disabled></label></div>
+    <button class="pri" style="margin-top:12px">Salvesta</button></form>
+  <form class="card" id="apf"><h2>Muuda parooli</h2><div class="g"><label>Praegune parool<input type="password" name="old" autocomplete="current-password" required></label><label>Uus parool (vähemalt 8 märki)<input type="password" name="p1" autocomplete="new-password" minlength="8" required></label><label>Korda uut parooli<input type="password" name="p2" autocomplete="new-password" required></label></div>
+    <p class="hint" style="margin-top:8px">Pärast parooli muutmist logitakse sinu teised seadmed välja.</p><button class="pri">Muuda parooli</button></form></div>`;
+  $('acf').onsubmit = async e => { e.preventDefault(); const r = await api('mina', { method: 'PUT', body: { nimi: new FormData(e.target).get('nimi') } }); ME = r.kasutaja; navUser(); toast('Salvestatud.'); };
+  $('apf').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    if (f.get('p1') !== f.get('p2')) { toast('Uued paroolid ei ühti.'); return; }
+    try { await api('mina', { method: 'PUT', body: { oldPassword: f.get('old'), newPassword: f.get('p1') } }); e.target.reset(); toast('Parool muudetud.'); } catch (er) { if (er.message !== 'login') toast(er.message); }
+  };
+}
+
+// ---------- kasutajad (admin) ----------
+async function usersView() {
+  const list = await api('kasutajad');
+  const smtp = SET.smtpOk;
+  app.innerHTML = `<div class="wrap"><h1 style="margin-bottom:16px">Kasutajad</h1>
+  <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Nimi</th><th>E-post</th><th>Roll</th><th>Olek</th><th>Viimati sees</th><th></th></tr></thead><tbody id="ut">${list.map(u => `<tr data-id="${esc(u.id)}">
+      <td><input data-u="nimi" value="${esc(u.nimi)}"></td><td><input data-u="email" type="email" value="${esc(u.email)}"></td>
+      <td><select data-u="roll" style="min-width:115px"${u.id === ME.id ? ' disabled' : ''}><option value="kasutaja"${u.roll !== 'admin' ? ' selected' : ''}>Kasutaja</option><option value="admin"${u.roll === 'admin' ? ' selected' : ''}>Admin</option></select></td>
+      <td><label class="ck"><input type="checkbox" data-u="aktiivne"${u.aktiivne ? ' checked' : ''}${u.id === ME.id ? ' disabled' : ''}>aktiivne</label>${u.paroolita ? '<div class="hint" style="margin:0">parool määramata</div>' : ''}</td>
+      <td>${u.viimati ? esc(fmtDate(u.viimati)) : '–'}</td>
+      <td><div class="row" style="gap:6px;flex-wrap:nowrap"><button data-act="save">Salvesta</button><button data-act="mail"${smtp ? '' : ' disabled title="E-post pole seadistatud"'}>${u.paroolita ? 'Saada kutse' : 'Saada taastamislink'}</button><button data-act="pw">Määra parool</button>${u.id === ME.id ? '' : '<button class="x" data-act="del" aria-label="Kustuta">✕</button>'}</div></td></tr>`).join('')}</tbody></table></div></div>
+  <form class="card" id="uf"><h2>Lisa kasutaja</h2><div class="g">
+    <label>Nimi<input name="nimi" required></label><label>E-post<input name="email" type="email" required></label>
+    <label>Roll<select name="roll"><option value="kasutaja">Kasutaja</option><option value="admin">Admin</option></select></label>
+    <label>Parool (kui kutset ei saada)<input name="password" type="password" minlength="8" autocomplete="new-password"></label></div>
+    <label class="ck" style="margin-top:10px"><input type="checkbox" name="kutse"${smtp ? ' checked' : ' disabled'}>Saada kutse e-postiga (kasutaja määrab ise parooli)${smtp ? '' : ' – e-post pole seadistatud, vt Seaded'}</label>
+    <button class="pri" style="margin-top:12px">Lisa kasutaja</button></form>
+  <div class="card"><h2>Õigused</h2><p class="hint" style="margin:0"><b>Admin</b>: kõik, sh kasutajad, seaded (e-post, tehisaru, port, Exceli põhi), hinnakirja muutmine, varukoopia ja serveri logi.<br><b>Kasutaja</b>: pakkumised, märgiloendaja, analüüsi logi; hinnakirja näeb, aga ei muuda. Iga pakkumise juures on näha koostaja.</p></div></div>`;
+  labelCells();
+  $('ut').onclick = async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return; const tr = b.closest('tr'), id = tr.dataset.id;
+    const val = k => { const el = tr.querySelector(`[data-u="${k}"]`); return el.type === 'checkbox' ? el.checked : el.value; };
+    try {
+      if (b.dataset.act === 'save') { await api('kasutajad/' + id, { method: 'PUT', body: { nimi: val('nimi'), email: val('email'), roll: val('roll'), aktiivne: val('aktiivne') } }); toast('Salvestatud.'); }
+      if (b.dataset.act === 'mail') { b.disabled = true; await api('kasutajad/' + id + '/kutse', { method: 'POST' }); toast('Kiri saadetud.'); b.disabled = false; }
+      if (b.dataset.act === 'pw') {
+        const cell = b.closest('td'); if (cell.querySelector('.pwset')) return;
+        cell.insertAdjacentHTML('beforeend', `<div class="row pwset" style="margin-top:6px"><input type="password" placeholder="Uus parool (min 8)" minlength="8" style="max-width:200px"><button class="pri">OK</button></div>`);
+        const box = cell.querySelector('.pwset'); box.querySelector('input').focus();
+        box.querySelector('button').onclick = async () => { try { await api('kasutajad/' + id, { method: 'PUT', body: { password: box.querySelector('input').value } }); box.remove(); toast('Parool määratud – anna see kasutajale turvaliselt teada.'); } catch (er) { toast(er.message); } };
+      }
+      if (b.dataset.act === 'del') {
+        if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Kinnita?'; b.style.minWidth = '80px'; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = '✕'; b.style.minWidth = ''; } }, 4000); return; }
+        await api('kasutajad/' + id, { method: 'DELETE' }); toast('Kasutaja kustutatud.'); usersView();
+      }
+    } catch (er) { b.disabled = false; if (er.message !== 'login') toast(er.message); }
+  };
+  $('uf').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    if (!f.get('kutse') && !f.get('password')) { toast('Määra parool või saada kutse e-postiga.'); return; }
+    try { const r = await api('kasutajad', { method: 'POST', body: { nimi: f.get('nimi'), email: f.get('email'), roll: f.get('roll'), password: f.get('password') || '', kutse: !!f.get('kutse') } }); toast(r.kiri === 'saadetud' ? 'Kasutaja lisatud, kutse saadetud.' : r.kiri ? 'Kasutaja lisatud. ' + r.kiri : 'Kasutaja lisatud.'); usersView(); }
+    catch (er) { if (er.message !== 'login') toast(er.message); }
+  };
+}
 
 // ---------- nimekiri ----------
 let filt = { q: '', st: '' };
@@ -670,20 +778,21 @@ async function pricesView() {
   app.innerHTML = `<div class="wrap"><div class="row" style="margin-bottom:16px"><h1 class="sp">Hinnakiri</h1><span class="saved" id="psv"></span></div>
     <div class="card"><p class="hint">Ühikhinnad km-ta. Kehtivad kõikidele pakkumistele – muudatus mõjutab ka vanade pakkumiste arvutust, kui need uuesti avad. Punase äärisega hind on 0.</p>
     <div class="scroll"><table class="stack" id="t_pr"><thead><tr><th>Nimetus</th><th>Liik</th><th class="n">Hind, €</th><th></th></tr></thead><tbody></tbody></table></div>
-    <button id="addPr" style="margin-top:10px">+ Lisa hinnakirja rida</button></div></div>`;
+    ${isAdmin() ? '<button id="addPr" style="margin-top:10px">+ Lisa hinnakirja rida</button>' : '<p class="hint" style="margin-top:10px">Hinnakirja saab muuta ainult admin.</p>'}</div></div>`;
   const draw = () => {
     $('t_pr').tBodies[0].innerHTML = PRICES.map((p, i) => `<tr><td><input data-pi="${i}" data-k="nm" value="${esc(p.nm)}"></td>
       <td><select data-pi="${i}" data-k="k"${p.fix ? ' disabled' : ''}>${Object.entries(KIND).map(([k, v]) => `<option value="${k}"${p.k === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
       <td class="n"><input class="w-p${num(p.p) ? '' : ' zero'}" data-pi="${i}" data-k="p" type="number" min="0" step="0.01" value="${esc(p.p)}"></td>
       <td>${p.fix ? '' : `<button class="x" data-dpi="${i}" aria-label="Eemalda">✕</button>`}</td></tr>`).join('');
     labelCells();
+    if (!isAdmin()) $('t_pr').querySelectorAll('input,select,button').forEach(el => { el.disabled = true; });
   };
   draw();
   const save = () => { $('psv').textContent = 'Salvestamata…'; clearTimeout(prT); prT = setTimeout(async () => { await api('hinnakiri', { method: 'PUT', body: PRICES }); $('psv').textContent = 'Salvestatud'; }, 600); };
   app.oninput = e => { const d = e.target.dataset; if (d.pi === undefined) return; const p = PRICES[d.pi]; p[d.k] = d.k === 'p' ? num(e.target.value) : e.target.value; if (d.k === 'p') e.target.classList.toggle('zero', !num(e.target.value)); save(); };
   app.onchange = e => { if (e.target.tagName === 'SELECT') app.oninput(e); };
   app.onclick = e => { const b = e.target.closest('[data-dpi]'); if (!b) return; PRICES.splice(+b.dataset.dpi, 1); draw(); save(); };
-  $('addPr').onclick = () => { PRICES.push({ id: 'u' + Math.random().toString(36).slice(2, 8), nm: 'Uus vahend', k: 'kuu', p: 0 }); draw(); save(); };
+  if ($('addPr')) $('addPr').onclick = () => { PRICES.push({ id: 'u' + Math.random().toString(36).slice(2, 8), nm: 'Uus vahend', k: 'kuu', p: 0 }); draw(); save(); };
 }
 
 // ---------- seaded ----------
@@ -710,9 +819,17 @@ async function settingsView() {
   <div class="card"><h2>Hinnapakkumise Exceli põhi</h2><p class="hint">Märgiloendaja hinnapakkumine tehakse selle põhja järgi: logo, rekvisiidid ja kokkuvõtte valemid jäävad, tabeli read täidetakse alates reast 15. Kui muudad põhja, hoia sama paigutust (Kood A, Teenus B–F, Mõõt G, Materjal H, Kogus I, Hind J, Summa K).</p>
     <div class="row"><a class="btn" href="/api/mall">Laadi praegune põhi alla</a><input type="file" id="mall_f" accept=".xlsx" style="max-width:300px"><button id="mall_up">Laadi üles uus põhi</button><button id="mall_rs">Taasta vaikimisi põhi</button></div></div>
   <div class="card" id="portc"><h2>Port</h2><p class="hint">Laen…</p></div>
-  <form class="card" id="pf"><h2>Parool</h2><p class="hint">${SET.hasPassword ? 'Parool on määratud. Jäta uus tühjaks, et parool eemaldada.' : 'Parool puudub – rakendus on kõigile kohtvõrgus avatud. Soovitav on parool määrata.'}</p>
-    <div class="g">${SET.hasPassword ? '<label>Praegune parool<input type="password" name="old" autocomplete="current-password"></label>' : ''}<label>Uus parool<input type="password" name="new" autocomplete="new-password"></label></div>
-    <button style="margin-top:12px">Muuda parooli</button></form>
+  <form class="card" id="mf"><h2>E-post (parooli taastamine ja kutsed)</h2>
+    <p class="hint">SMTP server, mille kaudu rakendus saadab kirju. Näiteks Zone: smtp.zone.eu, 465, SSL; Microsoft 365: smtp.office365.com, 587, STARTTLS (tenantis peab SMTP AUTH olema lubatud); Gmail: smtp.gmail.com, 465, rakenduse parooliga.</p>
+    <div class="g"><label>SMTP server<input name="smtp_host" value="${esc(SET.smtp_host || '')}" placeholder="smtp.zone.eu"></label>
+      <label>Port<input name="smtp_port" type="number" value="${esc(SET.smtp_port || '')}" placeholder="465"></label>
+      <label>Krüpteerimine<select name="smtp_secure">${[['ssl', 'SSL/TLS (465)'], ['starttls', 'STARTTLS (587)'], ['none', 'Puudub (25)']].map(([k, v]) => `<option value="${k}"${(SET.smtp_secure || 'starttls') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label>Kasutajanimi<input name="smtp_user" value="${esc(SET.smtp_user || '')}" autocomplete="off"></label>
+      <label>Parool ${SET.hasSmtpPass ? '(määratud – jäta tühjaks)' : ''}<input name="smtp_pass" type="password" autocomplete="new-password"></label>
+      <label>Saatja aadress<input name="smtp_from" value="${esc(SET.smtp_from || '')}" placeholder="info@rpe.ee"></label></div>
+    <label style="margin-top:12px">Rakenduse aadress kirjade linkides (tühjaks jättes kasutatakse brauseri aadressi)<input name="app_url" value="${esc(SET.app_url || '')}" placeholder="http://192.168.1.10:8573"></label>
+    <label class="ck" style="margin-top:10px"><input type="checkbox" name="smtp_selfsigned"${SET.smtp_selfsigned ? ' checked' : ''}>Luba iseallkirjastatud sertifikaat (ainult sisevõrgu serveri puhul)</label>
+    <div class="row" style="margin-top:12px"><button class="pri">Salvesta</button><input id="mtto" type="email" placeholder="Testkirja aadress" value="${esc(ME.email)}" style="max-width:240px"><button type="button" id="mtest">Saada testkiri</button><span class="saved" id="mst"></span></div></form>
   <div class="card"><h2>Varukoopia</h2><p class="hint">Kõik pakkumised, hinnakiri ja seaded ühe JSON-failina. Andmed on ka NAS-is kaustas, mida Hyper Backup saab varundada.</p><a class="btn" href="/api/varukoopia">Laadi varukoopia alla</a></div></div>`;
   $('sf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const b = Object.fromEntries(f); b.km = num(b.km); b.kehtivus = num(b.kehtivus); SET = await api('seaded', { method: 'PUT', body: b }); toast('Seaded salvestatud.'); };
   portCard();
@@ -725,17 +842,29 @@ async function settingsView() {
   $('af').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); SET = await api('seaded', { method: 'PUT', body: { ai_on: !!f.get('ai_on'), ai_model: f.get('ai_model') || 'claude-sonnet-5-5', ai_key: f.get('ai_key') || '' } }); toast('Tehisaru seaded salvestatud.'); settingsView(); };
   if ($('aitest')) $('aitest').onclick = async () => { $('aist').textContent = 'Testin…'; try { const r = await api('ai-test', { method: 'POST' }); $('aist').textContent = `Töötab (${r.mudel}, ${Math.round(r.ms / 100) / 10} s)`; } catch (er) { $('aist').textContent = 'Viga: ' + er.message; } };
   if ($('aidel')) $('aidel').onclick = async () => { SET = await api('seaded', { method: 'PUT', body: { ai_key_remove: true, ai_on: false } }); toast('Võti eemaldatud.'); settingsView(); };
-  $('pf').onsubmit = async e => {
+  $('mf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    try { SET = await api('seaded', { method: 'PUT', body: { oldPassword: f.get('old') || '', newPassword: f.get('new') || '' } }); toast(SET.hasPassword ? 'Parool muudetud – logi uuesti sisse.' : 'Parool eemaldatud.'); if (SET.hasPassword) showLogin(); else settingsView(); }
+    try { SET = await api('seaded', { method: 'PUT', body: { smtp_host: f.get('smtp_host').trim(), smtp_port: num(f.get('smtp_port')) || '', smtp_secure: f.get('smtp_secure'), smtp_user: f.get('smtp_user').trim(), smtp_pass: f.get('smtp_pass') || '', smtp_from: f.get('smtp_from').trim(), app_url: f.get('app_url').trim(), smtp_selfsigned: !!f.get('smtp_selfsigned') } }); toast('E-posti seaded salvestatud.'); settingsView(); }
     catch (er) { if (er.message !== 'login') toast(er.message); }
   };
+  $('mtest').onclick = async () => { $('mst').textContent = 'Saadan…'; try { await api('smtp-test', { method: 'POST', body: { to: $('mtto').value } }); $('mst').textContent = 'Saadetud – kontrolli postkasti.'; } catch (er) { $('mst').textContent = 'Viga: ' + er.message; } };
 }
 
+function navUser() {
+  document.querySelector('nav.me').hidden = !ME; $('nav').hidden = !ME;
+  if (!ME) return;
+  $('nav_me').innerHTML = `${esc(ME.nimi)}${isAdmin() ? ' <span class="role">admin</span>' : ''}`;
+  $('nav_users').hidden = !isAdmin(); $('nav_set').hidden = !isAdmin();
+}
 async function boot() {
+  const tm = /^#\/taasta\/([a-f0-9]{48})$/.exec(location.hash);
+  const m = await api('mina');
+  if (m.seadistus) return showSetup(m.vanaParool);
+  if (tm) return showReset(tm[1]);
+  if (!m.kasutaja) return showLogin();
+  ME = m.kasutaja;
   [SET, PRICES] = await Promise.all([api('seaded'), api('hinnakiri')]);
-  $('logout').hidden = !SET.hasPassword;
-  $('nav').hidden = false;
+  navUser();
   route();
 }
 boot().catch(e => { if (e.message !== 'login') app.innerHTML = `<p class="pad">Serveriga ei saa ühendust: ${esc(e.message)}</p>`; });

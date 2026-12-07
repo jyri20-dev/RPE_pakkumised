@@ -25,6 +25,8 @@ const quoteTemplate = () => { const own = path.join(MALL_DIR, 'hinnapakkumine.xl
 const { questions } = require('./lib/questions');
 const { aiAnalyse, mergeAi } = require('./lib/ai');
 const { makeLog } = require('./lib/log');
+const { makeUsers } = require('./lib/users');
+const { sendMail } = require('./lib/mail');
 const FILES_DIR = path.join(DATA_DIR, 'failid');
 
 for (const d of [DATA_DIR, OFFERS_DIR, TRASH_DIR, FILES_DIR]) fs.mkdirSync(d, { recursive: true });
@@ -66,31 +68,37 @@ function nextNr(offset) {
   return 'RPE-' + y + '-' + String(max + 1 + (offset || 0)).padStart(3, '0');
 }
 
-// ---------- parool ----------
-const sessions = new Map(); // token -> aegumise aeg
-const failed = new Map(); // ip -> valed sisselogimised
-const SESSION_MS = 30 * 24 * 3600 * 1000;
-function hashPw(pw, salt) {
-  salt = salt || crypto.randomBytes(16).toString('hex');
-  return { salt, hash: crypto.scryptSync(String(pw), salt, 32).toString('hex') };
-}
-function checkPw(pw, s) {
-  if (!s.pw) return true;
-  const h = crypto.scryptSync(String(pw || ''), s.pw.salt, 32);
-  return crypto.timingSafeEqual(h, Buffer.from(s.pw.hash, 'hex'));
-}
-function authed(req) {
+// ---------- kasutajad ----------
+const users = makeUsers(DATA_DIR);
+const failed = new Map(); // ip/e-post -> valed sisselogimised
+const cookieTok = req => (/(?:^|;\s*)rpe_sid=([a-f0-9]+)/.exec(req.headers.cookie || '') || [])[1] || '';
+function publicSettings(admin) {
   const s = readJSON(SETTINGS_FILE, {});
-  if (!s.pw) return true;
-  const m = /(?:^|;\s*)rpe_sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
-  const exp = m && sessions.get(m[1]);
-  return !!exp && exp > Date.now();
-}
-function publicSettings() {
-  const s = readJSON(SETTINGS_FILE, {});
-  const out = Object.assign({}, s); delete out.pw; delete out.ai_key;
-  out.hasPassword = !!s.pw; out.hasAiKey = !!s.ai_key;
+  const out = Object.assign({}, s); delete out.pw; delete out.ai_key; delete out.smtp_pass;
+  out.hasAiKey = !!s.ai_key; out.hasSmtpPass = !!s.smtp_pass; out.smtpOk = !!(s.smtp_host && (s.smtp_from || s.smtp_user));
+  if (!admin) for (const k of Object.keys(out)) if (/^(smtp_|ai_model)/.test(k)) delete out[k];
   return out;
+}
+function smtpCfg() {
+  const s = readJSON(SETTINGS_FILE, {});
+  return { host: s.smtp_host, port: s.smtp_port, secure: s.smtp_secure || 'starttls', user: s.smtp_user, pass: s.smtp_pass, from: s.smtp_from || s.smtp_user, fromName: s.firma || 'RPE Pakkumised', allowSelfSigned: !!s.smtp_selfsigned };
+}
+function appUrl(req) {
+  const s = readJSON(SETTINGS_FILE, {});
+  if (s.app_url && /^https?:\/\//.test(s.app_url)) return s.app_url.replace(/\/+$/, '');
+  const host = String(req.headers.host || ('localhost:' + currentPort)).replace(/[^\w.:\-\[\]]/g, '');
+  return 'http://' + host;
+}
+async function mailResetLink(req, u, invite) {
+  const tok = users.resetToken(u.id, invite);
+  const link = `${appUrl(req)}/#/taasta/${tok}`;
+  const firma = readJSON(SETTINGS_FILE, {}).firma || 'RPE Liikluskorraldus OÜ';
+  const subject = invite ? `${firma} – kutse rakendusse RPE Pakkumised` : 'RPE Pakkumised – parooli taastamine';
+  const intro = invite ? `Sulle on loodud kasutaja rakenduses RPE Pakkumised (${u.email}). Parooli määramiseks ava link (kehtib 7 päeva):` : `Keegi (loodetavasti sina) palus konto ${u.email} parooli taastada. Uue parooli määramiseks ava link (kehtib 2 tundi):`;
+  const text = `Tere${u.nimi ? ', ' + u.nimi : ''}!\n\n${intro}\n${link}\n\nKui sa seda ei palunud, ignoreeri seda kirja.\n\n${firma}`;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<p>Tere${u.nimi ? ', ' + esc(u.nimi) : ''}!</p><p>${esc(intro)}</p><p><a href="${esc(link)}" style="background:#ffc400;color:#1b1d20;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">${invite ? 'Määra parool' : 'Taasta parool'}</a></p><p style="font-size:12px;color:#666">${esc(link)}</p><p>Kui sa seda ei palunud, ignoreeri seda kirja.</p><p>${esc(firma)}</p>`;
+  await sendMail(smtpCfg(), { to: u.email, subject, text, html });
 }
 
 // ---------- http ----------
@@ -124,44 +132,121 @@ function serveStatic(req, res, urlPath) {
 async function api(req, res, parts) {
   const method = req.method;
   if (method !== 'GET' && method !== 'HEAD' && !/^application\/json/i.test(req.headers['content-type'] || '') && !(parts[0] === 'logout')) return send(res, 415, { error: 'Oodati JSON-päringut' });
-  // /api/login on alati avatud
+  const tok = cookieTok(req);
+  const setCookie = (t, age) => res.setHeader('Set-Cookie', `rpe_sid=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}`);
+  const limited = key => { const f = failed.get(key); return f && f.n >= 5 && Date.now() - f.t < 5 * 60000; };
+  const fail = key => { const f = failed.get(key) || { n: 0, t: 0 }; failed.set(key, { n: (Date.now() - f.t > 5 * 60000 ? 0 : f.n) + 1, t: Date.now() }); };
+  const ip = req.socket.remoteAddress || '';
+
+  // --- avatud teed (sisselogimata) ---
+  if (parts[0] === 'mina' && method === 'GET') {
+    const u = users.session(tok);
+    return send(res, 200, { kasutaja: users.pub(u), seadistus: users.count() === 0, vanaParool: !!readJSON(SETTINGS_FILE, {}).pw, smtp: publicSettings(false).smtpOk });
+  }
+  if (parts[0] === 'seadistus' && method === 'POST') {
+    // Esimene admin. Kui vanas versioonis oli ühine parool, on see vajalik.
+    if (users.count() > 0) return send(res, 409, { error: 'Kasutajad on juba olemas' });
+    const b = await readBody(req); const st = readJSON(SETTINGS_FILE, {});
+    if (st.pw) { const ok = users.checkPw(b.oldPassword, st.pw); if (!ok) return send(res, 403, { error: 'Senine rakenduse parool on vale' }); }
+    if (!b.password || users.pwRule(b.password)) return send(res, 400, { error: users.pwRule(b.password) || 'Parool puudub' });
+    const u = users.create({ nimi: b.nimi, email: b.email, roll: 'admin', password: b.password });
+    delete st.pw; writeJSON(SETTINGS_FILE, st);
+    const l = users.login(u.email, b.password); setCookie(l.tok, l.maxAge);
+    console.log(new Date().toISOString(), 'Loodi esimene admin', u.email);
+    return send(res, 200, { kasutaja: users.pub(u) });
+  }
   if (parts[0] === 'login' && method === 'POST') {
+    const b = await readBody(req); const key = 'l:' + ip, ekey = 'e:' + String(b.email || '').toLowerCase();
+    if (limited(key) || limited(ekey)) return send(res, 429, { error: 'Liiga palju valesid katseid – oota 5 minutit.' });
+    const l = users.login(b.email, b.password);
+    if (!l) { fail(key); fail(ekey); await new Promise(r => setTimeout(r, 700)); return send(res, 401, { error: 'Vale e-post või parool' }); }
+    failed.delete(key); failed.delete(ekey);
+    setCookie(l.tok, l.maxAge);
+    return send(res, 200, { kasutaja: users.pub(l.user) });
+  }
+  if (parts[0] === 'logout') { users.logout(tok); setCookie('', 0); return send(res, 200, { ok: true }); }
+  if (parts[0] === 'unustasin' && method === 'POST') {
+    const b = await readBody(req); const key = 'r:' + ip;
+    if (limited(key)) return send(res, 429, { error: 'Liiga palju päringuid – oota 5 minutit.' });
+    fail(key);
+    const u = users.byEmail(b.email);
+    const msg = { ok: true, teade: 'Kui selle e-postiga kasutaja on olemas, saadeti sinna parooli taastamise link.' };
+    if (!publicSettings(false).smtpOk) return send(res, 400, { error: 'E-posti saatmine pole seadistatud – palu adminil parool lähtestada.' });
+    if (u && u.aktiivne !== false) { try { await mailResetLink(req, u, false); } catch (e) { console.error(new Date().toISOString(), 'Taastamiskirja saatmine ebaõnnestus:', e.message); } }
+    return send(res, 200, msg);
+  }
+  if (parts[0] === 'taasta' && method === 'POST') {
     const b = await readBody(req);
-    const ip = req.socket.remoteAddress || '';
-    const f = failed.get(ip) || { n: 0, t: 0 };
-    if (f.n >= 5 && Date.now() - f.t < 60000) return send(res, 429, { error: 'Liiga palju valesid katseid – oota minut.' });
-    if (!checkPw(b.password, readJSON(SETTINGS_FILE, {}))) { failed.set(ip, { n: f.n + 1, t: Date.now() }); await new Promise(r => setTimeout(r, 700)); return send(res, 401, { error: 'Vale parool' }); }
-    failed.delete(ip);
-    const tok = crypto.randomBytes(24).toString('hex');
-    sessions.set(tok, Date.now() + SESSION_MS);
-    res.setHeader('Set-Cookie', `rpe_sid=${tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
+    const u = users.useReset(String(b.token || ''), String(b.password || ''));
+    const l = users.login(u.email, b.password); setCookie(l.tok, l.maxAge);
+    return send(res, 200, { kasutaja: users.pub(u) });
+  }
+
+  // --- sisselogitud ---
+  const me = users.session(tok);
+  if (!me) return send(res, 401, { error: users.count() === 0 ? 'Loo esimene kasutaja' : 'Logi sisse' });
+  req.user = me;
+  const isAdmin = me.roll === 'admin';
+  const adminOnly = () => send(res, 403, { error: 'Selleks on vaja admini õigusi' });
+
+  if (parts[0] === 'mina' && method === 'PUT') {
+    const b = await readBody(req); const ch = {};
+    if (b.nimi !== undefined) ch.nimi = b.nimi;
+    if (b.newPassword) { if (!users.checkPw(b.oldPassword, me.pw)) return send(res, 403, { error: 'Praegune parool on vale' }); ch.password = b.newPassword; }
+    const u = users.update(me.id, ch); if (ch.password) users.logoutUser(me.id, tok);
+    return send(res, 200, { kasutaja: users.pub(u) });
+  }
+  if (parts[0] === 'kasutajad') {
+    if (!isAdmin) return adminOnly();
+    const id = parts[1];
+    if (!id && method === 'GET') return send(res, 200, users.list());
+    if (!id && method === 'POST') {
+      const b = await readBody(req);
+      const u = users.create({ nimi: b.nimi, email: b.email, roll: b.roll, password: b.password || null });
+      let kiri = null;
+      if (b.kutse) { try { await mailResetLink(req, u, true); kiri = 'saadetud'; } catch (e) { kiri = 'Kutse saatmine ebaõnnestus: ' + e.message; } }
+      return send(res, 201, { kasutaja: users.pub(u), kiri });
+    }
+    if (id && !/^[a-f0-9]{12}$/.test(id)) return send(res, 400, { error: 'Vigane id' });
+    if (id && parts[2] === 'kutse' && method === 'POST') {
+      const u = users.byId(id); if (!u) return send(res, 404, { error: 'Ei leitud' });
+      try { await mailResetLink(req, u, !u.pw); } catch (e) { return send(res, 502, { error: 'Kirja saatmine ebaõnnestus: ' + e.message }); }
+      return send(res, 200, { ok: true });
+    }
+    if (id && method === 'PUT') {
+      const b = await readBody(req);
+      if (id === me.id && (b.roll === 'kasutaja' || b.aktiivne === false)) return send(res, 400, { error: 'Enda admini õigusi ega kontot ei saa siin eemaldada' });
+      const u = users.update(id, { nimi: b.nimi, email: b.email, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined });
+      return send(res, 200, { kasutaja: users.pub(u) });
+    }
+    if (id && method === 'DELETE') { if (id === me.id) return send(res, 400, { error: 'Iseennast ei saa kustutada' }); users.remove(id); return send(res, 200, { ok: true }); }
+  }
+  if (parts[0] === 'smtp-test' && method === 'POST') {
+    if (!isAdmin) return adminOnly();
+    const b = await readBody(req);
+    try { await sendMail(smtpCfg(), { to: b.to || me.email, subject: 'RPE Pakkumised – testkiri', text: 'E-posti saatmine töötab.\n\nRPE Pakkumised' }); }
+    catch (e) { return send(res, 502, { error: e.message }); }
     return send(res, 200, { ok: true });
   }
-  if (parts[0] === 'logout') {
-    const m = /(?:^|;\s*)rpe_sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
-    if (m) sessions.delete(m[1]);
-    res.setHeader('Set-Cookie', 'rpe_sid=; Path=/; Max-Age=0');
-    return send(res, 200, { ok: true });
-  }
-  if (!authed(req)) return send(res, 401, { error: 'Logi sisse' });
 
   if (parts[0] === 'seaded') {
-    if (method === 'GET') return send(res, 200, publicSettings());
+    if (method === 'GET') return send(res, 200, publicSettings(isAdmin));
     if (method === 'PUT') {
+      if (!isAdmin) return adminOnly();
       const b = await readBody(req); const s = readJSON(SETTINGS_FILE, {});
-      for (const k of ['firma', 'allkiri', 'km', 'kehtivus', 'tingimused', 'baas', 'ei_sisalda', 'domeen', 'ai_on', 'ai_model']) if (k in b) s[k] = b[k];
+      for (const k of ['firma', 'allkiri', 'km', 'kehtivus', 'tingimused', 'baas', 'ei_sisalda', 'domeen', 'ai_on', 'ai_model', 'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_from', 'smtp_selfsigned', 'app_url']) if (k in b) s[k] = b[k];
       if (s.tingimused && !/^https?:\/\//i.test(String(s.tingimused))) return send(res, 400, { error: 'Tingimuste link peab algama http:// või https://' });
+      if (s.app_url && !/^https?:\/\//i.test(String(s.app_url))) return send(res, 400, { error: 'Rakenduse aadress peab algama http:// või https://' });
       if (typeof b.ai_key === 'string' && b.ai_key.trim()) s.ai_key = b.ai_key.trim();
       if (b.ai_key_remove) delete s.ai_key;
-      if (b.newPassword !== undefined) {
-        if (s.pw && !checkPw(b.oldPassword, s)) return send(res, 403, { error: 'Praegune parool on vale' });
-        if (b.newPassword) s.pw = hashPw(b.newPassword); else delete s.pw;
-        sessions.clear();
-      }
+      if (typeof b.smtp_pass === 'string' && b.smtp_pass) s.smtp_pass = b.smtp_pass;
+      if (b.smtp_pass_remove) delete s.smtp_pass;
       writeJSON(SETTINGS_FILE, s);
-      return send(res, 200, publicSettings());
+      return send(res, 200, publicSettings(true));
     }
   }
+  // Ainult admin: hinnakirja, põhja, pordi ja tehisaru muutmine, varukoopia, serveri logi
+  if (!isAdmin && ((parts[0] === 'hinnakiri' && method !== 'GET') || (parts[0] === 'mall' && method !== 'GET') || (parts[0] === 'port' && method !== 'GET') || parts[0] === 'ai-test' || parts[0] === 'varukoopia' || (parts[0] === 'logi' && parts[1] === 'server'))) return adminOnly();
   // Märkide hinnapakkumine RPE Exceli põhjal
   if (parts[0] === 'margid' && parts[1] === 'hinnad' && method === 'GET') {
     const st = readJSON(SETTINGS_FILE, {});
@@ -352,7 +437,7 @@ async function api(req, res, parts) {
     const id = parts[1];
     if (!id) {
       if (method === 'GET') {
-        const list = listOffers().map(o => ({ id: o.id, nr: o.nr, nm: o.nm, rh: o.rh, kl: o.kl, dl: o.dl, staatus: o.staatus, summa: o.summa || 0, updated: o.updated }));
+        const list = listOffers().map(o => ({ id: o.id, nr: o.nr, nm: o.nm, rh: o.rh, kl: o.kl, dl: o.dl, staatus: o.staatus, summa: o.summa || 0, updated: o.updated, koostaja: o.koostaja || '' }));
         list.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
         return send(res, 200, list);
       }
@@ -360,7 +445,7 @@ async function api(req, res, parts) {
         const b = await readBody(req);
         const nid = crypto.randomBytes(6).toString('hex');
         const now = new Date().toISOString();
-        const o = Object.assign({}, b, { id: nid, nr: nextNr(), created: now, updated: now, staatus: b.staatus || 'mustand' });
+        const o = Object.assign({}, b, { id: nid, nr: nextNr(), created: now, updated: now, staatus: b.staatus || 'mustand', koostaja: req.user ? req.user.nimi : '' });
         writeJSON(offerFile(nid), o); return send(res, 201, o);
       }
     } else {
@@ -379,7 +464,7 @@ async function api(req, res, parts) {
       if (method === 'GET') return send(res, 200, readJSON(f, {}));
       if (method === 'PUT') {
         const b = await readBody(req); const old = readJSON(f, {});
-        const o = Object.assign({}, b, { id, created: old.created, nr: b.nr || old.nr, updated: new Date().toISOString() });
+        const o = Object.assign({}, b, { id, created: old.created, nr: b.nr || old.nr, koostaja: old.koostaja || '', muutja: req.user ? req.user.nimi : '', updated: new Date().toISOString() });
         writeJSON(f, o); return send(res, 200, o);
       }
       if (method === 'DELETE') { fs.renameSync(f, path.join(TRASH_DIR, id + '-' + Date.now() + '.json')); return send(res, 200, { ok: true }); }
@@ -387,7 +472,7 @@ async function api(req, res, parts) {
   }
   if (parts[0] === 'varukoopia' && method === 'GET') {
     res.setHeader('Content-Disposition', `attachment; filename="rpe-pakkumised-${new Date().toISOString().slice(0, 10)}.json"`);
-    const s = readJSON(SETTINGS_FILE, {}); delete s.pw; delete s.ai_key;
+    const s = readJSON(SETTINGS_FILE, {}); delete s.pw; delete s.ai_key; delete s.smtp_pass;
     return send(res, 200, { versioon: 1, seaded: s, hinnakiri: readJSON(PRICES_FILE, []), pakkumised: listOffers() });
   }
   return send(res, 404, { error: 'Tundmatu päring' });
@@ -419,7 +504,7 @@ function switchPort(port) {
       const old = server; server = s2; const was = currentPort; currentPort = port;
       s2.removeAllListeners('error'); s2.on('error', e => console.error('server error', e));
       try { if (PORT_FILE) fs.writeFileSync(PORT_FILE, String(port)); } catch (e) { console.error('Pordi faili ei saa kirjutada:', e.message); }
-      try { if (UI_CONFIG && fs.existsSync(UI_CONFIG)) fs.writeFileSync(UI_CONFIG, fs.readFileSync(UI_CONFIG, 'utf8').replace(/"port":\s*"\d+"/, `"port": "${port}"`)); } catch (e) { console.error('DSM menüü linki ei saa uuendada:', e.message); }
+      try { if (UI_CONFIG && fs.existsSync(UI_CONFIG)) fs.writeFileSync(UI_CONFIG, fs.readFileSync(UI_CONFIG, 'utf8').replace(/"port":\s*"\d+"/g, `"port": "${port}"`)); } catch (e) { console.error('DSM menüü linki ei saa uuendada:', e.message); }
       console.log(new Date().toISOString(), `Port muudetud: ${was} -> ${port}`);
       setTimeout(() => { old.close(); if (old.closeAllConnections) old.closeAllConnections(); }, 1500);
       resolve();
@@ -436,7 +521,7 @@ const handler = async (req, res) => {
   } catch (e) {
     console.error(new Date().toISOString(), req.method, req.url, e);
     if (e.code === 413) { res.setHeader('Connection', 'close'); return send(res, 413, { error: e.message }); }
-    if (e.code === 400) return send(res, 400, { error: e.message });
+    if ([400, 403, 404, 409].includes(e.code)) return send(res, e.code, { error: e.message });
     send(res, 500, { error: 'Serveri viga: ' + e.message });
   }
 };

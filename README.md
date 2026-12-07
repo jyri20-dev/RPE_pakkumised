@@ -29,6 +29,9 @@ RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NA
 12. **Märkide hinnapakkumine.** Märgiloendaja tabelist saab koostada hinnapakkumise RPE Exceli põhjal: logo, rekvisiidid ja kokkuvõte jäävad alles, märgiread ja lisaread (kujundus, klamber, post, vundament, paigaldus, transport) täidetakse ja vajadusel lisatakse ridu. Iga märgi hind, mõõt ja materjal jäävad meelde. Põhja saab vahetada lehel Seaded.
 13. **Pakkumiste kustutamine.** Nimekirjas saab märkida mitu pakkumist ja need kustutada. Kustutatud pakkumised leiad filtrist „Kustutatud“ ja saad need taastada.
 
+14. **Kasutajad.** Esimesel avamisel luuakse admin. Admin lisab menüüs **Kasutajad** teisi kasutajaid (admin või tavakasutaja), muudab rolli, lülitab kasutaja välja, kustutab, määrab parooli või saadab kutse/taastamislingi e-postiga. Tavakasutaja teeb pakkumisi ja kasutab märgiloendajat; seadeid, kasutajaid ja hinnakirja muuta ei saa. Iga pakkumise juures on koostaja nimi. DSM-i peamenüüs on adminidele eraldi otsetee **RPE Pakkumised – kasutajad**.
+15. **Parooli taastamine.** Sisselogimisel „Unustasid parooli?“ saadab e-postiga lingi (kehtib 2 tundi). E-posti saatmiseks seadista **Seaded → E-post** SMTP server (nt smtp.zone.eu 465 SSL või smtp.office365.com 587 STARTTLS) ja vajuta „Saada testkiri“.
+
 Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine; tehisaru kasutatakse ainult siis, kui see on seadetes sisse lülitatud.
 
 ## Paigaldamine Synology NAS-i (SPK)
@@ -53,7 +56,8 @@ docker compose up -d --build
 
 ```
 node server.js          # http://localhost:8573, andmed ./data
-node test/run.js        # e-kirja lahtilugemise test
+node test/run.js        # e-kirja, märgiloendaja ja Exceli testid
+node test/users.js      # kasutajad, sisselogimine, parooli taastamine (võlts-SMTP)
 sh build-spk.sh         # dist/RPEPakkumised-<versioon>.spk
 ```
 

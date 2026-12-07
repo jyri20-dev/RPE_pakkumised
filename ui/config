@@ -11,6 +11,18 @@
       "allUsers": true,
       "grantPrivilege": "all",
       "advanceGrantPrivilege": true
+    },
+    "SYNO.SDS.RPEPakkumised.Kasutajad": {
+      "type": "url",
+      "title": "RPE Pakkumised – kasutajad",
+      "desc": "Kasutajate lisamine, kustutamine ja õigused (admin)",
+      "icon": "images/icon_{0}.png",
+      "protocol": "http",
+      "port": "8573",
+      "url": "/#/kasutajad",
+      "allUsers": false,
+      "grantPrivilege": "local",
+      "advanceGrantPrivilege": true
     }
   }
 }
