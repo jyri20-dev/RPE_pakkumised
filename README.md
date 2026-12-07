@@ -15,7 +15,7 @@ Kaardiotsing vajab võrguühendust. Tark Tee arvutab marsruudi päringu ajal keh
 
 ## Hanke ülevaade
 
-Menüü **Pakkumised → Hanke ülevaade**: kleebi riigihangete registri link (rakendus laeb hanke andmed ja dokumendipaketi ise) või lisa dokumendid (ZIP, docx, pdf, xls, xlsx, odt, hankepass XML). Tulemus on PDF või Excel: põhiandmed, tähtajad, kvalifikatsioon ja referentsid, kohustused teemade kaupa, sagedused, mahud, tehnika nõuded, raha ja riskid ning küsimused hankijale. Kui dokumentides on pindalad hooldusklassiti ja niitmise sagedus, arvutatakse niitmise maht, töötunnid ja niidukite arv (hinnang, eeldusi saab Excelis muuta) ning Exceli „Hinna arvutus“ leht. Tehisaru sisse lülitamisel lisandub lühikokkuvõte ja tehnikasoovitus.
+Menüü **Pakkumised → Hanke ülevaade**: kleebi riigihangete registri link või kogu kiri lingiga (kui kiri küsib „too välja kohustused / mis masinaid vaja“, pakub ka **Uus päringust** kohe nuppu „Tee hanke ülevaade“) (rakendus laeb hanke andmed ja dokumendipaketi ise) või lisa dokumendid (ZIP, docx, pdf, xls, xlsx, odt, hankepass XML). Tulemus on PDF või Excel (lehed Lühidalt, Kokkuvõte, Kohustused, Pindalad ja masinad, Hinna arvutus): põhiandmed, tähtajad, kvalifikatsioon ja referentsid, kohustused teemade kaupa, sagedused, mahud, tehnika nõuded, raha ja riskid ning küsimused hankijale. Kui dokumentides on pindalad hooldusklassiti ja niitmise sagedus, arvutatakse niitmise maht, töötunnid ja niidukite arv (hinnang, eeldusi saab Excelis muuta) ning Exceli „Hinna arvutus“ leht. Tehisaru sisse lülitamisel lisandub lühikokkuvõte ja tehnikasoovitus.
 
 ## Mida see teeb
 

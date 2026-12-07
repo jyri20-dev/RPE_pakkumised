@@ -299,6 +299,13 @@ Teine: https://pilv.example.ee/s/VanaShare123456 kasutaja: rpe salasõna on "Kal
       const pdf = await app.raw('hange/ylevaade', 'POST', { link });
       assert.strictEqual(pdf.headers.get('content-type'), 'application/pdf');
       assert.ok(/filename\*=UTF-8''Hanke_ulevaade_318356/.test(pdf.headers.get('content-disposition')));
+      const kiri = 'Teema: Uru sild\n\nTere\nPalun too mulle kõik kohustused välja ja mis masinaid vaja.\n' + link + '\n\nParimate soovidega,\nHando';
+      const k = await app.call('hange/ylevaade', 'POST', { text: kiri, fmt: 'json' });
+      assert.strictEqual(k.status, 200); assert.strictEqual(k.data.info.viitenumber, '318356');
+      assert.strictEqual(k.data.paring, 'Palun too mulle kõik kohustused välja ja mis masinaid vaja.');
+      const pr = await app.call('parsi', 'POST', { text: kiri, ai: false });
+      assert.deepStrictEqual(pr.data.ylevaade, { link, id: '11125485' }, 'parsi tunneb ülevaate soovi ära');
+      assert.strictEqual((await app.call('parsi', 'POST', { text: 'Palun hinnapakkumist LKV töödele. ' + link, ai: false })).data.ylevaade, null);
       const xl = await app.raw('hange/ylevaade', 'POST', { files: [{ name: 'tk.txt', data: Buffer.from('Töövõtja peab omama tsiviilvastutuskindlustust vähemalt 100 000 euro ulatuses.').toString('base64') }], fmt: 'xlsx' });
       assert.strictEqual(xl.status, 200); assert.ok(/spreadsheetml/.test(xl.headers.get('content-type')));
       assert.strictEqual((await app.call('hange/ylevaade', 'POST', { link: 'https://riigihanked.riik.ee/rhr-web/#/x' })).status, 400);

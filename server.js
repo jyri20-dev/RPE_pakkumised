@@ -296,7 +296,9 @@ async function api(req, res, parts) {
     const st = readJSON(SETTINGS_FILE, {});
     const files = []; let info = {}; const teated = [];
     for (const f of (Array.isArray(b.files) ? b.files : []).slice(0, 40)) if (f && f.name && f.data) files.push({ name: String(f.name).split(/[\\/]/).pop(), buf: Buffer.from(String(f.data), 'base64') });
-    const link = String(b.link || '').trim();
+    const kiri = String(b.text || '').slice(0, 200000);
+    const fromText = hange.overviewRequest(kiri) || ((/https?:\/\/riigihanked\.riik\.ee\/\S*procurement\/\d{5,}\S*/i.exec(kiri) || [])[0] ? { link: /https?:\/\/riigihanked\.riik\.ee\/\S*procurement\/\d{5,}[^\s<>)"\]]*/i.exec(kiri)[0] } : null);
+    const link = String(b.link || (fromText && fromText.link) || '').trim();
     if (link) {
       const m = /procurement\/(\d{5,})/.exec(link);
       if (!m) return send(res, 400, { error: 'Lingist ei leitud hanke numbrit – kopeeri link riigihangete registrist (…/#/procurement/<number>/…).' });
@@ -313,18 +315,18 @@ async function api(req, res, parts) {
         finally { fs.rmSync(tmp, { recursive: true, force: true }); }
       }
     }
-    if (!files.length && !info.nimi) return send(res, 400, { error: 'Lisa hanke link või dokumendid.' });
+    if (!files.length && !info.nimi) return send(res, 400, { error: 'Lisa hanke link (või kiri lingiga) või dokumendid.' });
     let S;
     try {
       const docs = hange.readDocs(files);
-      S = hange.summarize({ info: Object.assign({ nimi: String(b.nimi || '') }, info), docs });
-      if (st.ai_key && st.ai_on && b.ai) S.ai = await hange.aiSummary({ key: st.ai_key, model: st.ai_model, text: docs.map(d => `### ${d.name}\n${d.text}`).join('\n\n') });
+      S = hange.summarize({ info: Object.assign({ nimi: String(b.nimi || '') }, info), docs, paring: kiri });
+      if (st.ai_key && st.ai_on && b.ai) S.ai = await hange.aiSummary({ key: st.ai_key, model: st.ai_model, extra: hange.aiExtra(S), text: docs.map(d => `### ${d.name}\n${d.text}`).join('\n\n') });
     } catch (e) { return send(res, 500, { error: 'Dokumentide lugemine ebaõnnestus: ' + e.message }); }
     S.teated = teated;
     A('Hanke ülevaade', `${info.viitenumber || ''} ${info.nimi || S.docs.length + ' faili'}`.trim());
     if (b.fmt === 'json') return send(res, 200, S);
     const xl = b.fmt === 'xlsx';
-    const fn = ('Hanke_ulevaade_' + (info.viitenumber || '') + '_' + (info.nimi || '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').replace(/_+$/, '').slice(0, 90) + (xl ? '.xlsx' : '.pdf');
+    const fn = ('Hanke_ulevaade_' + (info.viitenumber || '') + '_' + (info.nimi || '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 90).replace(/[\s_.,-]+$/, '') + (xl ? '.xlsx' : '.pdf');
     let out; try { out = xl ? hangeExcel(S) : hange.hangePdf(S); } catch (e) { return send(res, 500, { error: (xl ? 'Exceli' : 'PDF-i') + ' koostamine ebaõnnestus: ' + e.message }); }
     res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`);
     return send(res, 200, out, xl ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf');
@@ -626,6 +628,7 @@ async function api(req, res, parts) {
     const etapid = []; const t0 = Date.now();
     const step = (etapp, fn) => { const t = Date.now(); try { const r = fn(); etapid.push({ etapp, ok: true, ms: Date.now() - t }); return r; } catch (e) { etapid.push({ etapp, ok: false, ms: Date.now() - t, viga: e.message }); console.error('[parsi]', etapp, e); return null; } };
     const text = String(b.text || '');
+    const ylevaade = hange.overviewRequest(text);
     const groups = step('E-kirja lahtilugemine', () => analyse(text, { ownDomain: st.domeen || 'rpe.ee' })) || [{ rh: '', found: ['E-kirja lugemine ebaõnnestus'], sentences: [], links: [], la: 'Töömaa tähistus' }];
     const files = [];
     // Sisendfailid; ZIP-manused (nt riigihanke dokumentide pakk) pakitakse lahti ja iga sobiv fail loetakse eraldi
@@ -764,7 +767,7 @@ async function api(req, res, parts) {
       tulemus: groups.map(g => ({ rh: g.rh, nm: g.nm, kl: g.kl, ki: g.ki, email: g.email, tl: g.tl, dl: g.dl, ku: g.ku, sulg: g.sulg, la: g.la, puudu: g.found.filter(f => /^Ei leidnud/.test(f)), kysimused: g.kysimused, ai: g.ai }))
     });
     A('Päring analüüsitud', String(logId));
-    return send(res, 200, { groups, files, logId, ai: { kasutatud: aiInfo.kasutatud, ok: aiInfo.ok, viga: aiInfo.viga, failid: aiInfo.failid }, lingid: LJ ? LJ.summary : null, lingidPakkumisele: LJ ? lingid.forOffer(LJ.summary) : null });
+    return send(res, 200, { groups, files, logId, ai: { kasutatud: aiInfo.kasutatud, ok: aiInfo.ok, viga: aiInfo.viga, failid: aiInfo.failid }, lingid: LJ ? LJ.summary : null, lingidPakkumisele: LJ ? lingid.forOffer(LJ.summary) : null, ylevaade });
   }
   // „See päring loeti valesti“: testjuhtum (kiri + manuste tekst + kasutaja parandatud väljad) → DATA_DIR/tagasiside/<aeg>/
   if (parts[0] === 'tagasiside') {

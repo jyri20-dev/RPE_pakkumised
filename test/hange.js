@@ -55,8 +55,9 @@ t('ESPD: ainult kvalifitseerimistingimused, mitte kõrvaldamise alused', () => {
   assert.ok(!/Korruptsioon/.test(s));
 });
 
+const MAIL = `Saatja: Hando H | RPE Liikluskorraldus OÜ <hando@rpe.ee>\nSaatmisaeg: 07 December 2026 21:23\nTeema: Riigihanke nimetus: Rapla valla haljasalade hooldus 2027-2029\n\nTere\n\nPalun too mulle kõik kohustused välja, kõik tähtsamad asjad mida pean teadma ja mis masinaid vaja jne.\n\nhttps://riigihanked.riik.ee/rhr-web/#/procurement/11121684/general-info\n\nParimate soovidega,\nHando\nHinnapakkumise tingimused leitavad siit`;
 const docs = H.readDocs(files.concat([{ name: 'pakett.zip', buf: writeZip(new Map([['sees/leping.txt', Buffer.from('Tellija tasub e-arve alusel neljateistkümne (14) kalendripäeva jooksul arvates e-arve kättesaamisest.')]])) }]));
-const S = H.summarize({ info: { nimi: 'Rapla valla haljasalade hooldus 2027-2029', hankija: 'Rapla Varahaldus', viitenumber: '318326', tahtaeg: '2027-01-13T10:00:00+02:00', maksumus: 500000 }, docs });
+const S = H.summarize({ paring: MAIL, info: { nimi: 'Rapla valla haljasalade hooldus 2027-2029', hankija: 'Rapla Varahaldus', viitenumber: '318326', tahtaeg: '2027-01-13T10:00:00+02:00', maksumus: 500000 }, docs });
 
 t('liigitus: riskid, kvalifikatsioon, tehnika, tähtajad, ZIP-i sees olev fail', () => {
   assert.ok(docs.some(d => d.name === 'leping.txt'), 'ZIP lahti');
@@ -85,19 +86,47 @@ t('PDF: loetav, sisaldab jaotisi ja täpitähti', () => {
   for (const s of ['HANKE ÜLEVAADE', 'Rapla valla haljasalade hooldus', 'Kvalifikatsioon ja referentsid', 'Niitmise maht hooajas', 'Riskid ja sanktsioonid', 'Küsi hankijalt', 'leppetrahvi 15%']) assert.ok(tx.includes(s), 'PDF-is puudub: ' + s);
 });
 
-t('Excel: 4 lehte, kollased sisestuslahtrid, valemid arvutuvad', () => {
+t('Excel: 5 lehte nagu näidisel, kollased sisestuslahtrid, valemid ja viited lehtede vahel', () => {
   const { hangeExcel, years } = require('../lib/hange-excel');
   const { readXlsx } = require('../lib/office');
   assert.strictEqual(years(S), 3, '2027-2029 → 3 aastat');
   const buf = hangeExcel(S);
   const sh = readXlsx(buf);
-  assert.deepStrictEqual(sh.map(x => x.name), ['Lühidalt', 'Kohustused', 'Mahud ja masinad', 'Hinna arvutus']);
+  assert.deepStrictEqual(sh.map(x => x.name), ['Lühidalt', 'Kokkuvõte', 'Kohustused', 'Pindalad ja masinad', 'Hinna arvutus']);
   const flat = x => x.rows.map(r => Object.values(r.cells).join(' | ')).join('\n');
-  assert.ok(/leppetrahvi 15%/.test(flat(sh[1])));
-  assert.ok(/Osa 2 \| 182830 \| 28310 \| 98824/.test(flat(sh[2])), flat(sh[2]));
-  const f = sh[3].rows.flatMap(r => Object.values(r.f || {}));
-  assert.ok(f.some(x => /'Mahud ja masinad'!\$B\$\d+/.test(x)), 'kordi viitavad mahtude lehele');
+  const F = x => x.rows.flatMap(r => Object.values(r.f || {}));
+  assert.ok(/Päring \| Palun too mulle kõik kohustused välja/.test(flat(sh[0])), flat(sh[0]).slice(0, 400));
+  assert.ok(/3\. Masinad osade kaupa/.test(flat(sh[0])) && /rider\/frontniidukit? \(≤ 3,5 t\)/.test(flat(sh[0])), 'masinad osade kaupa');
+  assert.ok(/EURO SUMMAT EI OLE KIRJAS/.test(flat(sh[0])), 'referentsi summa');
+  assert.ok(/Suurimad riskid/.test(flat(sh[1])) && /leppetrahvi 15%/.test(flat(sh[1])));
+  assert.ok(/Herbitsiidid \| [^\n]*keelatud\. \| TK \| Umbrohi ainult mehaaniliselt/.test(flat(sh[2])), flat(sh[2]));
+  assert.ok(/Osa 2 \| 182830 \| 28310 \| 98824/.test(flat(sh[3])), flat(sh[3]));
+  assert.ok(F(sh[0]).some(x => /'Pindalad ja masinad'!\$B\$\d+/.test(x)), 'Lühidalt kordi viitavad eeldustele');
+  assert.ok(F(sh[4]).some(x => /'Pindalad ja masinad'!\$B\$\d+/.test(x)), 'Hinna arvutus viitab eeldustele');
   if (process.env.HANGE_XLSX) fs.writeFileSync(process.env.HANGE_XLSX, buf);
+});
+
+t('Excel tehisaru tekstidega (põhiandmed, kohustused 4 veerus, masinad, referentsid) ja PDF', () => {
+  const { hangeExcel } = require('../lib/hange-excel');
+  const { readXlsx } = require('../lib/office');
+  const ai = { ok: true, kokkuvote: 'Rapla valla haljasalade hooldus 4 osas.', pohiandmed: [['Hankija', 'Rapla Varahaldus'], ['Hindamine', '100% hind']], esitada: [['Referentsid', '2 lepingut 2024–2026']],
+    riskid: ['⚠ Leppetrahv 15%'], kohustused: [{ grupp: 'Niitmine', teema: 'II hooldusklass', noue: 'Muru max 10 cm', allikas: 'TK 1.6', tahendus: '≈ 18 korda' }],
+    sagedus: [['II hooldusklass', 'iga 7–12 p → 18×']], tehnika_osad: [['Osa 2 (31 ha)', '2 riderit']], tehnikaR: [['Niidukid', '≤ 3,5 t']], tehnika: ['Niidukid: ≤ 3,5 t'], referentsid: [['Summa', 'Ei ole kirjas']], kusimused: ['Kas samamahuline = m²?'], kvalifikatsioon: ['Summa: Ei ole kirjas'] };
+  const S2 = Object.assign({}, S, { ai });
+  const sh = readXlsx(hangeExcel(S2));
+  const flat = x => x.rows.map(r => Object.values(r.cells).join(' | ')).join('\n');
+  assert.ok(/II hooldusklass \| Muru max 10 cm \| TK 1\.6 \| ≈ 18 korda/.test(flat(sh[2])));
+  assert.ok(/Osa 2 \(31 ha\) \| 2 riderit/.test(flat(sh[0])) && /Summa \| Ei ole kirjas/.test(flat(sh[0])));
+  assert.ok(/Hindamine \| 100% hind/.test(flat(sh[1])) && /Kas samamahuline = m²\?/.test(flat(sh[1])));
+  assert.ok(pdfText(H.hangePdf(S2)).includes('Kokkuvõte (tehisaru)'));
+});
+
+t('kirjast: ülevaate soov ja registri link; päring ja teema', () => {
+  const o = H.overviewRequest(MAIL);
+  assert.deepStrictEqual(o, { link: 'https://riigihanked.riik.ee/rhr-web/#/procurement/11121684/general-info', id: '11121684' });
+  assert.strictEqual(H.overviewRequest('Palun hinnapakkumist. https://riigihanked.riik.ee/rhr-web/#/procurement/11121684/general-info'), null, 'tavaline hinnapäring');
+  assert.strictEqual(H.requestOf(MAIL), 'Palun too mulle kõik kohustused välja, kõik tähtsamad asjad mida pean teadma ja mis masinaid vaja jne.');
+  assert.strictEqual(S.teema, 'Rapla valla haljasalade hooldus 2027-2029');
 });
 
 if (process.env.HANGE_PDF) fs.writeFileSync(process.env.HANGE_PDF, H.hangePdf(S));
