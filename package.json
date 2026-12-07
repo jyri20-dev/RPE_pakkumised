@@ -1,6 +1,6 @@
 {
   "name": "rpe-pakkumised",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "RPE Liikluskorraldus OÜ hinnapakkumiste koostaja (NAS veebirakendus)",
   "main": "server.js",
   "private": true,

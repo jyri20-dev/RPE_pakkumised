@@ -1252,3 +1252,35 @@ body.auth #app{display:flow-root;padding:0 16px}
   .offer-next>button{flex:1 1 auto;width:auto}
   #t_kl .auto-price{margin-inline-start:0}
 }
+
+/* ---- Kujunduse viimistlus: üks ilme kõigil ekraanidel ---- */
+/* Pealkirjad ilma oranži kaldkriipsuta (nagu pakkumiste lehel); programmilisel fookusel raami ei näita */
+.wrap>h1,.wrap>.row>h1,.edhead h1,.phead h1{padding-left:0}
+.wrap>h1::before,.wrap>.row>h1::before,.edhead h1::before,.phead h1::before{display:none}
+h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
+/* Pakkumise päis: pealkiri mõõdukas, kuni kaks rida (täisnimi on vihjes ja väljal „Objekti nimetus“) */
+.offer-head h1{font-size:clamp(22px,2.1vw,30px);line-height:1.18;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.offer-head .edsub{font-size:14px}
+/* Kontrollid on laial ekraanil paremal kaardil – ülemine link oleks sama asi teist korda */
+@media(min-width:1051px){#ed_alert_jump{display:none!important}}
+/* Etapi nupul mitu asja vajab kontrolli */
+.edtabs button{position:relative}
+.edtabs .stepwarn{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fde8e4;color:#a33a1f;font-size:12px;font-weight:700;display:inline-grid;place-items:center;line-height:1}
+/* Saatmise nupud ühes reas, „Märgi saadetuks“ paremale */
+#ed_send .row{align-items:center}
+#ed_send .sendmark{margin-left:auto}
+/* Tahvel ja telefon: sama tume päis nagu laia ekraani külgmenüü */
+@media screen and (max-width:1159px){
+  .top{background:#182332;color:#e8eef6;border-top:3px solid #faa21c;border-bottom:1px solid #293648;box-shadow:none}
+  .top .me a,.top .me .link{color:#c5d0df}
+  .top .me a:hover,.top .me .link:hover{color:#fff}
+  .top #nav_me .av{color:#ffd58b;background:#4b3721}
+  #nav{background:#223045;border-color:#2e3d52}
+  #nav a{color:#c5d0df}
+  #nav a:hover{color:#fff;background:#2b384a}
+  #nav a.on{background:#2f3e53;color:#fff;box-shadow:inset 0 -3px #faa21c}
+  .sub{scrollbar-width:none}
+  .subin{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
+  .subin a{white-space:nowrap;flex:none}
+}
+.edtabs button{width:100%}

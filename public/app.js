@@ -1318,7 +1318,7 @@ async function editView(id, step = 'info') {
       </div>
       <h3 class="acth" style="margin-top:16px">Lisateenused ${tip('Nt liiklusreguleerijad, TMA-haagis, majutus – kogus × hind. Lisanduvad ajutise liikluskorralduse hinnale.')}</h3>
       <div class="scroll"><table class="stack erows" id="t_lisa"><thead><tr><th>Teenus</th><th class="n">Kogus</th><th class="n">Hind</th><th class="n">Summa</th><th></th></tr></thead><tbody></tbody></table></div>
-      <button id="addLisa" style="margin-top:10px">+ Lisa teenus</button>
+      <button id="addLisa" style="margin-top:10px">+ Lisa teenus (nt reguleerijad, TMA-haagis)</button>
     </section>
     <section class="card noprint" data-ek="kl" data-tab="kulud"><h2>Kululoendi read ${tip('Kliendi kululoendi read. Rea 70901 ühikhind arvutatakse ülaltoodud andmetest. Eemalda linnuke, kui rida ei paku („ei paku“).')} <span class="csum" id="cs_kl"></span></h2>
       <div class="scroll"><table class="stack erows" id="t_kl"><thead><tr><th>Pakun</th><th>Artikkel</th><th>Nimetus</th><th class="n">Kogus</th><th>Ühik</th><th class="n">Ühikhind</th><th class="n">Summa</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -1337,11 +1337,11 @@ async function editView(id, step = 'info') {
       <label>Eeldused (üks rida = üks punkt)<textarea data-f="ee" rows="5">${esc(C.ee)}</textarea></label>
       <label>Pakkumine ei sisalda<textarea data-f="ei" rows="5">${esc(C.ei)}</textarea></label></div></section>
     <div class="noprint" id="ed_send_checks" data-tab="kiri"></div>
-    <section class="card noprint" id="ed_send"><h2>Kaaskirja eelvaade</h2>
+    <section class="card noprint" id="ed_send"><h2>Saada kliendile</h2>
       <p class="hint">Saada kaaskiri oma e-posti rakenduses. <span id="ed_sent_hint">Pärast saatmist märgi pakkumine siin saadetuks.</span></p>
       <div class="row">
         <button class="pri" id="cpL">Kopeeri kaaskiri</button>
-        <button id="mail">Kopeeri ja ava e-kiri</button><button id="prn">Prindi / salvesta PDF</button><button id="ed_mark_sent" hidden>Märgi saadetuks</button>
+        <button id="mail">Kopeeri ja ava e-kiri</button><button id="prn" title="Prindi või salvesta PDF-ina">PDF / prindi</button><button id="ed_mark_sent" class="sendmark" hidden>Märgi saadetuks</button>
       </div>
     </section>
     <div class="paper" id="o_letter"></div>
@@ -1520,7 +1520,8 @@ function lisaUI() {
   const opts = pid => [...lisaPrices(), ...(lisaPrices().some(p => p.id === pid) ? [] : [P(pid)])].map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.nm)} (${esc(KIND[p.k] || p.k || '')})</option>`).join('');
   $('t_lisa').tBodies[0].innerHTML = C.lisa.map((r, i) => `<tr><td class="nmc"><input data-li="${i}" data-k="nm" value="${esc(r.nm)}" placeholder="Kirjeldus (nt Reguleerijad silla avamisel)" aria-label="Kirjeldus"><select data-li="${i}" data-k="pid" style="margin-top:4px" aria-label="Hinnakirja teenus">${opts(r.pid)}</select></td>
     <td class="n"><input class="w-q" data-li="${i}" data-k="q" type="number" min="0" step="0.5" value="${esc(r.q)}" aria-label="Kogus"></td><td class="n">${priceCell('li', i, r)}</td><td class="n" id="ls${i}"></td>
-    <td class="xc"><button class="x" data-dli="${i}" aria-label="Eemalda teenus" title="Eemalda teenus">✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Lisateenuseid pole.</td></tr>';
+    <td class="xc"><button class="x" data-dli="${i}" aria-label="Eemalda teenus" title="Eemalda teenus">✕</button></td></tr>`).join('');
+  $('t_lisa').closest('.scroll').hidden = !C.lisa.length;
   labelCells();
 }
 // Redaktori tööetapid ja kokkupandavad jaotised.
@@ -1744,7 +1745,7 @@ function out() {
   C.rent.forEach((x, i) => { const e = $('rs' + i); if (e) e.textContent = eur(num(x.q) * num(x.m) * RC.rowPrice(x, PRICES)); });
   C.lisa.forEach((x, i) => { const e = $('ls' + i); if (e) e.textContent = eur(num(x.q) * RC.rowPrice(x, PRICES)); });
   r.rows.forEach((x, i) => { const e = $('ks' + i); if (!e) return; e.textContent = x.on ? eur(x.s) : 'ei paku'; const tr = e.closest('tr'); tr.classList.toggle('off', !x.on); const pi = tr.querySelector('[data-k="p"]'); if (pi) pi.classList.toggle('zero', x.on && !num(x.p)); });
-  $('ed_title').textContent = C.nm || 'Nimetu objekt';
+  $('ed_title').textContent = C.nm || 'Nimetu objekt'; $('ed_title').title = C.nm || '';
   $('ed_sub').textContent = [C.kl || 'Klient määramata', C.rh ? 'RH ' + C.rh : '', C.dl ? 'Tähtaeg ' + fmtDate(C.dl) : ''].filter(Boolean).join(' · ');
   r.rows.forEach((row, i) => { const price = $('klauto' + i); if (price) price.textContent = eur(row.pp); });
   $('ed_mark_sent').hidden = $('ed_sent_hint').hidden = C.staatus !== 'mustand';
@@ -1780,6 +1781,15 @@ function out() {
   }
   $('ed_review').hidden = !W.length;
   $('ed_review_label').textContent = $('ed_alert_jump').textContent = `Kontrolli enne saatmist (${W.length})`;
+  // tööetappide nuppudel: mitu kontrollimist selle sammu juures
+  const perStep = {};
+  for (const w of W) { const sec = (check[w.k] || [])[0]; const card = sec && app.querySelector(`.edmain [data-ek="${sec}"]`); const st = w.k === 'price' ? 'calc' : card ? card.dataset.tab : null; if (st) perStep[st] = (perStep[st] || 0) + 1; }
+  app.querySelectorAll('#ed_tabs [data-step]').forEach(b => {
+    let m = b.querySelector('.stepwarn'); const n = perStep[b.dataset.step] || 0;
+    if (!n) { if (m) m.remove(); return; }
+    if (!m) { m = document.createElement('span'); m.className = 'stepwarn'; b.appendChild(m); }
+    m.textContent = n; m.title = n === 1 ? '1 asi vajab kontrollimist' : n + ' asja vajab kontrollimist';
+  });
   $('ed_alert_jump').hidden = !W.length || app.querySelector('.ed').dataset.tab === 'kiri';
   edSums(r);
   $('o_letter').innerHTML = letterHTML(r);
