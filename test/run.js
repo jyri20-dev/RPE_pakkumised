@@ -44,6 +44,12 @@ assert.deepStrictEqual(real('20761'), { '158': 1, '331': 1, '351(30)': 1, '415':
 assert.deepStrictEqual(real('20762'), { '158': 3, '351(30)': 3, '421': 2, '422': 1, '537bk': 2, '684': 2, '686a': 4, '686b': 1 }, 'skeem 20762');
 const posts = n => { const r = countSigns(JSON.parse(fs.readFileSync(path.join(__dirname, 'skeem-' + n + '.json'), 'utf8'))); return [r.posts, r.signsOnPosts]; };
 assert.deepStrictEqual(posts('20760'), [3, 5], 'postid 20760'); assert.deepStrictEqual(posts('20761'), [8, 11], 'postid 20761'); assert.deepStrictEqual(posts('20762'), [7, 11], 'postid 20762');
+// AutoCADi DATAEXTRACTION: tähis atribuudist või ploki nimest, MÕÕT ja KIIRUS, seosed ja välja jäetud plokid
+const { countBlocks } = require('../lib/blocks');
+const bl = countBlocks(fs.readFileSync(path.join(__dirname, 'dataextraction.csv')), 'x.csv', { Puu: '-', Pohjanool: '-' });
+assert.deepStrictEqual(bl.rows.map(r => [r.code, r.mood || '', r.count]), [['158', '15GP', 4], ['351', '15GP', 3], ['351', '15GP', 2], ['537ak', '1SGP', 2], ['684', '', 2], ['891b', '15GP', 1]]);
+assert.ok(/30 km\/h/.test(bl.rows[1].name) && /50 km\/h/.test(bl.rows[2].name));
+assert.strictEqual(bl.unmapped.length, 0); assert.strictEqual(bl.ignored.length, 2);
 // Sünteetilised skeemid (test/pdf/cases.py): plokid (XObject), legend, virnastatud tähised, ühikud
 const { pdfText } = require('../lib/pdf');
 const cnt = f => { const runs = []; pdfText(fs.readFileSync(path.join(__dirname, 'pdf', f)), 300, runs); return Object.fromEntries(countSigns(runs).rows.map(r => [r.code, r.count])); };

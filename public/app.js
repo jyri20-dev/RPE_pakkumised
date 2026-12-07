@@ -101,17 +101,24 @@ let SG = { rows: [], file: '', kat: [] };
 async function signsView() {
   if (saveT) await saveNow();
   app.innerHTML = `<div class="wrap"><div class="row" style="margin-bottom:16px"><a class="btn" href="#/">← Nimekiri</a><h1 class="sp">Märgiloendaja</h1></div>
-  <div class="card"><h2>Lae üles liikluskorralduse skeem (PDF)</h2><p class="hint">Programm loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a, 2x158 …) ja loendab need kokku, ka CAD-plokkide sees. Legend, legendi veerg ja tiitliplokk jäetakse välja, samuti kaugused (200 m). Töötab vektor-PDF-iga; skaneeritud joonist ei saa lugeda. Märki, mille juures tähist pole, ei loeta – kontrolli arvud skeemi vastu.</p>
-    <div class="row"><input type="file" id="sg_file" accept=".pdf,application/pdf" style="max-width:420px"><button class="pri" id="sg_go">Loe märgid</button><span class="saved" id="sg_st"></span></div></div>
+  <div class="card"><h2>Lae üles skeem (PDF) või AutoCADi plokkide loend (CSV/Excel)</h2><p class="hint">Programm loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a, 2x158 …) ja loendab need kokku, ka CAD-plokkide sees. Legend, legendi veerg ja tiitliplokk jäetakse välja, samuti kaugused (200 m). Töötab vektor-PDF-iga; skaneeritud joonist ei saa lugeda. Märki, mille juures tähist pole, ei loeta – kontrolli arvud skeemi vastu.</p>
+    <details style="margin-bottom:12px"><summary><b>Täpseim viis: AutoCADi plokkide loend (DATAEXTRACTION)</b></summary><ol class="hint" style="margin:8px 0 0">
+      <li>AutoCADis käsk <code>DATAEXTRACTION</code> → <i>Create a new data extraction</i> → vali joonis (või valitud objektid).</li>
+      <li><i>Display blocks only</i> (ainult plokid), vali märkide plokid.</li>
+      <li>Omadustest jäta alles <b>Name</b> ja <b>Count</b> ning plokkide atribuudid (nt TÄHIS, MÕÕT, KIIRUS, kui need on olemas).</li>
+      <li>Väljund: <i>Output data to external file</i> → .csv või .xlsx → lae see fail siia üles.</li></ol>
+      <p class="hint">Tähis võetakse atribuudist (TÄHIS/KOOD) või ploki nimest (nt „LM_351“, „Märk 158“). Plokid, mille nimes tähist pole, saad allpool ühe korra märgiga siduda – seos jääb meelde. Atribuut MÕÕT läheb hinnapakkumisse, KIIRUS 351 märgi juurde.</p></details>
+    <div class="row"><input type="file" id="sg_file" accept=".pdf,.csv,.txt,.xlsx,.xls" style="max-width:420px"><button class="pri" id="sg_go">Loe märgid</button><span class="saved" id="sg_st"></span></div></div>
   <div id="sg_res"></div></div>`;
   $('sg_go').onclick = async () => {
     const f = $('sg_file').files[0]; if (!f) { toast('Vali PDF-fail.'); return; }
     if (f.size > 80e6) { toast('Fail on liiga suur (max 80 MB).'); return; }
+    const isPdf = /\.pdf$/i.test(f.name);
     const btn = $('sg_go'); btn.disabled = true; $('sg_st').textContent = 'Loen…';
     try {
       const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
-      const d = await api('margid', { method: 'POST', body: { data } });
-      SG = { mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta ? Object.assign({}, SG.meta, { objekt: f.name.replace(/\.pdf$/i, '') }) : null, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, postid: d.postid || 0, postidelMarke: d.postidelMarke || 0, kat: d.kataloog || [] };
+      const d = isPdf ? await api('margid', { method: 'POST', body: { data } }) : await api('margid/plokid', { method: 'POST', body: { data, name: f.name } });
+      SG = { lastBlocks: isPdf ? null : { data, name: f.name }, unmapped: d.unmapped || [], ignored: d.ignored || [], allikas: d.allikas || 'pdf', columns: d.columns, mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta ? Object.assign({}, SG.meta, { objekt: f.name.replace(/\.(pdf|csv|xlsx?|txt)$/i, '') }) : null, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, postid: d.postid || 0, postidelMarke: d.postidelMarke || 0, kat: d.kataloog || [] };
       drawSigns();
     } catch (e) { if (e.message !== 'login') toast('Viga: ' + e.message); }
     finally { const b = $('sg_go'); if (b) b.disabled = false; const st = $('sg_st'); if (st) st.textContent = ''; }
@@ -124,13 +131,27 @@ function drawSigns() {
   if (!SG.rows.length) { el.innerHTML = `<div class="card"><p>${esc(SG.note || 'Märke ei leitud.')}</p></div>`; return; }
   const unknown = SG.rows.filter(r => !r.known && !r.manual).length;
   el.innerHTML = `<div class="card"><div class="row"><h2 class="sp">${esc(SG.file)} – kokku <span id="sg_tot">${total()}</span> märki</h2><button id="sg_add">+ Rida</button><button id="sg_cp">Kopeeri</button><button class="pri" id="sg_xl">Salvesta Excel</button></div>
-    <p class="hint">${SG.pages ? `Lehti: ${SG.pages}. ` : ''}${SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist. ` : ''}${SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja. ` : ''}${unknown ? `<b style="color:var(--red)">${unknown} tähist pole kataloogis – kontrolli, kas need on märgid (nt majanumber).</b> ` : ''}Linnukeseta rida Excelisse ei lähe.</p>
+    <p class="hint">${SG.allikas === 'plokid' ? `AutoCADi plokkide loendist (veerud: ${esc(Object.values(SG.columns || {}).filter(Boolean).join(', '))}). ` : ''}${SG.pages ? `Lehti: ${SG.pages}. ` : ''}${SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist. ` : ''}${SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja. ` : ''}${unknown ? `<b style="color:var(--red)">${unknown} tähist pole kataloogis – kontrolli, kas need on märgid (nt majanumber).</b> ` : ''}Linnukeseta rida Excelisse ei lähe.</p>
     <div class="scroll"><table id="sg_tb" class="stack"><thead><tr><th>Arvesta</th><th>Märk</th><th>Nimetus</th><th>Rühm</th><th style="width:90px">Kogus</th><th>Info</th><th></th></tr></thead><tbody>${SG.rows.map((r, i) => `<tr data-i="${i}"${!r.known && !r.manual ? ' style="background:light-dark(#fdecea,#3a1c19)"' : ''}>
       <td><input type="checkbox" data-f="use"${r.use ? ' checked' : ''} aria-label="Arvesta"></td>
       <td><input data-f="code" value="${esc(r.code)}" style="width:90px"></td><td><input data-f="name" value="${esc(r.name)}" style="min-width:200px"></td><td data-grp>${esc(r.group)}</td>
       <td><input data-f="count" type="number" min="0" step="1" value="${esc(r.count)}"></td><td><input data-f="info" value="${esc(r.info)}" style="min-width:200px"></td><td><button class="x" data-del="${i}" title="Eemalda" aria-label="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>
     ${SG.check && SG.check.length ? `<details style="margin-top:12px"><summary>Välja jäetud numbrid, mida kontrollida (${SG.check.length})</summary><ul>${SG.check.map(c => `<li>${esc(c.text)} – leht ${esc(c.page)}, ${esc(c.reason)}</li>`).join('')}</ul></details>` : ''}</div>
+    ${SG.unmapped && SG.unmapped.length ? `<div class="card"><h2>Plokid, millest tähist ei leitud (${SG.unmapped.length})</h2><p class="hint">Kirjuta iga ploki juurde märgi tähis (nt 537a) või „-“, kui see pole märk (puu, nool, kirjanurk). Seos jääb meelde ja loend arvutatakse kohe uuesti.</p>
+      <div class="scroll"><table class="stack" id="sg_un"><thead><tr><th>Ploki nimi</th><th class="n">Kogus</th><th>Tähis</th><th></th></tr></thead><tbody>${SG.unmapped.map((u, i) => `<tr data-i="${i}"><td>${esc(u.name)}</td><td class="n">${esc(u.count)}</td><td><input data-map value="" placeholder="nt 537a või -" style="max-width:140px"></td><td><button data-mapok>Seo</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    ${SG.ignored && SG.ignored.length ? `<p class="hint">Märgiks mitte loetud plokid: ${SG.ignored.map(x => esc(x.name) + ' (' + esc(x.count) + ')').join(', ')}</p>` : ''}
     <div id="sg_quote"></div>`;
+  if ($('sg_un')) $('sg_un').onclick = async e => {
+    const b = e.target.closest('[data-mapok]'); if (!b) return; const tr = b.closest('tr'); const u = SG.unmapped[+tr.dataset.i];
+    const kood = tr.querySelector('[data-map]').value.trim(); if (!kood) { toast('Kirjuta tähis või „-“.'); return; }
+    try {
+      await api('margid/plokk', { method: 'PUT', body: { nimi: u.name, kood } });
+      const keep = { mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta, lastBlocks: SG.lastBlocks };
+      const d = await api('margid/plokid', { method: 'POST', body: SG.lastBlocks });
+      SG = Object.assign(keep, { unmapped: d.unmapped || [], ignored: d.ignored || [], allikas: 'plokid', columns: d.columns, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: SG.file, kat: d.kataloog || [], check: [], pages: 0 });
+      drawSigns(); toast(kood === '-' ? 'Plokk jäetakse edaspidi välja.' : `Plokk „${u.name}“ = ${kood}.`);
+    } catch (er) { if (er.message !== 'login') toast(er.message); }
+  };
   drawQuote();
   labelCells();
   const tb = $('sg_tb');
@@ -189,7 +210,7 @@ function quoteLine(r) {
     const kk = (SG.mem.hinnad || {}).koodid || {};
     const m = kk[code] || kk[String(r.code || '').trim().toLowerCase()] || {};
     const isPlate = /^8\d\d/.test(String(r.code));
-    SG.q[code] = { auto: !m.teenus, teenus: m.teenus || '', mood: m.mood || '', materjal: m.materjal || 'tsink', hind: m.hind || 0 };
+    SG.q[code] = { auto: !m.teenus, teenus: m.teenus || '', mood: r.mood || m.mood || '', materjal: m.materjal || 'tsink', hind: m.hind || 0 };
   }
   if (SG.q[code].auto) SG.q[code].teenus = (/^8\d\d/.test(String(r.code)) ? 'Lisatahvel' : 'Liiklusmärk') + (r.name && !/Tundmatu/.test(r.name) ? ' – ' + r.name : '');
   return SG.q[code];

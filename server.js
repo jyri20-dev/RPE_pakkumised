@@ -19,6 +19,7 @@ const { parseKululoend, fillKululoend, docxText } = require('./lib/office');
 const { pdfText } = require('./lib/pdf');
 const signs = require('./lib/signs');
 const { buildQuote } = require('./lib/quote');
+const { countBlocks } = require('./lib/blocks');
 const MALL_DIR = path.join(DATA_DIR, 'mallid');
 const MARGI_HINNAD = path.join(DATA_DIR, 'margihinnad.json');
 const quoteTemplate = () => { const own = path.join(MALL_DIR, 'hinnapakkumine.xlsx'); return fs.readFileSync(fs.existsSync(own) ? own : path.join(__dirname, 'templates', 'hinnapakkumine.xlsx')); };
@@ -248,6 +249,22 @@ async function api(req, res, parts) {
   // Ainult admin: hinnakirja, põhja, pordi ja tehisaru muutmine, varukoopia, serveri logi
   if (!isAdmin && ((parts[0] === 'hinnakiri' && method !== 'GET') || (parts[0] === 'mall' && method !== 'GET') || (parts[0] === 'port' && method !== 'GET') || parts[0] === 'ai-test' || parts[0] === 'varukoopia' || (parts[0] === 'logi' && parts[1] === 'server'))) return adminOnly();
   // Märkide hinnapakkumine RPE Exceli põhjal
+  // AutoCADi DATAEXTRACTION (CSV/Excel) → märkide tabel; plokk → tähis seosed jäävad meelde
+  if (parts[0] === 'margid' && parts[1] === 'plokid' && method === 'POST') {
+    const b = await readBody(req); const buf = Buffer.from(String(b.data || ''), 'base64');
+    signs.setUserFile(path.join(DATA_DIR, 'margikataloog.json'));
+    const mapping = readJSON(path.join(DATA_DIR, 'plokid.json'), {});
+    try { const r = countBlocks(buf, String(b.name || ''), mapping); return send(res, 200, Object.assign(r, { kataloog: signs.catalogList(), allikas: 'plokid' })); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (parts[0] === 'margid' && parts[1] === 'plokk' && method === 'PUT') {
+    const b = await readBody(req); const nimi = String(b.nimi || '').trim().slice(0, 200); let kood = String(b.kood || '').trim().toLowerCase();
+    if (!nimi) return send(res, 400, { error: 'Ploki nimi puudub' });
+    if (kood !== '-' && kood !== '' && !signs.isCode(kood)) return send(res, 400, { error: 'Vigane tähis (nt 351, 537ak, 891b) või „-“ kui see pole märk' });
+    const f = path.join(DATA_DIR, 'plokid.json'); const m = readJSON(f, {});
+    if (kood === '') delete m[nimi]; else m[nimi] = kood;
+    writeJSON(f, m); return send(res, 200, { ok: true });
+  }
   // Märgikataloogi täiendamine: kasutaja antud nimi tundmatule tähisele jääb meelde
   if (parts[0] === 'margid' && parts[1] === 'kataloog' && method === 'PUT') {
     const b = await readBody(req); const kood = String(b.kood || '').trim().toLowerCase(), nimi = String(b.nimi || '').trim().slice(0, 120);
