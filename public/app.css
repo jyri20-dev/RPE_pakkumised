@@ -1323,3 +1323,5 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 .olcode .spin,.olbox .hint .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--or);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-1px;margin-right:4px}
 #ed_send .xlsqh{font-weight:600;font-size:14px;color:var(--head);align-self:center;margin-right:4px}
 #ed_send .xlsq{align-items:center}
+.note.nopr{margin:0 0 14px;display:block}
+.note.nopr a{display:inline}

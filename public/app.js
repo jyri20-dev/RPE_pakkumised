@@ -1382,6 +1382,8 @@ async function editView(id, step = 'info') {
   </aside></div>
   <div class="offer-mobile-total noprint"><div><small>Summa käibemaksuta</small><strong id="o_tot_m"></strong></div><button type="button" id="toSum">Kokkuvõte</button></div></div>`;
   edLayout(step);
+  // Hinnakiri tühi → kõik summad 0 €: selge teade kohe pakkumise ülaosas
+  if (PRICES.length && PRICES.every(p => !num(p.p))) app.querySelector('.ed').insertAdjacentHTML('beforebegin', `<div class="note warnn noprint nopr" role="alert"><b>Hinnakirjas pole veel ühtegi hinda – pakkumine on 0 €.</b> ${can('hinnakiri') || isAdmin() ? '<a href="#/hinnakiri">Ava hinnakiri</a> ja sisesta oma hinnad (töötund, transport km, vahendite kuurent, projekt, kooskõlastus, tähispost, juhatusmärk m²); pakkumised arvutatakse siis ise ümber.' : 'Palu adminil hinnakiri täita.'}</div>`);
   rentUI(); klUI(); lisaUI(); varUI(); etUI(); learnUI(); out();
   w1Editor();
 
@@ -1469,6 +1471,8 @@ async function editView(id, step = 'info') {
   if ($('xlsQr')) { $('xlsQr').value = lsGet('rpe_xlsq_read', 'kl'); $('xlsQr').onchange = () => lsSet('rpe_xlsq_read', $('xlsQr').value); }
   const quoteDl = async fmt => {
     if (!await saveNow()) return;
+    const tot = calc(C).tot;
+    if (!(tot > 0) && !confirm('Pakkumise summa on 0 € – hinnakirjas või kululoendi ridadel pole hindu. Laadin faili ikkagi?')) return;
     const read = $('xlsQr').value === 'lahti' ? 'lahti' : 'kl';
     try {
       const r = await fetch('/api/pakkumised/' + C.id + '/' + fmt + '?read=' + read, { credentials: 'same-origin' });

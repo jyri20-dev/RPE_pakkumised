@@ -60,7 +60,9 @@
     const kl = Array.isArray(c.kl_rows) ? c.kl_rows : [];
     const rows = kl.map(r => {
       const q0 = num(r.q) || 0; const q = r.auto && q0 <= 0 ? 1 : q0;
-      const p = r2(r.auto ? lk / q : num(r.p)); const s = r.on ? r2(p * q) : 0; tot += s;
+      // käsitsi hind; kui puudub, hinnakirja vaste (ka hiljem lisatud hind jõuab vanadesse pakkumistesse)
+      const own = num(r.p) || (r.auto ? 0 : r.pid ? pp(r.pid) : num((matchPrice(r, prices) || {}).p));
+      const p = r2(r.auto ? lk / q : own); const s = r.on ? r2(p * q) : 0; tot += s;
       return Object.assign({}, r, { pp: p, s, zero: !!(r.on && !r.auto && !p) });
     });
     return { rent, transport, labour, once, lisa, mk, lk, ext, callout, visitCost, monthRent, monthMaint, visits, trips, crewTrips, drive, tripH, travelH, workH, hb, et, rows, tot: r2(tot) };
@@ -158,7 +160,9 @@
     const add = v => { if (out.length < 4 && !out.some(y => y.la === v.la && !!num(y.oolisa) === !!num(v.oolisa))) out.push(v); };
     const forLa = (la, on, why, rent) => { const d = defaultsFor(la, { km: o.km, sulg: o.sulg, ku: o.ku }); return { nimi: la, la, on, pohjendus: why || '', rent: rent || suggestRent(la, o.ku, o.sulg, prices, opt), hk: d.hk, ph: d.ph, dh: d.dh }; };
     const pair = ['Ajutised foorid', 'Eesõigusmärgid'];
-    if (ai && ai.alternatiiv && LA.includes(ai.alternatiiv.la) && ai.alternatiiv.la !== o.la) {
+    // Kui projekt näeb ette sulgemise (sild lammutatakse / ehitatakse uus), ei ole ühe raja lahendused (foorid, eesõigus, reguleerijad) võimalikud
+    const mustClose = o.la === 'Sulgemine ja ümbersõit' && /lammuta|demonteeri|ette nähtud (?:liikluse |tee |silla )?sulgemine|sulgemine (?:on )?lubatud|silla sulgemine/i.test(allText);
+    if (ai && ai.alternatiiv && LA.includes(ai.alternatiiv.la) && ai.alternatiiv.la !== o.la && !(mustClose && ai.alternatiiv.la !== 'Sulgemine ja ümbersõit')) {
       const v = forLa(ai.alternatiiv.la, true, ai.alternatiiv.pohjendus, Array.isArray(ai.alternatiiv.vahendid) && ai.alternatiiv.vahendid.length ? ai.alternatiiv.vahendid.map(v => Object.assign({}, v)) : null);
       add(v);
     }
@@ -289,6 +293,47 @@
   }
 
   // g = päringu analüüs (parse + valikuliselt tehisaru), files = sellele päringule määratud manused
+  // Vahendite loogika kontroll (eriti tehisaru soovituse järel):
+  //  • sulgemine ja ümbersõit: foore/akusid ei ole (liiklus ei läbi töömaad); püsttähised 686 ainult sulgemiseta perioodil;
+  //    kui ehitus kestab kauem kui sulgemine, peavad olema töömaa märgid ülejäänud ajaks;
+  //  • ükski rendiaeg ei ole pikem kui ehituse kestus;
+  //  • lisateenused, mis on tegelikult kululoendi read (püsimärgid, tähispostid, piirded), eemaldatakse – muidu topelt.
+  function tidyOffer(o, prices, opt) {
+    opt = opt || {};
+    const notes = [];
+    const ku = num(o.ku), closure = o.la === 'Sulgemine ja ümbersõit', s = closure ? Math.min(num(o.sulg) || ku, ku || 99) : 0;
+    o.rent = Array.isArray(o.rent) ? o.rent : [];
+    if (closure) {
+      const n0 = o.rent.length;
+      o.rent = o.rent.filter(r => r.pid !== 'foor' && r.pid !== 'aku');
+      if (o.rent.length < n0) notes.push('Ajutised foorid eemaldati – tee on suletud ja liiklus suunatakse ümbersõidule, foore pole vaja.');
+      const open = ku > s ? Math.round((ku - s) * 10) / 10 : 0;
+      for (let i = o.rent.length - 1; i >= 0; i--) {
+        const r = o.rent[i];
+        if (r.pid !== 'ptah') continue;
+        if (!open) { o.rent.splice(i, 1); notes.push('Püsttähised 686 eemaldati – suletud teel neid ei vajata.'); }
+        else if (num(r.m) > open && num(r.m) <= s) { r.m = open; if (!/sulgemiseta/.test(r.nm || '')) r.nm = (r.nm || 'Püsttähised 686') + ' (sulgemiseta perioodil)'; }
+      }
+      if (open && !o.rent.some(r => num(r.m) > s) && has(prices, 'mark')) {
+        o.rent.push({ pid: 'mark', q: 4, m: ku, nm: 'Töömaa hoiatusmärgid (158, kiirus) sulgemiseta perioodil' });
+        notes.push(`Lisatud töömaa hoiatusmärgid ehituse lõpuni (${fmtN(ku)} kuud) – sulgemine kestab ${fmtN(s)} kuud, ülejäänud ajal on tee avatud ja töömaa tähistatud.`);
+      }
+    }
+    if (ku) for (const r of o.rent) if (num(r.m) > ku) r.m = ku;
+    // kululoendi ridadega kattuvad lisateenused
+    const klOn = (o.kl_rows || []).filter(r => r.on && !r.auto);
+    const words = klOn.flatMap(r => String(r.nm || '').toLowerCase().match(/[a-zõäöüšž]{7,}/g) || []).filter(w => !/^(ajutine|liikluskorraldus|paigaldus|valmistamine|kollane|muldesse|piirdel)$/.test(w));
+    if (Array.isArray(o.lisa) && klOn.length) {
+      const keep = [];
+      for (const l of o.lisa) {
+        const n = String(l.nm || '').toLowerCase();
+        const hit = klOn.find(r => (r.art && n.includes(String(r.art).toLowerCase())) ) || (words.some(w => n.includes(w)) ? klOn.find(r => words.some(w => n.includes(w) && String(r.nm || '').toLowerCase().includes(w))) : null);
+        if (hit) notes.push(`Lisateenus „${String(l.nm || '').slice(0, 60)}“ eemaldati – see on kululoendi real ${hit.art} eraldi hinnaga.`); else keep.push(l);
+      }
+      o.lisa = keep;
+    }
+    return notes;
+  }
   function buildOffer(g, files, text, ctx) {
     ctx = ctx || {};
     const prices = ctx.prices || [], set = ctx.set || {};
@@ -347,6 +392,7 @@
     const rentOk = v => Array.isArray(v) && v.length;
     o.rent = ai && rentOk(ai.vahendid) ? ai.vahendid.map(v => Object.assign({}, v)) : suggestRent(o.la, o.ku, o.sulg, prices, { ymb, jala });
     o.lisa = ai && rentOk(ai.lisateenused) ? ai.lisateenused.map(v => Object.assign({}, v)) : suggestLisa(o.la, prices);
+    const tidyNotes = tidyOffer(o, prices, { jala });
     // Variandid: foorid ↔ eesõigusmärgid ↔ reguleerijad, päevane ↔ öine töö (kaaskirjas võrdlustabel)
     o.variandid = suggestVariants(o, { g, ai, allText, prices, ymb, jala });
 
@@ -378,6 +424,7 @@
       ...(ai && num(ai.liiklussagedus) ? [`Liiklussagedus ca ${num(ai.liiklussagedus)} autot/ööp`] : []),
       ...(g.found || []).filter(f => /^Ei leidnud|kaalu/.test(f)).filter(f => !(sulg && /sulgemise/.test(f))),
       ...(offNotes.length ? [`Read ${offNotes.join(', ')} (püsivad põrkepiirded) on vaikimisi „ei paku“ – lülita sisse, kui pakud.`] : []),
+      ...tidyNotes,
       ...(o.kohandused ? ['Kohandatud varasemate pakkumiste põhjal: ' + o.kohandused.map(k => k.t).join('; ')] : []),
       ...(o.etapid ? [`Etapid: ${o.etapid.map(e => `${e.nimi}${e.kestus ? ' ' + e.kestus : ''}${e.sulgemine ? ' (suletud)' : ''}`).join(', ')}`] : []),
       ...sent.map(s => '• ' + s), ...(g.links || []).map(l => 'Link: ' + l),
@@ -390,6 +437,7 @@
     return o;
   }
 
+  const shorten = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const c = t.slice(0, n); const i = c.lastIndexOf(' '); return (i > n * 0.6 ? c.slice(0, i) : c).replace(/[\s,;:–-]+$/, '') + '…'; };
   // ---------- mida klient RPE-lt soovib (lühidalt) ----------
   // Ainult meie töö ulatus päringukirjast (mitte kogu ehitusobjekt): palve lause, kululoendi read, kestus, tähtaeg.
   function requestOf(text, o, ai) {
@@ -404,7 +452,7 @@
     } else ask = 'Hinnapakkumine ajutisele liikluskorraldusele';
     const parts = [ask + (o.rh ? ` hankel ${o.rh}` : '') + (o.tl ? `, tellija ${o.tl}` : '') + '.'];
     const rows = (o.kl_rows || []).filter(r => r.on && !(r.auto && !o.xlsx));
-    if (o.xlsx && rows.length) parts.push(`Kululoendi ${/kollas/i.test(t) ? 'kollased ' : ''}read: ${rows.slice(0, 6).map(r => `${r.art} ${String(r.nm || '').slice(0, 60)}`.trim()).join('; ')}${rows.length > 6 ? ` ja veel ${rows.length - 6}` : ''}.`);
+    if (o.xlsx && rows.length) parts.push(`Kululoendi ${/kollas/i.test(t) ? 'kollased ' : ''}read: ${rows.slice(0, 6).map(r => `${r.art} ${shorten(r.nm, 70)}`.trim()).join('; ')}${rows.length > 6 ? ` ja veel ${rows.length - 6}` : ''}.`);
     else if (/kululoend/i.test(t) && /kollas/i.test(t)) parts.push('Kululoendi kollasega märgitud read.');
     const tail = [num(o.ku) ? `ehitus kuni ${fmtN(o.ku)} kuud` : '', o.dl ? `pakkumise tähtaeg ${fmtDate(o.dl)}` : ''].filter(Boolean);
     if (tail.length) parts.push(tail.join('; ').replace(/^./, c => c.toUpperCase()) + '.');
@@ -506,6 +554,6 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
     return w;
   }
 
-  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings, requestOf };
+  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, tidyOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings, requestOf };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RPECalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

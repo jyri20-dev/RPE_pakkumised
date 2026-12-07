@@ -187,6 +187,21 @@ t('M: mergeAi puhastab ja liidab', () => {
   assert.strictEqual(o.rent.length, 2); assert.strictEqual(o.lisa[0].pid, 'reg'); assert.strictEqual(o.et, 1); assert.strictEqual(o.variandid[0].la, 'Eesõigusmärgid');
   assert.ok(/\nA$/.test(o.ee) && /\nB$/.test(o.ei)); assert.ok(/Liiklussagedus ca 120/.test(o.markus));
 });
+t('O: sulgemine – foorid ja kululoendi ridade topelt lisateenused eemaldatakse, töömaa märgid ülejäänud ajaks', () => {
+  const o = { la: 'Sulgemine ja ümbersõit', ku: 5, sulg: 4, rent: [{ pid: 'tok', q: 12, m: 4 }, { pid: 'foor', q: 1, m: 4 }, { pid: 'ptah', q: 4, m: 4, nm: 'Püsttähised' }, { pid: 'mark', q: 20, m: 6 }],
+    lisa: [{ pid: 'ptp', q: 23, nm: 'Kollased tähispostid (70500a, 70501b)' }, { pid: 'reg', q: 8, nm: 'Reguleerija' }],
+    kl_rows: [{ on: true, art: '70501b', nm: 'Tähispost – kollane, muldesse' }, RC.row70901()] };
+  const notes = RC.tidyOffer(o, prices);
+  assert.ok(!o.rent.some(r => r.pid === 'foor'), 'foor eemaldatud');
+  assert.strictEqual(o.rent.find(r => r.pid === 'ptah').m, 1, 'püsttähised ainult avatud perioodil');
+  assert.strictEqual(o.rent.find(r => r.pid === 'mark').m, 5, 'rent ei ületa ehituse kestust');
+  assert.deepStrictEqual(o.lisa.map(l => l.pid), ['reg'], 'tähispostid on kululoendis, mitte lisateenus');
+  assert.ok(notes.length >= 2 && notes.some(n => /foorid/.test(n)));
+  // kululoendi rida saab hinnakirja hinna ka hiljem (p puudub)
+  const pr = prices.map(p => p.id === 'ptp' ? Object.assign({}, p, { p: 18, vt: 'tähispost' }) : p);
+  const r = RC.calc({ kl_rows: [{ on: true, art: '70501b', nm: 'Tähispost – kollane, muldesse', q: 21, u: 'tk', p: 0 }] }, pr);
+  assert.strictEqual(r.rows[0].s, 378);
+});
 t('N: buildContent saadab kõik failid tehisarule (PDF, pilt, tekst) ja ütleb, mis jäi välja', () => {
   const png = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG\r\n\x1a\n'), Buffer.alloc(100)]);
   const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type /Page>>endobj\n%%EOF');
