@@ -1024,28 +1024,45 @@ async function listView() {
   const td = today();
   const soonL = list.filter(o => RL.isSoon(o, td)).sort((a, b) => a.dl.localeCompare(b.dl));
   const lateL = list.filter(o => RL.isLate(o, td));
+  const sumOf = status => list.filter(o => o.staatus === status).reduce((total, o) => total + num(o.summa), 0);
+  const countOf = status => list.filter(o => o.staatus === status).length;
+  const tile = (status, label, value, detail, cls = '') => `<button type="button" class="kpi ${cls}" data-kpi="${status}">
+    <small>${label}</small><b>${value}</b>${detail ? `<span>${detail}</span>` : ''}</button>`;
   app.innerHTML = `<div class="wrap offer-list">
-    <div class="phead offer-list-head">
+    <div class="offer-list-head">
       <h1>Pakkumised</h1>
-      <button type="button" id="newBlank">Tühi pakkumine</button>
-      <a class="btn pri" href="#/uus">+ Uus päringust</a>
+      <div class="offer-create">
+        <button type="button" id="newBlank">Tühi pakkumine</button>
+        <a class="btn pri" href="#/uus">+ Uus päringust</a>
+      </div>
     </div>
-    ${RPEExt.dlBanner(list, today(), SET.tahtaeg_paevi)}
-    ${(() => {
-      const sumOf = st => list.filter(o => o.staatus === st).reduce((t, o) => t + num(o.summa), 0);
-      const tile = (lab, val, sub, st, cls = '') => `<button class="kpi${cls}" data-kpi="${st}"><small>${lab}</small><b>${val}</b><span>${sub}</span></button>`;
-      return `<div class="kpis">${tile('Mustandid', list.filter(o => o.staatus === 'mustand').length, lateL.length ? `<em>${lateL.length} tähtaeg möödas</em>` : 'koostamisel', 'mustand')}${tile('Tähtaeg 7 päeva jooksul', soonL.length, soonL[0] ? 'lähim ' + esc(fmtDate(soonL[0].dl)) + ' – <u>näita</u>' : 'midagi pakilist pole', '_soon', soonL.length ? ' warnk' : '')}${tile('Saadetud, ootel', eur(sumOf('saadetud')), list.filter(o => o.staatus === 'saadetud').length + ' pakkumist', 'saadetud')}${tile('Võidetud', eur(sumOf('voidetud')), list.filter(o => o.staatus === 'voidetud').length + ' pakkumist', 'voidetud', ' good')}</div>`; })()}
-    <section class="card offer-list-table" aria-label="Pakkumiste nimekiri"><div class="row lfilt"><input id="q" type="search" aria-label="Otsi pakkumisi" placeholder="Otsi objekti, hanke nr või klienti" style="flex:1 1 260px" value="${esc(filt.q)}">
-      <div class="chips" id="chips" role="group" aria-label="Staatuse filter">${[['', 'Kõik'], ...Object.entries(STAT), ['_trash', 'Kustutatud']].map(([k, v]) => `<button data-st="${k}" class="${filt.st === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
-      <div id="soonbar" class="note soonbar" hidden><span>Näitan pakkumisi, mille <b>tähtaeg on 7 päeva jooksul</b> (mustandid ja saadetud).</span><button type="button" id="soonx" class="link">Näita kõiki ✕</button></div>
-      <div class="row" id="selbar" style="margin-bottom:8px" hidden><span id="selcnt" class="hint" style="margin:0"></span><button class="dang" id="seldel">Kustuta valitud</button><button id="selnone">Tühista valik</button></div>
+    <div class="kpis offer-metrics" role="group" aria-label="Pakkumiste kiirfiltrid">
+      ${tile('mustand', 'Mustandid', countOf('mustand'), lateL.length ? `<em>${lateL.length} tähtaeg möödas</em>` : '')}
+      ${tile('_soon', 'Tähtaeg 7 päeva jooksul', soonL.length, soonL[0] ? 'Lähim ' + esc(fmtDate(soonL[0].dl)) : '', 'warnk')}
+      ${tile('saadetud', 'Saadetud, ootel', eur(sumOf('saadetud')), countOf('saadetud') + ' pakkumist')}
+      ${tile('voidetud', 'Võidetud', eur(sumOf('voidetud')), countOf('voidetud') + ' pakkumist', 'good')}
+    </div>
+    ${RPEExt.dlBanner(list, td, SET.tahtaeg_paevi)}
+    <section class="card offer-list-table" aria-labelledby="offer-list-title">
+      <div class="offer-table-head"><h2 id="offer-list-title">Pakkumiste nimekiri</h2>
+        <label class="offer-search"><span class="vh">Otsi pakkumisi</span><input id="q" type="search" placeholder="Otsi objekti, hanke nr või klienti" value="${esc(filt.q)}"></label>
+      </div>
+      <div class="chips offer-filters" id="chips" role="group" aria-label="Staatuse filter">${[['', 'Kõik'], ...Object.entries(STAT), ['_trash', 'Kustutatud']].map(([k, v]) => `<button type="button" data-st="${k}">${v}</button>`).join('')}</div>
+      <div id="soonbar" class="note soonbar" hidden><span>Näitan mustandeid ja saadetud pakkumisi, mille <b>tähtaeg on 7 päeva jooksul</b>.</span><button type="button" id="soonx" class="link">Näita kõiki ✕</button></div>
+      <div class="row" id="selbar" hidden><span id="selcnt" class="hint" style="margin:0"></span><button class="dang" id="seldel">Kustuta valitud</button><button id="selnone">Tühista valik</button></div>
       <div class="scroll"><table class="list stack"><thead><tr id="lhead"></tr></thead><tbody id="tb"></tbody></table></div>
-      <div id="sum" class="hint" style="margin-top:10px"></div></section></div>`;
+      <p id="sum" class="hint offer-table-count" role="status"></p>
+    </section>
+  </div>`;
   $('newBlank').onclick = () => createBlankOffer($('newBlank'));
   const sel = new Set(); let trash = null;
   const objCell = (o, link) => `<td class="obj">${link ? `<a class="rowlink" href="#/p/${esc(o.id)}">${esc(o.nm || 'Nimetu')}</a>` : `<b>${esc(o.nm || 'Nimetu')}</b>`}${o.uusEpost ? ' <span class="badge b-epost">Uus e-postist</span>' : ''}${o.rh ? `<small>RH ${esc(o.rh)}</small>` : ''}</td>`;
   const emptyRow = msg => `<tr><td colspan="7" class="empty">${msg}${filt.q || filt.st ? '<br><button type="button" id="clrf" style="margin-top:10px">Näita kõiki pakkumisi</button>' : (list.length ? '' : '<br><a class="btn pri" href="#/uus" style="margin-top:12px">+ Uus pakkumine päringust</a>')}</td></tr>`;
-  const chipsOn = st => $('chips').querySelectorAll('button').forEach(x => { const on = x.dataset.st === st; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+  const chipsOn = st => app.querySelectorAll('#chips [data-st], .offer-metrics [data-kpi]').forEach(button => {
+    const on = (button.dataset.st ?? button.dataset.kpi) === st;
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  });
   app.querySelectorAll('[data-kpi]').forEach(b => { b.onclick = () => {
     if (b.dataset.kpi === '_soon') { filt.st = filt.st === '_soon' ? '' : '_soon'; sel.clear(); selUi(); chipsOn(filt.st); draw(); return; }
     const c = document.querySelector(`#chips [data-st="${b.dataset.kpi}"]`); if (c) c.click(); }; });
@@ -1063,7 +1080,6 @@ async function listView() {
     const q = filt.q.toLowerCase();
     head();
     $('soonbar').hidden = filt.st !== '_soon';
-    app.querySelectorAll('[data-kpi="_soon"]').forEach(b => b.classList.toggle('kon', filt.st === '_soon'));
     document.querySelectorAll('#tb td[data-l]').forEach(td => td.removeAttribute('data-l'));
     if (filt.st === '_trash') {
       if (!trash) trash = await api('kustutatud');
@@ -1078,9 +1094,7 @@ async function listView() {
       const left = soon ? RL.days(td, o.dl) : null;
       return `<tr data-id="${esc(o.id)}"${late ? ' class="lrow-late"' : ''}><td class="cbc"><input type="checkbox" data-sel="${esc(o.id)}"${sel.has(o.id) ? ' checked' : ''} aria-label="Vali ${esc(o.nr)}"></td><td class="nr">${esc(o.nr)}</td>${objCell(o, true)}<td class="kl">${esc(o.kl)}</td><td class="dl${late ? ' late' : ''}"${late ? ' title="Tähtaeg on möödas, pakkumine on veel mustand"' : ''}>${esc(fmtDate(o.dl))}${late ? ' <span class="dlwarn">möödas</span>' : soon ? ` <span class="dlsoon">${left === 0 ? 'täna' : left === 1 ? 'homme' : left + ' p'}</span>` : ''}</td><td><span class="badge b-${esc(o.staatus)}">${esc(STAT[o.staatus] || o.staatus)}</span></td><td class="n">${eur(num(o.summa))}</td></tr>`;
     }).join('') : emptyRow(filt.st === '_soon' ? 'Lähema 7 päeva jooksul tähtajaga pakkumisi pole.' : list.length ? 'Otsingule või filtrile vastavaid pakkumisi ei leitud.' : 'Pakkumisi veel pole. Alusta päringu e-kirjast – rakendus loeb sealt välja hanke andmed ja kululoendi.');
-    const won = list.filter(o => o.staatus === 'voidetud').reduce((t, o) => t + num(o.summa), 0);
-    const open = list.filter(o => o.staatus === 'saadetud').reduce((t, o) => t + num(o.summa), 0);
-    $('sum').textContent = `${filt.st || q ? `Näidatud ${rows.length} / ` : 'Kokku '}${list.length} pakkumist · ootel ${eur(open)} · võidetud ${eur(won)}`;
+    $('sum').textContent = filt.st || q ? `Näidatud ${rows.length} / ${list.length} pakkumist` : `${list.length} pakkumist`;
     labelCells();
   };
   draw();

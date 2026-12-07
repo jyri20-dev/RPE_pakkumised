@@ -360,7 +360,6 @@ button.link2:hover{background:none;color:var(--or2)}
 .chips button.on,.chips a.btn.on{background:light-dark(var(--br),var(--or));color:light-dark(#fff,#2e1600);border-color:light-dark(var(--br),var(--or))}
 
 /* nimekiri */
-.lfilt{margin-bottom:14px}
 .list th.cbc,.list td.cbc{width:44px;padding-inline:8px 4px}
 .list td.cbc{cursor:default}
 .list td.nr{white-space:nowrap;color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}
@@ -726,7 +725,6 @@ tr.lrow-late td{background:light-dark(#fdeee9,#36170f)}tr.lrow-late td:first-chi
 .dlwarn,.dlsoon{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:1px}
 .dlwarn{background:var(--red);color:light-dark(#fff,#2a0d05)}
 .dlsoon{background:var(--soft);color:light-dark(#8a4f00,#ffc56b);border:1px solid light-dark(#f6d49b,#5a3d14)}
-.kpi.kon{border-color:var(--or);box-shadow:0 0 0 2px rgb(250 162 28/.45),var(--sh)}
 .kpi u{color:var(--head)}
 .soonbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px}.soonbar[hidden]{display:none}
 .soonbar .link{margin-left:auto}
@@ -795,7 +793,6 @@ input.dbad{border-color:var(--red)!important;box-shadow:0 0 0 1px var(--red)}
 
 /* ===== UX-ülevaatus v0.13 uued vaated ===== */
 /* tähtaegade bänner: üks rida pakkumise kohta, märk ees (sama mis nimekirja tähtaja veerus); kitsal ekraanil murdub */
-.dlban .dlh{display:block;margin:0 0 6px}
 .dll{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .dlban .dli{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;white-space:normal;line-height:1.4}
 .dli .dlwarn,.dli .dlsoon{margin-left:0;flex:none;min-width:84px;text-align:center;box-sizing:border-box}
@@ -1015,15 +1012,10 @@ details.edmore>summary::-webkit-details-marker{display:none}
 #o_lwarn details.wi[open]{display:block}
 #o_lwarn details.wi>summary{cursor:pointer}
 #o_lwarn details.wi p{margin:4px 0}
-.offer-list-head{margin-bottom:20px}
-.offer-list-table .lfilt{margin-bottom:14px}
-.offer-list .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-.offer-list .kpi{min-width:0}
 .offer-review>summary{font-size:15px;font-weight:700;color:var(--red)}
 .offer-review .offer-warnings{margin-top:8px}
 .offer-summary .tot{scroll-margin-top:calc(var(--toph, 0px) + 60px)}
 .offer-mobile-total{display:none}
-@media(max-width:850px){.offer-list .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media screen and (max-width:760px){
   .offer-editor{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .offer-summary{order:0}
@@ -1038,11 +1030,6 @@ details.edmore>summary::-webkit-details-marker{display:none}
   .offer-mobile-total strong{font-size:18px;font-variant-numeric:tabular-nums}
   .offer-mobile-total button{font-size:14px}
 }
-@media(max-width:470px){
-  .offer-list-head h1{flex-basis:100%}
-  .offer-list-head .btn,.offer-list-head button{flex:1}
-}
-
 /* Ühine kujundus rakenduse töövaadetele */
 :root{
   --bg:light-dark(#f2f4f6,#10151d);
@@ -1128,7 +1115,7 @@ body.auth #app{display:flow-root;padding:0 16px}
 @media(max-width:760px){
   .top{gap:4px 10px;padding:6px var(--gx)}
   #nav{background:var(--soft2);margin:2px 0 4px;gap:2px}
-  #nav a{padding:9px 7px;font-size:13px}
+  #nav a{padding:9px 7px;font-size:13px;color:var(--mut)}
   #nav a.on{box-shadow:inset 0 0 0 1px rgb(250 162 28/.55)}
   .settings-grid{grid-template-columns:minmax(0,1fr);gap:12px}
   .mg-bar .mg-sum{flex-basis:100%}
@@ -1142,4 +1129,92 @@ body.auth #app{display:flow-root;padding:0 16px}
 #toast{width:max-content;max-width:calc(100vw - 32px);overflow-wrap:anywhere;background:#1b2737}
 @media screen and (max-width:760px){
   body:has(.offer-editor) #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+
+/* Töölaua külgmenüü. Väiksel ekraanil jääb põhimenüü päisesse. */
+@media screen and (min-width:1160px){
+  body:not(.auth){
+    --sidebar:220px;
+    --gx:clamp(24px,3vw,44px);
+    padding-inline-start:var(--sidebar);
+  }
+  .top{
+    position:fixed;inset:0 auto 0 0;width:var(--sidebar);
+    display:flex;flex-flow:column nowrap;align-items:stretch;gap:0;
+    overflow:auto;scrollbar-width:thin;padding:24px 14px 12px;
+    background:#182332;color:#e8eef6;border:0;border-right:1px solid #293648;
+  }
+  .top .brand{min-height:44px;margin:0 10px 24px}
+  .top .brand img{height:32px}
+  #nav,.top .me{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+  #nav a,.top .me a,.top .me .link{
+    min-height:42px;border-radius:8px;
+    display:flex;align-items:center;justify-content:flex-start;
+    padding:8px 11px;color:#c5d0df;text-align:left;font-size:14px;
+  }
+  #nav a:hover,.top .me a:hover,.top .me .link:hover{background:#263449;color:#fff}
+  #nav a.on,.top .me a.on{background:#2b384a;color:#fff;box-shadow:inset 3px 0 #faa21c}
+  .top .me{margin:auto 0 0;padding-top:12px;border-top:1px solid #374356}
+  .top #nav_me{padding:8px 11px;gap:8px}
+  .top #nav_me .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  .top #nav_me .role{display:none}
+  .top #nav_me .av{color:#ffd58b;background:#4b3721;flex:none}
+  .subin{padding-inline:var(--gx)}
+  .subin a{padding:9px 13px;border:0;border-radius:8px}
+  .subin a.on{background:var(--soft)}
+  .subin{padding-block:8px}
+}
+@media print{body{padding:0!important}}
+
+.offer-list-head{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:14px;margin-bottom:20px;padding:2px 0;
+}
+.offer-list-head h1{font-size:clamp(30px,3.8vw,42px);letter-spacing:-.04em}
+.offer-create{display:flex;flex-wrap:wrap;gap:8px}
+.offer-list .offer-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.offer-metrics .kpi{
+  justify-content:flex-start;gap:5px;min-height:110px;
+  padding:15px 16px;box-shadow:none;border-radius:12px;
+}
+.offer-metrics .kpi::before{display:none}
+.offer-metrics .kpi small{font-weight:650;line-height:1.35}
+.offer-metrics .kpi b{font-size:clamp(23px,2.4vw,31px);letter-spacing:-.035em;font-weight:750}
+.offer-metrics .kpi span{line-height:1.3}
+.offer-metrics .warnk b{color:light-dark(#875400,#ffcb78)}
+.offer-metrics .good b{color:var(--grn)}
+.offer-metrics .kpi:hover,.offer-metrics .kpi.on{border-color:var(--or)}
+.offer-metrics .kpi.on{background:var(--soft);box-shadow:0 0 0 1px var(--or)}
+.offer-list .dlban{padding:8px 12px;border-left-width:1px}
+.offer-list .dlban summary{font-weight:650}
+.offer-list .dlban[open] summary{margin-bottom:10px}
+.offer-list .offer-list-table{padding:0;box-shadow:none}
+.offer-table-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:16px 18px 12px}
+.offer-table-head h2{margin:0}
+.offer-search{position:relative;flex:0 1 330px}
+.offer-search input{margin:0;padding-inline-start:35px}
+.offer-search input::placeholder{color:var(--mut)}
+.offer-search::before,.offer-search::after{content:"";position:absolute;pointer-events:none;color:var(--mut)}
+.offer-search::before{width:9px;height:9px;border:2px solid currentColor;border-radius:50%;top:13px;left:13px}
+.offer-search::after{width:6px;border-top:2px solid currentColor;top:24px;left:22px;transform:rotate(45deg);transform-origin:left}
+.offer-filters{padding:0 18px 12px}
+.offer-filters button{border-radius:8px;font-weight:550}
+.offer-filters button.on{background:var(--soft);border-color:#e4a241;color:var(--head)}
+.offer-list-table thead th{border-top:1px solid var(--line);border-radius:0}
+.offer-list-table td{padding-block:12px}
+.offer-list-table :is(td,th):last-child{padding-inline-end:18px}
+.offer-list-table .offer-table-count{padding:11px 18px;margin:0}
+.offer-list-table :is(.soonbar,#selbar){margin:0 18px 10px}
+@media(max-width:850px){
+  .offer-list .offer-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .offer-metrics .kpi{min-height:92px;padding:12px}
+}
+@media(max-width:600px){
+  .offer-list-head h1{flex-basis:100%}
+  .offer-create{width:100%}
+  .offer-create>*{flex:1}
+  .offer-search{flex:1 1 100%}
+  .offer-table-head,.offer-filters,.offer-list-table .offer-table-count{padding-inline:12px}
+  .offer-list-table>.scroll{padding-inline:10px}
+  .offer-list-table :is(td,th):last-child{padding-inline-end:4px}
 }
