@@ -479,7 +479,11 @@ async function api(req, res, parts) {
     signs.setUserFile(path.join(DATA_DIR, 'margikataloog.json'));
     const mapping = readJSON(path.join(DATA_DIR, 'plokid.json'), {});
     const nm = String(b.name || '');
-    if (cad.isDwg(buf, nm)) { const i = cad.dwgInfo(buf); return send(res, 200, { error: `DWG-fail (${i.versioon}). ${i.juhis}`, dwg: true, versioon: i.versioon, juhis: i.juhis, eelvaade: i.eelvaade || null }); }
+    if (cad.isDwg(buf, nm)) {
+      // DWG loetakse otse; kui ei õnnestu (2007 vorming, kahjustatud või krüpteeritud fail), eelvaade ja selge põhjus
+      try { const r = cad.countDwg(buf, nm, mapping); delete r.tekstid; return send(res, 200, Object.assign(r, { kataloog: signs.catalogList() })); }
+      catch (e) { const i = cad.dwgInfo(buf); const why = e instanceof cad.DwgError ? e.message : 'DWG-faili ei õnnestunud lugeda (' + e.message + ').'; return send(res, 200, { error: `DWG-fail (${i.versioon}): ${why}`, dwg: true, versioon: i.versioon, juhis: e instanceof cad.DwgError && e.code === 'version' ? why : why + ' ' + i.juhis, eelvaade: i.eelvaade || null }); }
+    }
     if (cad.isDxf(buf, nm)) { try { const r = cad.countDxf(buf, nm, mapping); delete r.tekstid; return send(res, 200, Object.assign(r, { kataloog: signs.catalogList() })); } catch (e) { return send(res, 400, { error: 'DXF-i lugemine ebaõnnestus: ' + e.message }); } }
     try { const r = countBlocks(buf, nm, mapping); return send(res, 200, Object.assign(r, { kataloog: signs.catalogList(), allikas: 'plokid' })); }
     catch (e) { return send(res, 400, { error: e.message }); }
@@ -579,7 +583,7 @@ async function api(req, res, parts) {
     const groups = step('E-kirja lahtilugemine', () => analyse(text, { ownDomain: st.domeen || 'rpe.ee' })) || [{ rh: '', found: ['E-kirja lugemine ebaõnnestus'], sentences: [], links: [], la: 'Töömaa tähistus' }];
     const files = [];
     // Sisendfailid; ZIP-manused (nt riigihanke dokumentide pakk) pakitakse lahti ja iga sobiv fail loetakse eraldi
-    const READABLE = /\.(xlsx|xlsm|docx|pdf|txt|md|csv|dxf|png|jpe?g|webp)$/i;
+    const READABLE = /\.(xlsx|xlsm|docx|pdf|txt|md|csv|dxf|dwg|png|jpe?g|webp)$/i;
     const inputs = [];
     for (const f of (Array.isArray(b.files) ? b.files : []).slice(0, 20)) {
       if (!f || typeof f !== 'object') continue;
@@ -623,7 +627,8 @@ async function api(req, res, parts) {
         } else if (['.txt', '.eml', '.md', '.csv'].includes(ext)) Object.assign(r, { kind: 'doc', doc: analyseDoc(decodeText(buf)) });
         else if (IMAGE_EXT.includes(ext)) Object.assign(r, { kind: 'pilt', note: st.ai_key && st.ai_on && b.ai !== false ? (buf.length > MAX_AI_IMAGE ? `Pilt on liiga suur tehisarule (${(buf.length / 1e6).toFixed(1)} MB, lubatud kuni ${MAX_AI_IMAGE / 1e6} MB) – vähenda pilti või salvesta PDF-ina.` : 'Pilt – loeb tehisaru.') : 'Pilti loeb ainult tehisaru (lülita see sisse: Seaded → Tehisaru).' });
         else if (ext === '.dxf') { const t = cad.dxfText(buf); Object.assign(r, { kind: 'doc', doc: analyseDoc(t), note: `AutoCADi DXF: loetud ${t.split('\n').length} teksti joonisest (märgid loe Märgiloendis).` }); r.aiText = t; }
-        else r.note = ext === '.dwg' ? 'DWG-joonist ei saa lugeda – salvesta AutoCADist DXF- või PDF-ina ja lisa see.' : ext === '.xls' ? 'Vana Exceli vorming (.xls) – ava Excelis ja salvesta .xlsx-ina, siis loen kollased read.' : ext === '.doc' ? 'Vana Wordi vorming (.doc) – salvesta .docx-ina.' : 'Seda failitüüpi ei loe.';
+        else if (ext === '.dwg') { try { const t = cad.dwgText(buf); Object.assign(r, { kind: 'doc', doc: analyseDoc(t), note: `AutoCADi DWG: loetud ${t ? t.split('\n').length : 0} teksti joonisest (märgid loe Märgiloendis).` }); } catch (e) { r.note = 'DWG-joonist ei saanud lugeda: ' + (e instanceof cad.DwgError ? e.message : e.message) + ' Salvesta AutoCADist DXF- või PDF-ina ja lisa see.'; } }
+        else r.note = ext === '.xls' ? 'Vana Exceli vorming (.xls) – ava Excelis ja salvesta .xlsx-ina, siis loen kollased read.' : ext === '.doc' ? 'Vana Wordi vorming (.doc) – salvesta .docx-ina.' : 'Seda failitüüpi ei loe.';
         if (r.doc && r.kind === 'doc' && !r.note) r.note = `Loetud ${r.doc.text.length} märki teksti${r.doc.lk ? ', leitud liikluskorralduse peatükk' : ''}.`;
         return true;
       });

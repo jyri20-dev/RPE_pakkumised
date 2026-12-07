@@ -238,7 +238,7 @@ async function signsView() {
       <li>AutoCADis <code>SAVEAS</code> (Salvesta nimega) → failitüüp <i>AutoCAD 2018 DXF (*.dxf)</i> → salvesta.</li>
       <li>Lae .dxf fail siia. Programm loeb joonise plokid (koos atribuutidega TÄHIS, KIIRUS, MÕÕT) ja tekstid, ka plokkide sees, ning loendab märgid.</li>
       <li>Plokid, mille nimest või atribuudist tähist ei leia, saad allpool ühe korra märgiga siduda – seos jääb meelde.</li></ol>
-      <p class="hint">DWG on AutoCADi suletud vorming – see tuleb enne salvestada DXF-ina (või PDF-ina). DXF annab kõige täpsema tulemuse, sest plokid loetakse otse joonisest.</p></details>
+      <p class="hint">DWG (AutoCAD 2000 kuni 2018+) loetakse otse – plokid, atribuudid ja tekstid nagu DXF-ist, ka dünaamilised plokid. Ainult AutoCAD 2007 vormingus DWG tuleb enne salvestada uuemas vormingus või DXF-ina.</p></details>
     <details><summary><b>Täpseim viis: AutoCADi plokkide loend (DATAEXTRACTION)</b></summary><ol class="hint" style="margin:8px 0 0">
       <li>AutoCADis käsk <code>DATAEXTRACTION</code> → <i>Create a new data extraction</i> → vali joonis (või valitud objektid).</li>
       <li><i>Display blocks only</i> (ainult plokid), vali märkide plokid.</li>
@@ -283,12 +283,12 @@ async function signsView() {
 }
 const aiOn = () => !!(SET.hasAiKey && SET.ai_on);
 const sgDirty = () => { SG.qDirty = true; SG.navAsked = false; };
-// DWG: versioon, joonisesse salvestatud eelvaade (kui on) ja juhis DXF-ina salvestamiseks
+// DWG, mida ei õnnestunud lugeda: versioon, joonisesse salvestatud eelvaade (kui on), põhjus ja juhis
 function sgDwg(name, d) {
   const el = $('sg_res'); if (!el) return;
-  el.innerHTML = `<div class="card mg-attn mg-dwg"><h2>DWG-joonis: ${esc(name)}</h2><p class="note mg-bad"><b>Märke ei loetud.</b> DWG on AutoCADi suletud vorming – salvesta joonis DXF-ina ja lae see uuesti.${d.versioon ? ` <span class="mut">Faili versioon: ${esc(d.versioon)}.</span>` : ''}</p>
+  el.innerHTML = `<div class="card mg-attn mg-dwg"><h2>DWG-joonis: ${esc(name)}</h2><p class="note mg-bad"><b>Märke ei loetud.</b> ${esc(d.juhis || 'Salvesta joonis AutoCAD 2018 DWG- või DXF-vormingus ja lae see uuesti.')}${d.versioon ? ` <span class="mut">Faili versioon: ${esc(d.versioon)}.</span>` : ''}</p>
     <div class="mg-dwgb">${d.eelvaade ? `<figure class="mg-pv"><img src="${esc(d.eelvaade)}" alt="Joonise eelvaade (AutoCADi salvestatud pisipilt)"><figcaption class="hint">Eelvaade failist – kontrolliks, et see on õige joonis.</figcaption></figure>` : '<p class="hint mg-pv0">Failis pole eelvaadet (pisipilti).</p>'}
-    <div><b>Nii saad märgid kätte</b><ol class="steps"><li>Ava joonis AutoCADis (või DWG TrueView / BricsCAD / LibreCAD).</li><li><code>SAVEAS</code> (Salvesta nimega) → failitüüp <b>AutoCAD 2018 DXF (*.dxf)</b> → salvesta.</li><li>Lae saadud <b>.dxf</b> fail ülal uuesti – plokid, atribuudid ja tekstid loetakse täpselt.</li></ol>
+    <div><b>Nii saad märgid kätte</b><ol class="steps"><li>Ava joonis AutoCADis (või DWG TrueView / BricsCAD / LibreCAD).</li><li><code>SAVEAS</code> (Salvesta nimega) → failitüüp <b>AutoCAD 2018 Drawing (*.dwg)</b> või <b>AutoCAD 2018 DXF (*.dxf)</b> → salvesta.</li><li>Lae saadud fail ülal uuesti – plokid, atribuudid ja tekstid loetakse täpselt.</li></ol>
     <p class="hint" style="margin:0">Teine võimalus: prindi joonis PDF-iks (vektor-PDF, mitte skaneering) või tee AutoCADis plokkide loend (DATAEXTRACTION).</p></div></div></div>`;
   SG.rows = []; SG.file = ''; SG.src = null; sgSteps();
 }
@@ -320,7 +320,7 @@ function drawSigns() {
   const aiBtn = SG.src && aiOn() ? '<button id="sg_ai" title="Saada skeem tehisarule – loeb ka skaneeritud ja pildina joonistatud märgid">Loe tehisaruga</button>' : '';
   if (!SG.rows.length && !SG.unmapped?.length) { el.innerHTML = `<div class="card"><p class="empty">${esc(SG.note || (SG.allikas === 'tehisaru' ? 'Tehisaru pole veel skeemi lugenud.' : 'Märke ei leitud.'))}<br><span class="hint">${SG.src && aiOn() ? 'Skaneeritud skeemi või pildina joonistatud märgid loeb tehisaru:' : SG.src ? 'Kontrolli, kas PDF sisaldab märgitähiseid tekstina. Skaneeritud skeemi saab lugeda tehisaruga.' : 'Kontrolli, kas failis on plokkide nimed, kogused ja märgitähised.'}</span>${aiBtn ? '<br><br>' + aiBtn.replace('<button', '<button class="pri"') : ''}</p></div>`; if ($('sg_ai')) $('sg_ai').onclick = sgAi; sgSteps(); return; }
   const unknown = SG.rows.filter(r => !r.known && !r.manual).length;
-  const src = [SG.allikas === 'tehisaru' ? 'Loetud tehisaruga – kontrolli iga rida skeemi vastu.' : SG.allikas === 'dxf' ? esc(SG.note || 'AutoCADi DXF-joonisest.') : SG.allikas === 'plokid' ? `AutoCADi plokkide loendist (veerud: ${esc(Object.values(SG.columns || {}).filter(Boolean).join(', '))}).` : '', SG.pages ? `Lehti: ${SG.pages}.` : '', SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist.` : '', SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja.` : ''].filter(Boolean).join(' ');
+  const src = [SG.allikas === 'tehisaru' ? 'Loetud tehisaruga – kontrolli iga rida skeemi vastu.' : SG.allikas === 'dxf' || SG.allikas === 'dwg' ? esc(SG.note || 'AutoCADi joonisest.') : SG.allikas === 'plokid' ? `AutoCADi plokkide loendist (veerud: ${esc(Object.values(SG.columns || {}).filter(Boolean).join(', '))}).` : '', SG.pages ? `Lehti: ${SG.pages}.` : '', SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist.` : '', SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja.` : ''].filter(Boolean).join(' ');
   const unm = SG.unmapped && SG.unmapped.length ? `<div class="card mg-attn" id="sg_unc"><h2>Seo plokid märkidega (${SG.unmapped.length})</h2><p class="hint">Seo tundmatud plokid enne koguste kontrollimist. Kirjuta iga ploki juurde märgi tähis (näiteks 537a) või „-“, kui see pole märk (puu, nool, kirjanurk), ja vajuta <b>Seo</b> (või Enter). Seos jääb meelde ja loend arvutatakse kohe uuesti.</p>
       <div class="scroll"><table class="stack mg-un" id="sg_un"><thead><tr><th>Ploki nimi</th><th class="n">Kogus</th><th>Tähis</th></tr></thead><tbody>${SG.unmapped.map((u, i) => `<tr data-i="${i}"><td>${esc(u.name)}</td><td class="n">${esc(u.count)}</td><td><div class="mg-map"><input data-map value="" placeholder="nt 537a või -" aria-label="Ploki ${esc(u.name)} tähis"><button data-mapok>Seo</button></div></td></tr>`).join('')}</tbody></table></div></div>` : '';
   el.innerHTML = `${unm}${SG.rows.length ? `<div class="card"><div class="row mg-head"><h2 class="sp"><span class="mg-sn">2</span>Kontrolli märke <span class="mg-tot"><b id="sg_tot">${total()}</b> märki</span></h2>${aiBtn}<button id="sg_add">+ Rida</button><button id="sg_cp" title="Kopeeri tabel lõikelauale (Outlooki/Excelisse kleepimiseks)">Kopeeri tabel</button><button id="sg_xl" title="Ainult märkide loend (ilma hindadeta)">Laadi märgiloend Excelina</button></div>
@@ -1872,8 +1872,8 @@ async function importView() {
   const hintUpd = () => {
     const on = aiOn();
     $('im_hint').textContent = on
-      ? 'Tehisaru loeb kõik failid ise: kululoendi (.xlsx), Wordi (.docx), PDF-id (ka joonised, skeemid ja skaneeritud lehed), pildid (PNG, JPG, WEBP; kuni 3,75 MB pildi kohta) ja .txt. Kululoendi kollased read saavad pakkumise ridadeks ja hiljem saad sama faili hindadega tagasi. DWG-joonist ei saa lugeda – salvesta AutoCADist DXF- või PDF-ina ja lisa see.'
-      : 'Kululoendi (.xlsx) kollased read saavad pakkumise ridadeks ja hiljem saad sama faili hindadega tagasi. Word (.docx), PDF ja .txt loetakse tekstina. Joonist (DWG), pilte ja skaneeritud PDF-i ilma tehisaruta ei loeta – kopeeri sealt vajalik info lisateksti kasti.';
+      ? 'Tehisaru loeb kõik failid ise: kululoendi (.xlsx), Wordi (.docx), PDF-id (ka joonised, skeemid ja skaneeritud lehed), pildid (PNG, JPG, WEBP; kuni 3,75 MB pildi kohta) ja .txt. Kululoendi kollased read saavad pakkumise ridadeks ja hiljem saad sama faili hindadega tagasi. AutoCADi DWG- ja DXF-joonistest loetakse tekstid (märgid loe Märgiloendis).'
+      : 'Kululoendi (.xlsx) kollased read saavad pakkumise ridadeks ja hiljem saad sama faili hindadega tagasi. Word (.docx), PDF ja .txt loetakse tekstina. DWG- ja DXF-joonistest loetakse tekstid. Pilte ja skaneeritud PDF-i ilma tehisaruta ei loeta – kopeeri sealt vajalik info lisateksti kasti.';
   };
   if ($('im_ai')) $('im_ai').onchange = hintUpd;
   hintUpd();
