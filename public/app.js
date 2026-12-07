@@ -202,6 +202,7 @@ window.addEventListener('unhandledrejection', e => { const m = e.reason && e.rea
 let SG = { rows: [], file: '', kat: [] };
 function sgSteps() {
   const el = $('sg_steps'); if (!el) return;
+  if ($('sg_reset')) $('sg_reset').hidden = !(SG.file || SG.rows.length || (SG.unmapped && SG.unmapped.length));
   const hasRows = SG.rows.length > 0;
   const hasMapping = !!SG.unmapped?.length;
   const missing = SG._miss || 0;
@@ -225,7 +226,8 @@ function goToSignsSection(id) {
 }
 async function signsView() {
   if (saveT) await saveNow();
-  app.innerHTML = `<div class="wrap mg"><div class="phead"><h1>Märgiloend</h1><a class="btn" href="#/abi/margid">Abi</a></div>
+  const started = !!(SG.file || SG.rows.length || (SG.unmapped && SG.unmapped.length));
+  app.innerHTML = `<div class="wrap mg"><div class="phead"><h1>Märgiloend</h1><button type="button" id="sg_reset" title="Tühjenda loend ja alusta uue skeemiga"${started ? '' : ' hidden'}>Alusta uuesti</button><a class="btn" href="#/abi/margid">Abi</a></div>
   <ol class="mg-steps" id="sg_steps" aria-label="Töö sammud"></ol>
   <div class="card" id="sg_up"><h2>Lae üles skeem või plokkide loend</h2>
     <div id="sg_drop" class="drop mg-drop"><div class="row" style="justify-content:center"><input type="file" id="sg_file" aria-label="Skeem või plokkide loend" accept=".pdf,.dxf,.dwg,.csv,.txt,.xlsx,.xls,.png,.jpg,.jpeg,.webp" style="max-width:420px"><button class="pri" id="sg_go">Loe märgid</button></div><p class="hint" style="margin:8px 0 0">PDF, DXF, CSV või Excel · saad faili ka siia lohistada <span class="saved" id="sg_st" aria-live="polite"></span></p></div>
@@ -268,6 +270,11 @@ async function signsView() {
   const dz = $('sg_drop');
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
   dz.ondragleave = () => dz.classList.remove('over');
+  if ($('sg_reset')) $('sg_reset').onclick = () => {
+    if (SG.rows.length && !confirm('Tühjendan märgiloendi (' + SG.rows.length + ' rida) ja alustad uuesti. Jätkan?')) return;
+    SG = { rows: [], file: '', kat: SG.kat || [] };
+    signsView(); toast('Märgiloend tühjendatud – lae uus skeem.');
+  };
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer.files[0]; if (!f) return; try { const dt = new DataTransfer(); dt.items.add(f); $('sg_file').files = dt.files; $('sg_file').dispatchEvent(new Event('change')); } catch (er) { /* vanem brauser */ } $('sg_go').click(); };
   sgSteps();
   // salvestamata hinnapakkumise muudatused: hoiatus lehe sulgemisel; rakenduse sees küsitakse üks kord (tabel jääb seansi ajaks alles)
@@ -1228,7 +1235,7 @@ async function listView() {
 }
 
 // ---------- redaktor ----------
-const FIELDS = ['rh', 'kl', 'ki', 'email', 'dl', 'nm', 'tl', 'la', 'ku', 'sulg', 'ymb', 'km', 'ph', 'dh', 'hk', 'hh', 'br', 'hb', 'et', 'eth', 'kk', 'it', 'mk', 'ee', 'ei', 'markus', 'kysimused'];
+const FIELDS = ['rh', 'kl', 'ki', 'email', 'dl', 'nm', 'tl', 'la', 'ku', 'sulg', 'ymb', 'km', 'ph', 'dh', 'hk', 'hh', 'br', 'hb', 'et', 'eth', 'kk', 'it', 'mk', 'ee', 'ei', 'markus', 'kysimused', 'soov'];
 const NUMF = ['ku', 'sulg', 'ymb', 'km', 'ph', 'dh', 'hk', 'hh', 'br', 'hb', 'et', 'eth', 'kk', 'it', 'mk'];
 let C = null, saveT = null, offerWrite = Promise.resolve(true);
 
@@ -1291,6 +1298,7 @@ async function editView(id, step = 'info') {
   <div class="ed"><div class="edmain">
     <section class="card noprint" data-ek="klient" data-tab="info"><h2>Objekt ja klient <span class="csum" id="cs_klient"></span></h2>
       <label class="offer-object">Objekti nimetus<input data-f="nm" value="${esc(C.nm)}"></label>
+      <label class="offer-object">Mida klient minult soovib (lühidalt) <span class="tip" tabindex="0" role="note" title="Läheb Exceli ja PDF-i hinnapakkumise kokkuvõttesse. Ainult sinu töö ulatus – mitte kogu ehitusobjekt." aria-label="Läheb Exceli ja PDF-i hinnapakkumise kokkuvõttesse.">?</span><textarea data-f="soov" rows="3" placeholder="${esc(RC.requestOf(C.allikas && C.allikas.kiri, C))}">${esc(C.soov || '')}</textarea></label>
       <div class="g">${inp('rh', 'Hanke nr')}${inp('kl', 'Klient / peatöövõtja')}${inp('ki', 'Kontaktisik')}${inp('email', 'Kontakti e-post', 'email')}${inp('dl', 'Pakkumise tähtaeg' + (['mustand', 'saadetud'].includes(C.staatus) && C.dl && C.dl < today() ? ' <span class="dlwarn">möödas</span>' : ''), 'date')}${inp('tl', 'Tellija')}</div>
       <label style="margin-top:12px">Märkused (kirja ei lähe)<textarea data-f="markus" rows="${Math.min(10, 2 + String(C.markus || '').split('\n').length)}">${esc(C.markus)}</textarea></label>
       ${C.epost ? `<p class="hint" style="margin:10px 0 0">E-postiga: ${esc(C.epost.saatja)}${C.epost.aeg ? ', ' + esc(fmtDate(C.epost.aeg)) : ''} – „${esc(C.epost.teema)}“ ${C.epost.fail ? `· <a href="/api/epost/kiri/${esc(C.epost.fail)}">algne kiri (.eml)</a>` : ''}</p>` : ''}
@@ -1346,7 +1354,9 @@ async function editView(id, step = 'info') {
         <button id="mail">Kopeeri ja ava e-kiri</button><button id="prn" title="Prindi või salvesta PDF-ina">PDF / prindi</button><button id="ed_mark_sent" class="sendmark" hidden>Märgi saadetuks</button>
       </div>
       <div class="xlsq">
-        <button type="button" id="xlsQ" title="RPE hinnapakkumise Exceli põhi täidetuna – lisa e-kirjale manusena">Laadi hinnapakkumine (Excel)</button>
+        <span class="xlsqh">Hinnapakkumine failina</span>
+        <button type="button" id="xlsQ" data-fmt="excel" title="RPE hinnapakkumise Exceli põhi täidetuna – lisa e-kirjale manusena">Laadi Excel</button>
+        <button type="button" id="pdfQ" data-fmt="pdf" title="Sama hinnapakkumine PDF-ina, ülal lühikokkuvõte">Laadi PDF</button>
         <label class="xlsqr">Read<select id="xlsQr"><option value="kl">kululoendi read</option><option value="lahti">vahendid ja tööd eraldi</option></select></label>
       </div>
     </section>
@@ -1457,18 +1467,20 @@ async function editView(id, step = 'info') {
     } catch (e) { toast('Kululoendit ei saanud teha: ' + e.message); }
   };
   if ($('xlsQr')) { $('xlsQr').value = lsGet('rpe_xlsq_read', 'kl'); $('xlsQr').onchange = () => lsSet('rpe_xlsq_read', $('xlsQr').value); }
-  if ($('xlsQ')) $('xlsQ').onclick = async () => {
+  const quoteDl = async fmt => {
     if (!await saveNow()) return;
     const read = $('xlsQr').value === 'lahti' ? 'lahti' : 'kl';
     try {
-      const r = await fetch('/api/pakkumised/' + C.id + '/excel?read=' + read, { credentials: 'same-origin' });
+      const r = await fetch('/api/pakkumised/' + C.id + '/' + fmt + '?read=' + read, { credentials: 'same-origin' });
       if (r.status === 401) { showLogin(); return; }
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Viga ' + r.status)); }
       const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
-      a.href = url; a.download = `Hinnapakkumine_${C.nr}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      a.href = url; a.download = `Hinnapakkumine_${C.nr}.${fmt === 'pdf' ? 'pdf' : 'xlsx'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
       toast('Hinnapakkumine on alla laaditud – lisa see e-kirjale manusena.');
-    } catch (e) { toast('Exceli hinnapakkumist ei saanud teha: ' + e.message); }
+    } catch (e) { toast((fmt === 'pdf' ? 'PDF-i' : 'Exceli') + ' hinnapakkumist ei saanud teha: ' + e.message); }
   };
+  if ($('xlsQ')) $('xlsQ').onclick = () => quoteDl('excel');
+  if ($('pdfQ')) $('pdfQ').onclick = () => quoteDl('pdf');
   $('cpX').onclick = () => copyText(calc(C).rows.map(x => x.on ? String(Math.round(x.pp * 100) / 100).replace('.', ',') : '').join('\n'));
   $('csv').onclick = () => {
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, f = v => String(Math.round(v * 100) / 100).replace('.', ',');

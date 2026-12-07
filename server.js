@@ -25,6 +25,7 @@ const cad = require('./lib/cad');
 const worktime = require('./lib/worktime');
 const { writeXlsx, colName } = require('./lib/xlsxw');
 const { offerExcel } = require('./lib/offer-excel');
+const { offerPdf } = require('./lib/offer-pdf');
 const TT_DIR = path.join(DATA_DIR, 'tooajad');
 const TT_ALIAS = path.join(DATA_DIR, 'tootajad.json');
 const MALL_DIR = path.join(DATA_DIR, 'mallid');
@@ -852,12 +853,23 @@ async function api(req, res, parts) {
       // Pakkumine RPE Exceli hinnapakkumise põhjal (?read=kl kululoendi read | lahti vahendid ja tööd eraldi)
       if (method === 'GET' && parts[2] === 'excel') {
         const o = readJSON(f, {}); const read = new URL(req.url, 'http://x').searchParams.get('read') === 'lahti' ? 'lahti' : 'kl';
-        let out; try { out = offerExcel(quoteTemplate(), o, readJSON(PRICES_FILE, []), { read, km: readJSON(SETTINGS_FILE, {}).km }); }
+        let out; try { out = offerExcel(quoteTemplate(), o, readJSON(PRICES_FILE, []), { read, km: readJSON(SETTINGS_FILE, {}).km, set: readJSON(SETTINGS_FILE, {}) }); }
         catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.code === 400 ? e.message : 'Exceli põhja täitmine ebaõnnestus: ' + e.message }); }
         const fn = ('Hinnapakkumine_' + (o.nr || '') + (o.nm ? '_' + o.nm : '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 80) + '.xlsx';
         A('Pakkumine Excelina', `${o.nr || ''} ${read === 'lahti' ? 'lahti kirjutatud' : 'kululoendi read'}`);
         res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`);
         return send(res, 200, out, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      }
+      // Sama hinnapakkumine PDF-ina (Exceli põhja ilme, kokkuvõte ülal)
+      if (method === 'GET' && parts[2] === 'pdf') {
+        const o = readJSON(f, {}); const read = new URL(req.url, 'http://x').searchParams.get('read') === 'lahti' ? 'lahti' : 'kl';
+        const st = readJSON(SETTINGS_FILE, {});
+        let out; try { out = offerPdf(quoteTemplate(), o, readJSON(PRICES_FILE, []), { read, km: st.km, set: st }); }
+        catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.code === 400 ? e.message : 'PDF-i koostamine ebaõnnestus: ' + e.message }); }
+        const fn = ('Hinnapakkumine_' + (o.nr || '') + (o.nm ? '_' + o.nm : '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 80) + '.pdf';
+        A('Pakkumine PDF-ina', `${o.nr || ''} ${read === 'lahti' ? 'lahti kirjutatud' : 'kululoendi read'}`);
+        res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`);
+        return send(res, 200, out, 'application/pdf');
       }
       if (method === 'GET') return send(res, 200, readJSON(f, {}));
       if (method === 'PUT') {

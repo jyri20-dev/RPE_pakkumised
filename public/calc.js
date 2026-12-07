@@ -385,8 +385,30 @@
       num(o.km) ? '' : 'Sisesta kaugus baasist – transport ja sõiduaeg sõltuvad sellest.'].filter(Boolean).join('\n');
     o.kuupaev = ctx.today || new Date().toISOString().slice(0, 10);
     o.allikas = { kiri: String(text || '').slice(0, 60000), failid: files.map(f => f.name) };
+    o.soov = requestOf(text, o, ai);
     try { o.summa = calc(o, prices).tot; } catch (e) { /* hinnakiri laadimata */ }
     return o;
+  }
+
+  // ---------- mida klient RPE-lt soovib (lühidalt) ----------
+  // Ainult meie töö ulatus päringukirjast (mitte kogu ehitusobjekt): palve lause, kululoendi read, kestus, tähtaeg.
+  function requestOf(text, o, ai) {
+    if (ai && ai.kokkuvote && String(ai.kokkuvote).trim()) return String(ai.kokkuvote).trim().slice(0, 600);
+    const t = String(text || '').split(/\n-{3,}\s*Original Message|\nFrom:\s.*\n(?:Sent|Saadetud):/i)[0];
+    const sents = t.replace(/\r/g, '').split(/(?<=[.!?])\s+|\n{2,}/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    let ask = sents.find(x => /\b(soovime|sooviksime|palume|palun|ootame|küsime|vajame)\b/i.test(x) && /(hinnapakkum|pakkumus|pakkumis|hinda)/i.test(x) && !/(tähtaeg|hiljemalt|esimesel võimalusel|huvitatud|ekslikult)/i.test(x)) || '';
+    if (ask) {
+      ask = ask.replace(/^.*?\b(soovime|sooviksime|palume|palun|ootame|küsime|vajame)\b\s*/i, '').replace(/\bTeie(lt)?\s+/gi, '').replace(/\bhinnapakkumus(t|e)?\b/i, 'hinnapakkumine').replace(/\bhinnapakkumist\b/i, 'hinnapakkumine').replace(/[.!]+$/, '');
+      ask = ask.charAt(0).toUpperCase() + ask.slice(1);
+      if (/\bLKV\b/.test(ask) && !/liikluskorraldus/i.test(ask)) ask += ' (ajutine liikluskorraldus)';
+    } else ask = 'Hinnapakkumine ajutisele liikluskorraldusele';
+    const parts = [ask + (o.rh ? ` hankel ${o.rh}` : '') + (o.tl ? `, tellija ${o.tl}` : '') + '.'];
+    const rows = (o.kl_rows || []).filter(r => r.on && !(r.auto && !o.xlsx));
+    if (o.xlsx && rows.length) parts.push(`Kululoendi ${/kollas/i.test(t) ? 'kollased ' : ''}read: ${rows.slice(0, 6).map(r => `${r.art} ${String(r.nm || '').slice(0, 60)}`.trim()).join('; ')}${rows.length > 6 ? ` ja veel ${rows.length - 6}` : ''}.`);
+    else if (/kululoend/i.test(t) && /kollas/i.test(t)) parts.push('Kululoendi kollasega märgitud read.');
+    const tail = [num(o.ku) ? `ehitus kuni ${fmtN(o.ku)} kuud` : '', o.dl ? `pakkumise tähtaeg ${fmtDate(o.dl)}` : ''].filter(Boolean);
+    if (tail.length) parts.push(tail.join('; ').replace(/^./, c => c.toUpperCase()) + '.');
+    return parts.join(' ');
   }
 
   // ---------- kaaskiri ----------
@@ -484,6 +506,6 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
     return w;
   }
 
-  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings };
+  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings, requestOf };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RPECalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

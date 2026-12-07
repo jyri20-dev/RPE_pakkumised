@@ -49,4 +49,19 @@ for (const t of ['Hinnapakkumine nr. RPE-2026-007', 'INF Infra OÜ', '12345678',
 assert.ok(z.get('xl/media/image1.jpg') || [...z.keys()].some(k => k.startsWith('xl/media/')), 'logo ja ikoonid alles');
 assert.ok(/<pageSetUpPr fitToPage="1"\/>/.test(sheet) && /fitToWidth="1" fitToHeight="0"/.test(sheet), 'üks leht laiuselt');
 assert.throws(() => offerExcel(tpl, Object.assign({}, o, { kl_rows: [] }), prices), /pole ühtegi/);
-console.log('offerexcel: 14 kontrolli OK');
+// Lühikokkuvõte: mida klient soovib (kirjast), mitte kogu ehitusobjekt
+const kiri = 'Tere\nINF Infra OÜ on osalemas riigihankel 318356 Uru silla remont.\nSeoses nimetatud projektiga soovime Teie hinnapakkumust LKV töödele.\n(Teid puudutavad tööd asuvad kululoendis kollasega väljatoodud ridadel).\nSooviksime hinnapakkumust hiljemalt 14.12.2026.';
+const o3 = Object.assign({}, o, { rh: '318356', tl: 'Transpordiamet', dl: '2026-12-14', allikas: { kiri } });
+const kv = offerQuoteItems(o3, prices, { read: 'kl' }).meta.kokkuvote;
+assert.ok(/^Päring: Hinnapakkumine LKV töödele \(ajutine liikluskorraldus\) hankel 318356/.test(kv[0]), kv[0]);
+assert.ok(/kollasega/.test(kv[0]) && /tähtaeg 14\.12\.2026/.test(kv[0]) && !/silla remont/.test(kv[0]), 'ainult meie töö ulatus');
+assert.ok(kv.some(l => /^Pakume: /.test(l)) && kv.some(l => /^Hinnas sisaldub: /.test(l)));
+assert.ok(offerQuoteItems(Object.assign({}, o3, { soov: 'Ainult märkide rent' }), prices).meta.kokkuvote[0] === 'Päring: Ainult märkide rent', 'käsitsi kirjutatud soov eelistatud');
+const sheet3 = readZip(offerExcel(tpl, o3, prices, { read: 'kl' })).get('xl/worksheets/sheet1.xml').toString('utf8');
+assert.ok(/<mergeCell ref="A13:K13"\/>/.test(sheet3) && /<c r="A13"/.test(sheet3), 'kokkuvõte Exceli real 13');
+// PDF
+const { offerPdf } = require('../lib/offer-pdf');
+const pdf = offerPdf(tpl, o3, prices, { read: 'lahti', km: 24 });
+assert.ok(pdf.slice(0, 8).toString() === '%PDF-1.4' && /%%EOF\s*$/.test(pdf.slice(-10).toString()), 'PDF fail');
+assert.ok(pdf.includes('/DCTDecode') && pdf.includes('/Helvetica-Bold'), 'logo ja font');
+console.log('offerexcel: 22 kontrolli OK');
