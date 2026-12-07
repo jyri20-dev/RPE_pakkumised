@@ -11,20 +11,21 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<a class="skip" href="#app">Jäta menüü vahele</a>
 <header class="top">
   <a class="brand" href="#/"><picture><source srcset="logo-hele.png" media="(prefers-color-scheme: dark)"><img src="logo.png" alt="RPE" width="106" height="34"></picture><span>Pakkumised</span></a>
-  <nav id="nav">
+  <nav id="nav" aria-label="Põhimenüü">
     <a href="#/" data-sec="pak">Pakkumised</a>
     <a href="#/margid" data-sec="mar">Märgiloend</a>
     <a href="#/tooajad" data-sec="too">Tööajad</a>
     <a href="#/kasutajad" data-sec="set">Seaded</a>
   </nav>
-  <nav class="me"><a href="#/abi" data-nav="abi">Abi</a><a href="#/konto" data-nav="konto" id="nav_me"></a>
-    <button id="logout" class="link">Logi välja</button>
+  <nav class="me" aria-label="Kasutaja"><a href="#/abi" data-nav="abi">Abi</a><a href="#/konto" data-nav="konto" id="nav_me"></a>
+    <button id="logout" class="link" type="button">Logi välja</button>
   </nav>
 </header>
-<div id="sub" class="sub" hidden></div>
-<main id="app"><p class="pad">Laadin…</p></main>
+<div id="sub" class="sub" role="navigation" aria-label="Alammenüü" hidden></div>
+<main id="app" tabindex="-1"><p class="pad">Laadin…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
 </body>
