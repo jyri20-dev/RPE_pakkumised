@@ -21,6 +21,7 @@ const { pdfText } = require('./lib/pdf');
 const signs = require('./lib/signs');
 const { buildQuote } = require('./lib/quote');
 const { countBlocks } = require('./lib/blocks');
+const cad = require('./lib/cad');
 const worktime = require('./lib/worktime');
 const { writeXlsx, colName } = require('./lib/xlsxw');
 const TT_DIR = path.join(DATA_DIR, 'tooajad');
@@ -431,7 +432,10 @@ async function api(req, res, parts) {
     const b = await readBody(req); const buf = Buffer.from(String(b.data || ''), 'base64');
     signs.setUserFile(path.join(DATA_DIR, 'margikataloog.json'));
     const mapping = readJSON(path.join(DATA_DIR, 'plokid.json'), {});
-    try { const r = countBlocks(buf, String(b.name || ''), mapping); return send(res, 200, Object.assign(r, { kataloog: signs.catalogList(), allikas: 'plokid' })); }
+    const nm = String(b.name || '');
+    if (cad.isDwg(buf, nm)) { const i = cad.dwgInfo(buf); return send(res, 400, { error: `DWG-fail (${i.versioon}). ${i.juhis}`, dwg: true }); }
+    if (cad.isDxf(buf, nm)) { try { const r = cad.countDxf(buf, nm, mapping); delete r.tekstid; return send(res, 200, Object.assign(r, { kataloog: signs.catalogList() })); } catch (e) { return send(res, 400, { error: 'DXF-i lugemine ebaõnnestus: ' + e.message }); } }
+    try { const r = countBlocks(buf, nm, mapping); return send(res, 200, Object.assign(r, { kataloog: signs.catalogList(), allikas: 'plokid' })); }
     catch (e) { return send(res, 400, { error: e.message }); }
   }
   if (parts[0] === 'margid' && parts[1] === 'plokk' && method === 'PUT') {

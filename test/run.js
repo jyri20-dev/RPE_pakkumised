@@ -102,4 +102,15 @@ assert.ok(sh.some(x => x[0] === 'Mart Kask' && x[2] === '2026-12-04' && x[3] ===
   const s3 = wt.buildShifts([{ group: 'A', messages: wt.parseChat('03.12.2026, 18:00 - Aadu: tegin 8-16\n03.12.2026, 18:05 - Aadu: Täna tegin 12-17') }]);
   assert.strictEqual(s3.reduce((t, x) => t + x.hours, 0), 9);
 }
+{ // AutoCADi DXF: plokid atribuutidega + tekstina tähised; märgiploki kõrval olev silt ei loe topelt; legend välja
+  const cad = require('../lib/cad');
+  const b = fs.readFileSync(path.join(__dirname, 'skeem-cad.dxf'));
+  const r = cad.countDxf(b, 'skeem-cad.dxf', { POST: '-', PUU: '-' });
+  const got = Object.fromEntries(r.rows.map(x => [x.code + (x.variant ? '(' + x.variant + ')' : ''), x.count]));
+  assert.deepStrictEqual(got, { '158': 5, '351(30)': 3, '351(50)': 1, '422': 2, '537ak': 1 }, 'DXF märgid');
+  assert.deepStrictEqual(cad.countDxf(b, 'x.dxf', {}).unmapped.map(u => u.name).sort(), ['POST', 'PUU']);
+  assert.ok(cad.dxfText(b).includes('Tallinna Strateegiakeskus'), 'DXF tekst');
+  assert.strictEqual(cad.cleanText('{\\fArial|b0;\\H2.5;Tulika tn}\\PLiiklus'), 'Tulika tn Liiklus');
+  assert.ok(cad.isDwg(Buffer.from('AC1032xxxx'), 'a.dwg'));
+}
 console.log('OK – testid läbitud');

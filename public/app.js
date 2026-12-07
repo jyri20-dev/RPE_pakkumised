@@ -181,7 +181,7 @@ function sgSteps() {
   const miss = has ? (SG._miss || 0) : 0;
   const cur = !has ? 1 : todo ? 2 : miss ? 3 : 4;
   const st = [
-    ['sg_up', 'Lae skeem', has ? SG.file : 'PDF, CSV või Excel'],
+    ['sg_up', 'Lae skeem', has ? SG.file : 'PDF, DXF, CSV või Excel'],
     ['sg_res', 'Kontrolli märke', has ? (todo ? `${todo} kontrollida` : `${SG.rows.filter(r => r.use).reduce((s, r) => s + Math.max(0, Math.round(Number(r.count) || 0)), 0)} märki`) : ''],
     ['sg_quote', 'Hinnad ja lisaread', has ? (miss ? `${miss} hinda puudu` : 'hinnad olemas') : ''],
     ['sg_quote_bar', 'Laadi Excel', has && SG._sum != null ? eur(SG._sum * (1 + num(SG.meta && SG.meta.km) / 100)) : '']];
@@ -193,10 +193,15 @@ async function signsView() {
   if (saveT) await saveNow();
   app.innerHTML = `<div class="wrap mg"><div class="row" style="margin-bottom:14px"><h1 class="sp">Märgiloend</h1></div>
   <ol class="mg-steps" id="sg_steps" aria-label="Töö sammud"></ol>
-  <div class="card" id="sg_up"><h2><span class="mg-sn">1</span>Lae üles skeem (PDF) või AutoCADi plokkide loend (CSV/Excel)</h2>
-    <div id="sg_drop" class="drop mg-drop"><div class="row" style="justify-content:center"><input type="file" id="sg_file" accept=".pdf,.csv,.txt,.xlsx,.xls" style="max-width:420px"><button class="pri" id="sg_go">Loe märgid</button></div><p class="hint" style="margin:8px 0 0">või lohista fail siia <span class="saved" id="sg_st" aria-live="polite"></span></p></div>
+  <div class="card" id="sg_up"><h2><span class="mg-sn">1</span>Lae üles skeem: PDF, AutoCADi joonis (DXF) või plokkide loend (CSV/Excel)</h2>
+    <div id="sg_drop" class="drop mg-drop"><div class="row" style="justify-content:center"><input type="file" id="sg_file" accept=".pdf,.dxf,.dwg,.csv,.txt,.xlsx,.xls" style="max-width:420px"><button class="pri" id="sg_go">Loe märgid</button></div><p class="hint" style="margin:8px 0 0">või lohista fail siia <span class="saved" id="sg_st" aria-live="polite"></span></p></div>
     <div class="mg-help">
     <details><summary><b>Kuidas PDF-i lugemine töötab</b></summary><p class="hint" style="margin-top:8px">Programm loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a, 2x158 …) ja loendab need kokku, ka CAD-plokkide sees. Legend, legendi veerg ja tiitliplokk jäetakse välja, samuti kaugused (200 m). Töötab vektor-PDF-iga; skaneeritud joonist ei saa lugeda. Märki, mille juures tähist pole, ei loeta – kontrolli arvud skeemi vastu.</p></details>
+    <details><summary><b>AutoCADi joonis (DXF / DWG)</b></summary><ol class="hint" style="margin:8px 0 0">
+      <li>AutoCADis <code>SAVEAS</code> (Salvesta nimega) → failitüüp <i>AutoCAD 2018 DXF (*.dxf)</i> → salvesta.</li>
+      <li>Lae .dxf fail siia. Programm loeb joonise plokid (koos atribuutidega TÄHIS, KIIRUS, MÕÕT) ja tekstid, ka plokkide sees, ning loendab märgid.</li>
+      <li>Plokid, mille nimest või atribuudist tähist ei leia, saad allpool ühe korra märgiga siduda – seos jääb meelde.</li></ol>
+      <p class="hint">DWG on AutoCADi suletud vorming – see tuleb enne salvestada DXF-ina (või PDF-ina). DXF annab kõige täpsema tulemuse, sest plokid loetakse otse joonisest.</p></details>
     <details><summary><b>Täpseim viis: AutoCADi plokkide loend (DATAEXTRACTION)</b></summary><ol class="hint" style="margin:8px 0 0">
       <li>AutoCADis käsk <code>DATAEXTRACTION</code> → <i>Create a new data extraction</i> → vali joonis (või valitud objektid).</li>
       <li><i>Display blocks only</i> (ainult plokid), vali märkide plokid.</li>
@@ -205,7 +210,7 @@ async function signsView() {
       <p class="hint">Tähis võetakse atribuudist (TÄHIS/KOOD) või ploki nimest (nt „LM_351“, „Märk 158“). Plokid, mille nimes tähist pole, saad allpool ühe korra märgiga siduda – seos jääb meelde. Atribuut MÕÕT läheb hinnapakkumisse, KIIRUS 351 märgi juurde.</p></details></div></div>
   <div id="sg_res"></div></div>`;
   $('sg_go').onclick = async () => {
-    const f = $('sg_file').files[0]; if (!f) { toast('Vali skeemi fail (PDF, CSV või Excel).'); return; }
+    const f = $('sg_file').files[0]; if (!f) { toast('Vali skeemi fail (PDF, DXF, CSV või Excel).'); return; }
     if (f.size > 80e6) { toast('Fail on liiga suur (max 80 MB).'); return; }
     const isPdf = /\.pdf$/i.test(f.name);
     const btn = $('sg_go'); btn.disabled = true; $('sg_st').textContent = '– loen faili ' + f.name + '…';
@@ -231,7 +236,7 @@ function drawSigns() {
   const total = () => SG.rows.reduce((s, r) => s + (r.use ? Math.max(0, Math.round(Number(r.count) || 0)) : 0), 0);
   if (!SG.rows.length) { el.innerHTML = `<div class="card"><p class="empty">${esc(SG.note || 'Märke ei leitud.')}<br><span class="hint">Kontrolli, kas PDF on vektorjoonis (mitte skaneering), või proovi AutoCADi plokkide loendit (DATAEXTRACTION).</span></p></div>`; sgSteps(); return; }
   const unknown = SG.rows.filter(r => !r.known && !r.manual).length;
-  const src = [SG.allikas === 'plokid' ? `AutoCADi plokkide loendist (veerud: ${esc(Object.values(SG.columns || {}).filter(Boolean).join(', '))}).` : '', SG.pages ? `Lehti: ${SG.pages}.` : '', SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist.` : '', SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja.` : ''].filter(Boolean).join(' ');
+  const src = [SG.allikas === 'dxf' ? esc(SG.note || 'AutoCADi DXF-joonisest.') : SG.allikas === 'plokid' ? `AutoCADi plokkide loendist (veerud: ${esc(Object.values(SG.columns || {}).filter(Boolean).join(', '))}).` : '', SG.pages ? `Lehti: ${SG.pages}.` : '', SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist.` : '', SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja.` : ''].filter(Boolean).join(' ');
   const unm = SG.unmapped && SG.unmapped.length ? `<div class="card mg-attn" id="sg_unc"><h2>Seo plokid märkidega (${SG.unmapped.length})</h2><p class="hint">Neist plokkidest tähist ei leitud. Kirjuta iga ploki juurde märgi tähis (nt 537a) või „-“, kui see pole märk (puu, nool, kirjanurk), ja vajuta <b>Seo</b> (või Enter). Seos jääb meelde ja loend arvutatakse kohe uuesti.</p>
       <div class="scroll"><table class="stack mg-un" id="sg_un"><thead><tr><th>Ploki nimi</th><th class="n">Kogus</th><th>Tähis</th></tr></thead><tbody>${SG.unmapped.map((u, i) => `<tr data-i="${i}"><td>${esc(u.name)}</td><td class="n">${esc(u.count)}</td><td><div class="mg-map"><input data-map value="" placeholder="nt 537a või -" aria-label="Ploki ${esc(u.name)} tähis"><button data-mapok>Seo</button></div></td></tr>`).join('')}</tbody></table></div></div>` : '';
   el.innerHTML = `${unm}<div class="card"><div class="row mg-head"><h2 class="sp"><span class="mg-sn">2</span>Kontrolli märke <span class="mg-tot"><b id="sg_tot">${total()}</b> märki</span></h2><button id="sg_add">+ Rida</button><button id="sg_cp" title="Kopeeri tabel lõikelauale (Outlooki/Excelisse kleepimiseks)">Kopeeri tabel</button><button id="sg_xl" title="Ainult märkide loend (ilma hindadeta)">Märgiloend Excelina</button></div>
