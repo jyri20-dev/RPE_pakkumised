@@ -140,13 +140,14 @@
   // ---------- pakkumine: lingitud dokumendid ----------
   async function editorCard(ctx, getC, onChange) {
     const C = getC(); if (!C || !C.lingid || !C.lingid.lingid || !C.lingid.lingid.length) return;
-    const host = document.getElementById('ed_ver') || document.querySelector('.side .acts'); if (!host) return;
-    host.insertAdjacentHTML('afterend', '<div class="card noprint vcard" id="ed_ll"></div>');
+    const host = document.getElementById('ed_ver'); if (!host) return;
+    host.insertAdjacentHTML('afterend', '<div class="card noprint vcard" id="ed_ll" data-tab="info"></div>');
     const id = C.id;
+    let folded = false;
     const draw = (msg) => {
       const C = getC(); const el = document.getElementById('ed_ll'); if (!el || !C || C.id !== id) return;
       const L = C.lingid; const fl = L.failid || [];
-      el.innerHTML = `<h3 class="acth chead"><button type="button" class="cfold" aria-label="Ava või sulge lingitud dokumendid"></button>Lingitud dokumendid${fl.length ? ` <span class="opt">${fl.length} faili</span>` : ''}</h3><div class="cbody">
+      el.innerHTML = `<h3 class="acth chead"><button type="button" class="cfold" aria-label="Lingitud dokumendid" aria-expanded="${!folded}" aria-controls="ed_ll_body"></button>Lingitud dokumendid${fl.length ? ` <span class="opt">${fl.length} faili</span>` : ''}</h3><div class="cbody" id="ed_ll_body">
         ${L.asukoht && L.asukoht.lat !== undefined ? `<p class="hint" style="margin:0 0 6px">Objekti asukoht: ${E(ll(L.asukoht.lat, L.asukoht.lon))} (Google Maps link) · <a href="https://www.openstreetmap.org/?mlat=${E(L.asukoht.lat)}&mlon=${E(L.asukoht.lon)}#map=14/${E(L.asukoht.lat)}/${E(L.asukoht.lon)}" target="_blank" rel="noopener noreferrer">kaart ↗</a></p>` : ''}
         ${L.rhr ? `<p class="hint" style="margin:0 0 6px">RH ${E(L.rhr.viitenumber)} · ${E(L.rhr.hankija)}${L.rhr.tahtaeg ? ' · tähtaeg ' + E(fmtD(L.rhr.tahtaeg)) : ''}</p>` : ''}
         <ul class="vlist">${L.lingid.map(l => `<li><div><b><a href="${E(l.url)}" target="_blank" rel="noopener noreferrer">${E(l.label || l.tyyp)}</a></b><small>${E(l.tyyp)}${l.teade ? ' · ' + E(l.teade) : ''}</small></div></li>`).join('')}</ul>
@@ -158,7 +159,12 @@
     el.addEventListener('click', async e => {
       const a = e.target.closest('[data-llopen]'), k = e.target.closest('[data-llkeep]'), again = e.target.closest('#ll_again');
       const C = getC(); if (!C || C.id !== id) return;
-      if (a) {
+      const fold = e.target.closest('.cfold');
+      if (fold) {
+        folded = !folded;
+        el.classList.toggle('fold', folded);
+        fold.setAttribute('aria-expanded', String(!folded));
+      } else if (a) {
         e.preventDefault();
         const f = C.lingid.failid.find(x => x.id === a.dataset.llopen);
         const r = await fetch(`/api/pakkumised/${encodeURIComponent(id)}/lingifailid/${encodeURIComponent(f.id)}`, { credentials: 'same-origin' });
