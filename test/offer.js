@@ -210,9 +210,26 @@ t('N: buildContent saadab kõik failid tehisarule (PDF, pilt, tekst) ja ütleb, 
     { name: 'eritingimused.docx', aiBuf: Buffer.from('PK'), doc: { text: 'Sulgemine 4 kuud' } }, { name: 'joonis.dwg', aiBuf: Buffer.from('AC1032') }] });
   const how = Object.fromEntries(r.files.map(f => [f.nimi, f.kuidas]));
   assert.deepStrictEqual(how, { 'skeem.pdf': 'PDF dokumendina', 'foto.PNG': 'pildina', 'suur.jpg': 'ei saadetud', 'eritingimused.docx': 'tekstina', 'joonis.dwg': 'ei saadetud' });
-  assert.ok(/DWG-joonist ei õnnestunud lugeda/.test(r.files[4].pohjus) && /3.75 MB/.test(r.files[2].pohjus));
+  assert.ok(/DXF- või PDF-koopia/.test(r.files[4].pohjus) && /3.75 MB/.test(r.files[2].pohjus));
   assert.strictEqual(r.content.filter(c => c.type === 'document').length, 1); assert.strictEqual(r.content.filter(c => c.type === 'image')[0].source.media_type, 'image/png');
   assert.ok(r.content.some(c => c.type === 'text' && /LISATEENUSTE ID-D.*"reg"/.test(c.text)));
 });
 
+t('Dokumendi märginõuded, lugemata joonis ja rendikoguste kontroll jäävad mustandile', () => {
+  const { analyseDoc } = require('../lib/parse');
+  const doc = analyseDoc('3.8 Liikluskorraldus\nProjektiga tuleb paigaldada kaks tekstilist liiklusmärki 641. Kile RA2 ja materjal alumiinium.\nTähispostid koguses 21tk. Töövõtja peab tagama jalakäijate ülepääsu kogu ehituse vältel.');
+  assert.strictEqual(doc.margid[0].code, '641');
+  assert.strictEqual(doc.margid[0].count, 2);
+  assert.match(doc.margid[0].spec, /RA2/);
+  assert.strictEqual(doc.tahisposte, 21);
+  const c = RC.buildOffer({ nm: 'Näidisobjekt', ku: 5, sulg: 4, la: 'Sulgemine ja ümbersõit' }, [
+    { name: 'Seletuskiri.pdf', kind: 'doc', doc },
+    { name: 'Asendiplaan.dwg', kind: 'muu', note: 'Salvesta DXF-ina.' }
+  ], 'Näidispäring', { prices, set: seed.settings });
+  assert.match(c.allikas.dokumendid[0].faktid.join(' '), /kogu ehituse vältel/);
+  assert.strictEqual(c.allikas.dokumendid[1].info, 'Salvesta DXF-ina.');
+  assert.ok(RC.warnings(c, RC.calc(c, prices), prices).some(w => w.k === 'skeem'));
+  c.margidKontrollitud = true;
+  assert.ok(!RC.warnings(c, RC.calc(c, prices), prices).some(w => w.k === 'skeem'));
+});
 console.log(`Pakkumise testid OK (${n})`);

@@ -697,7 +697,11 @@ function helpView(open) {
     <li><b>Pakkumised → + Uus päringust</b>. Vajuta <b>Võta Outlookist</b>, vali kaust ja kiri – tekst ja manused lisatakse ise. Või kleebi e-kirja tekst (kogu kirjavahetus, ka edasisaadetud osa) ja lisa manused: kululoend (.xlsx), eritingimused (.docx), seletuskiri ja joonised (.pdf).</li>
     <li>Programm leiab RH numbri(d), tähtaja, kliendi, tööde kestuse, teed ja kollased read kululoendis. Mitu hanget ühes kirjas → igaühest eraldi pakkumine.</li>
     <li>Kontrolli analüüsi (punased märkused ja <b>küsimused kliendile</b>), vajuta <b>Koosta pakkumine</b>. Kaaskiri ja täidetud kliendi kululoend tulevad pakkumise lehelt.</li>
-    <li>Kui midagi jäi leidmata: <b>Logi</b> näitab, mida igast failist loeti ja miks.</li></ol>
+    <li>Ava <b>Mis failidest leiti</b>. Vaata üle kululoendi read, märkide nõuded ja failid, mille lugemiseks on vaja teist vormingut.</li></ol>
+    <h3>Kuidas saada ajutiste märkide kogused?</h3>
+    <p>Kasuta ehitusaegse liikluskorralduse skeemi või kinnitatud märkide loendit. AutoCADis salvesta joonis <b>SAVEAS → DXF</b> või ekspordi plokkide nimed ja kogused käsuga <b>DATAEXTRACTION</b>. Märgiloendis laadi fail üles, kontrolli koguseid ja vali <b>Lisa märgid rendipakkumisse</b>.</p>
+    <p>Tekstikihiga PDF-i saad lugeda ilma tehisaruta. Skaneeringu või pildi jaoks lülita tehisaru sisse lehel <b>Seaded → Tehisaru</b> ning kontrolli loetud tähised skeemilt üle. Kui DWG lugemine ebaõnnestub, lisa DXF- või PDF-koopia.</p>
+
     <h3>Outlooki ühendus (Microsoft 365)</h3>
     <p>Admin registreerib ühe korra Microsoft Entra ID-s rakenduse (juhend avaneb, kui vajutad esimest korda <b>Võta Outlookist</b>) ja sisestab selle ID-d. Iga kasutaja logib seejärel ühe korra oma Microsofti kontoga sisse: programm näitab koodi, see sisestatakse lehel microsoft.com/devicelogin. Igaüks näeb ainult oma postkasti. Programm ainult loeb kirju – midagi ei saadeta, muudeta ega kustutata. Ühenduse saab katkestada samas aknas („Katkesta ühendus“).</p>`, can('pakkumised'))}
   ${sec('margid', 'Märgiloendaja ja märkide hinnapakkumine', `<ol>
@@ -1274,6 +1278,22 @@ window.addEventListener('beforeunload', e => { if (saveT) { saveNow(); e.prevent
 const tip = t => `<span class="tip" tabindex="0" role="note" title="${esc(t)}" aria-label="${esc(t)}">?</span>`;
 const inp = (k, lab, type = 'text', extra = '') => `<label>${lab}<input data-f="${k}" ${type === 'date' ? RPEUI.dAttr(C[k]) : `type="${type}" value="${esc(C[k])}"`} ${extra}></label>`;
 
+function documentReviewUI(review) {
+  if (!review?.length) return '';
+  return `<details class="upload-guide offer-docs"><summary>Mis failidest leiti (${review.length})</summary><ul>${review.map(file => `<li>
+    <strong>${esc(file.nimi)}</strong>
+    ${file.info ? `<p class="hint">${esc(file.info)}</p>` : ''}
+    ${file.faktid.length ? `<ul>${file.faktid.map(fact => `<li>${esc(fact)}</li>`).join('')}</ul>` : ''}
+    </li>`).join('')}</ul></details>`;
+}
+
+function confirmOfferOutput(message) {
+  const result = calc(C);
+  const warnings = RC.warnings(C, result, PRICES).filter(w => ['price', 'kl', 'skeem'].includes(w.k)).map(w => w.t);
+  if (!(result.tot > 0)) warnings.unshift('Pakkumise summa on 0 €.');
+  return !warnings.length || confirm(warnings.join('\n\n') + '\n\n' + message);
+}
+
 async function editView(id, step = 'info') {
   if (saveT) await saveNow();
   const raw = await api('pakkumised/' + id);
@@ -1302,6 +1322,7 @@ async function editView(id, step = 'info') {
       <div class="g">${inp('rh', 'Hanke nr')}${inp('kl', 'Klient / peatöövõtja')}${inp('ki', 'Kontaktisik')}${inp('email', 'Kontakti e-post', 'email')}${inp('dl', 'Pakkumise tähtaeg' + (['mustand', 'saadetud'].includes(C.staatus) && C.dl && C.dl < today() ? ' <span class="dlwarn">möödas</span>' : ''), 'date')}${inp('tl', 'Tellija')}</div>
       <label style="margin-top:12px">Märkused (kirja ei lähe)<textarea data-f="markus" rows="${Math.min(10, 2 + String(C.markus || '').split('\n').length)}">${esc(C.markus)}</textarea></label>
       ${C.epost ? `<p class="hint" style="margin:10px 0 0">E-postiga: ${esc(C.epost.saatja)}${C.epost.aeg ? ', ' + esc(fmtDate(C.epost.aeg)) : ''} – „${esc(C.epost.teema)}“ ${C.epost.fail ? `· <a href="/api/epost/kiri/${esc(C.epost.fail)}">algne kiri (.eml)</a>` : ''}</p>` : ''}
+      ${documentReviewUI(C.allikas?.dokumendid)}
       ${C.allikas ? `<details class="srcd" style="margin-top:10px"><summary>Algne päring${C.allikas.failid && C.allikas.failid.length ? ` ja manused (${C.allikas.failid.length} faili)` : ''}</summary>${C.allikas.failid && C.allikas.failid.length ? `<ul class="srcfiles">${C.allikas.failid.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<pre style="white-space:pre-wrap;font-size:13px;max-height:360px;overflow:auto">${esc(C.allikas.kiri)}</pre></details>` : ''}
       ${C.allikas && C.allikas.kiri ? `<p class="hint" style="margin:8px 0 0"><button type="button" class="link2" id="fbOpen">Päring loeti valesti? Salvesta testjuhtumiks</button></p>${fbPanel('ed')}` : ''}
     </section>
@@ -1317,6 +1338,11 @@ async function editView(id, step = 'info') {
     <section class="card noprint" data-ek="rent" data-tab="calc"><h2>Rendivahendid ${tip('Summa = kogus × kuud × kuuhind. Tühi hinnalahter = hinnakirja hind. Igal real võib kuude arv olla erinev.')} <span class="csum" id="cs_rent"></span></h2>
       <div class="scroll"><table class="stack erows" id="t_rent"><thead><tr><th>Vahend</th><th class="n">Kogus</th><th class="n">Kuud</th><th class="n">€/kuu</th><th class="n">Summa</th><th></th></tr></thead><tbody></tbody></table></div>
       <div class="row" style="margin-top:10px"><button id="addRent">+ Lisa vahend</button><button id="sugg">Asenda vahendid soovitatud loendiga</button></div>
+      ${C.allikas?.rendiallikas ? `<div class="offer-sign-review">
+        <p class="hint">Esialgsed kogused pärinevad ${C.allikas.rendiallikas === 'tehisaru' ? 'tehisaru soovitusest' : 'tüüpskeemist'}. Täpsusta kogused ja rendikuud kinnitatud ajutise skeemi järgi. Pärast märkide lisamist eemalda samade märkide varasemad hinnangulised read.</p>
+        <label class="ck"><input type="checkbox" data-f="margidKontrollitud"${C.margidKontrollitud ? ' checked' : ''}> Kontrollisin märkide ja vahendite kogused ning rendikuud</label>
+        ${can('margid') ? '<a href="#/margid">Loe ajutine skeem märgiloendis</a>' : ''}
+      </div>` : ''}
       <div id="o_learn"></div></section>
     <section class="card noprint" data-ek="too" data-tab="calc"><h2>Töö ja sõidud <span class="csum" id="cs_too"></span></h2>
       <div class="fsets">
@@ -1403,6 +1429,7 @@ async function editView(id, step = 'info') {
     else if (d.vri !== undefined) { const [i, j] = d.vri.split(':').map(Number); const r = C.variandid[i].rent[j]; r[d.k] = d.k === 'q' || d.k === 'm' ? num(t.value) : t.value; if (d.k === 'pid') varUI(); }
     else if (d.ei !== undefined) { const e = C.etapid[d.ei]; e[d.k] = d.k === 'sulgemine' ? t.checked : d.k === 'kestus_kuud' ? (num(t.value) || null) : t.value; if (d.k === 'kestus_kuud') delete e.kestus; }
     else return;
+    if ((d.ri !== undefined && ['pid', 'q', 'm'].includes(d.k)) || ['la', 'ku', 'sulg', 'ymb'].includes(d.f)) resetSignReview();
     if (d.f === 'la' || d.f === 'kl') histUI();
     if (d.f === 'staatus' && ['saadetud', 'voidetud', 'kaotatud'].includes(t.value)) learnRec();
     out(); scheduleSave();
@@ -1412,7 +1439,7 @@ async function editView(id, step = 'info') {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.tohk !== undefined) { const [k, i] = d.tohk.split(':'); await priceToList(k, +i); }
-    else if (d.dri !== undefined) { C.rent.splice(+d.dri, 1); rentUI(); out(); scheduleSave(); }
+    else if (d.dri !== undefined) { C.rent.splice(+d.dri, 1); resetSignReview(); rentUI(); out(); scheduleSave(); }
     else if (d.dki !== undefined) { C.kl_rows.splice(+d.dki, 1); klUI(); out(); scheduleSave(); }
     else if (d.dli !== undefined) { C.lisa.splice(+d.dli, 1); lisaUI(); out(); scheduleSave(); }
     else if (d.dvi !== undefined) { C.variandid.splice(+d.dvi, 1); varUI(); out(); scheduleSave(); }
@@ -1428,18 +1455,19 @@ async function editView(id, step = 'info') {
     else if (b.id === 'fbOpen') { const pn = $('fbp_ed'); pn.hidden = !pn.hidden; if (!pn.hidden) pn.querySelector('textarea').focus(); }
     else if (b.id === 'fbSave_ed') { fbSave('ed'); }
   };
-  $('addRent').onclick = () => { const first = PRICES.find(p => p.k === 'kuu'); C.rent.push({ pid: first ? first.id : '', q: 1, m: num(C.ku) || 1, nm: '' }); rentUI(); out(); scheduleSave(); };
+  $('addRent').onclick = () => { const first = PRICES.find(p => p.k === 'kuu'); C.rent.push({ pid: first ? first.id : '', q: 1, m: num(C.ku) || 1, nm: '' }); resetSignReview(); rentUI(); out(); scheduleSave(); };
   $('sugg').onclick = () => {
     if (C.rent.length && !confirm('Kas asendad kõik praegused rendiread koos nende koguste ja hindadega?')) return;
-    C.rent = suggestRent(C.la, C.ku, C.sulg, { ymb: C.ymb }); rentUI(); out(); scheduleSave(); toast('Vahendid asendatud – kontrolli kogused.'); };
+    C.rent = suggestRent(C.la, C.ku, C.sulg, { ymb: C.ymb }); resetSignReview(); rentUI(); out(); scheduleSave(); toast('Vahendid asendatud – kontrolli kogused.'); };
   $('addLisa').onclick = () => { const first = lisaPrices()[0]; if (!first) { toast('Hinnakirjas pole lisateenuseid (ühik €/h, €/tk või €/km) – lisa need hinnakirja.'); return; } C.lisa.push({ pid: first.id, q: 0, nm: '' }); lisaUI(); out(); scheduleSave(); };
   $('addKl').onclick = () => { const i = C.kl_rows.findIndex(r => r.auto); C.kl_rows.splice(i < 0 ? C.kl_rows.length : i, 0, { on: true, art: '', nm: '', q: 1, u: 'tk', p: 0 }); klUI(); out(); scheduleSave(); };
   $('toSum').onclick = () => {
     $('o_sum').scrollIntoView({ block: 'start' });
     $('o_sum').focus({ preventScroll: true });
   };
-  $('cpL').onclick = () => { if (copyEl($('o_letter'))) learnRec(); };
+  $('cpL').onclick = () => { if (confirmOfferOutput('Kas kopeerid kaaskirja kontrollimiseks?') && copyEl($('o_letter'))) learnRec(); };
   $('ed_mark_sent').onclick = async () => {
+    if (!confirmOfferOutput('Kas pakkumine on saadetud ja soovid staatuse salvestada?')) return;
     const status = app.querySelector('[data-f="staatus"]');
     status.value = 'saadetud';
     status.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1450,8 +1478,9 @@ async function editView(id, step = 'info') {
     if (!qs.length) { toast('Küsimusi pole.'); return; }
     copyText(`Tere${C.ki ? ' ' + String(C.ki).split(' ')[0] : ''}!\n\nTäname hinnapäringu eest${C.rh ? ' (RH ' + C.rh + ')' : ''}. Pakkumise koostamiseks palun täpsustage:\n\n${qs.map((x, i) => (i + 1) + '. ' + x).join('\n')}\n\n${SET.allkiri || ''}`);
   };
-  $('prn').onclick = () => window.print();
+  $('prn').onclick = () => { if (confirmOfferOutput('Kas prindid mustandi kontrollimiseks?')) window.print(); };
   $('mail').onclick = () => {
+    if (!confirmOfferOutput('Kas avad e-kirja mustandi kontrollimiseks?')) return;
     const subj = `RPE Liikluskorraldus OÜ hinnapakkumine – ${C.rh ? 'RH ' + C.rh + ' ' : ''}${C.nm}`.slice(0, 200);
     const copied = copyEl($('o_letter'));
     if (copied) learnRec();
@@ -1459,6 +1488,7 @@ async function editView(id, step = 'info') {
     if (copied) toast('Kleebi kaaskiri avanenud e-kirja ja saada see sealt.');
   };
   if ($('xls')) $('xls').onclick = async () => {
+    if (!confirmOfferOutput('Kas laadid kululoendi alla kontrollimiseks?')) return;
     if (!await saveNow()) return;
     try {
       const r = await fetch('/api/pakkumised/' + C.id + '/kululoend', { credentials: 'same-origin' });
@@ -1471,8 +1501,7 @@ async function editView(id, step = 'info') {
   if ($('xlsQr')) { $('xlsQr').value = lsGet('rpe_xlsq_read', 'kl'); $('xlsQr').onchange = () => lsSet('rpe_xlsq_read', $('xlsQr').value); }
   const quoteDl = async fmt => {
     if (!await saveNow()) return;
-    const tot = calc(C).tot;
-    if (!(tot > 0) && !confirm('Pakkumise summa on 0 € – hinnakirjas või kululoendi ridadel pole hindu. Laadin faili ikkagi?')) return;
+    if (!confirmOfferOutput('Kas laadid hinnapakkumise alla kontrollimiseks?')) return;
     const read = $('xlsQr').value === 'lahti' ? 'lahti' : 'kl';
     try {
       const r = await fetch('/api/pakkumised/' + C.id + '/' + fmt + '?read=' + read, { credentials: 'same-origin' });
@@ -1485,8 +1514,9 @@ async function editView(id, step = 'info') {
   };
   if ($('xlsQ')) $('xlsQ').onclick = () => quoteDl('excel');
   if ($('pdfQ')) $('pdfQ').onclick = () => quoteDl('pdf');
-  $('cpX').onclick = () => copyText(calc(C).rows.map(x => x.on ? String(Math.round(x.pp * 100) / 100).replace('.', ',') : '').join('\n'));
+  $('cpX').onclick = () => { if (confirmOfferOutput('Kas kopeerid ühikhinnad kontrollimiseks?')) copyText(calc(C).rows.map(x => x.on ? String(Math.round(x.pp * 100) / 100).replace('.', ',') : '').join('\n')); };
   $('csv').onclick = () => {
+    if (!confirmOfferOutput('Kas laadid CSV alla kontrollimiseks?')) return;
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, f = v => String(Math.round(v * 100) / 100).replace('.', ',');
     const r = calc(C);
     const lines = [['Art', 'Nimetus', 'Maht', 'Ühik', 'Ühikhind', 'Maksumus'].map(q).join(';'), ...r.rows.map(x => [x.art, x.nm, x.on ? x.q : '', x.u, x.on ? f(x.pp) : 'ei paku', x.on ? f(x.s) : ''].map(q).join(';')), ['', 'Kokku km-ta', '', '', '', f(r.tot)].map(q).join(';')];
@@ -1529,6 +1559,11 @@ async function priceToList(kind, i) {
 // Rendivahendid rühmadena: liiklusmärgid, tõkked ja tähised, foorid ja valgustus, muu
 const RENT_GROUPS = [['mark', 'Liiklusmärgid ja tahvlid', /märk|tahvel|skeem|viit|595|eelinfo/i, ['mark', 'yms', 'pmk']], ['tok', 'Tõkked, piirded ja tähised', /tõke|piire|684|686|tähis|aed|koonus|barjäär/i, ['tok', 'ptah', 'ptp']], ['foor', 'Foorid ja valgustus', /foor|vilk|tuli|lamp|aku/i, ['foor', 'aku', 'vil']], ['muu', 'Muud vahendid', null, []]];
 const rentGroup = r => { for (const [k, , re, ids] of RENT_GROUPS) if (ids.includes(r.pid)) return k; const nm = (r.nm || '') + ' ' + (P(r.pid).nm || ''); for (const [k, , re] of RENT_GROUPS) if (re && re.test(nm)) return k; return 'muu'; };
+function resetSignReview() {
+  C.margidKontrollitud = false;
+  const field = app.querySelector('[data-f="margidKontrollitud"]');
+  if (field) field.checked = false;
+}
 function rentUI() {
   const opts = pid => PRICES.filter(p => p.k === 'kuu').map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.nm)}</option>`).join('');
   const row = (r, i) => `<tr><td class="nmc"><input data-ri="${i}" data-k="nm" value="${esc(r.nm)}" placeholder="Kirjeldus (nt Sulgemismärgid mõlemal pool)" aria-label="Kirjeldus"><select data-ri="${i}" data-k="pid" style="margin-top:4px" aria-label="Hinnakirja vahend">${opts(r.pid)}</select></td>
@@ -1677,7 +1712,7 @@ function edSums(r) {
   app.querySelectorAll('.lsulg').forEach(l => { l.hidden = C.la !== 'Sulgemine ja ümbersõit' && !num(C.sulg) && !num(C.ymb); });
 }
 // hoiatused lühidalt: pealkiri, täistekst avamisel
-const WARN_SHORT = { price: 'Hinnakirjas puudub hind', kl: 'Kululoendis 0-hinnaga read', km: 'Kaugus baasist 0 km', rent: 'Rendivahendeid pole', rentm: 'Rent pikem kui ehitus', sulg: 'Sulgemine pikem kui ehitus', day: 'Paigalduspäev liiga pikk', far: 'Kauge objekt – 2 h taastamine', lisa: 'Lisateenuse kogus 0', hb: 'Hoolduskäigul 0 inimest' };
+const WARN_SHORT = { skeem: 'Märkide kogused vajavad kontrolli', price: 'Hinnakirjas puudub hind', kl: 'Kululoendis 0-hinnaga read', km: 'Kaugus baasist 0 km', rent: 'Rendivahendeid pole', rentm: 'Rent pikem kui ehitus', sulg: 'Sulgemine pikem kui ehitus', day: 'Paigalduspäev liiga pikk', far: 'Kauge objekt – 2 h taastamine', lisa: 'Lisateenuse kogus 0', hb: 'Hoolduskäigul 0 inimest' };
 
 
 // ---------- variandid (kaaskirja võrdlustabel) ----------
@@ -1797,6 +1832,7 @@ function out() {
     kl: ['kl', 'Kontrolli kululoendi hindu'],
     km: ['lahend', 'Sisesta kaugus'],
     rent: ['rent', 'Ava rendivahendid'],
+    skeem: ['rent', 'Kontrolli vahendeid'],
     rentm: ['rent', 'Kontrolli rendi kestust'],
     sulg: ['lahend', 'Kontrolli sulgemise kestust'],
     day: ['too', 'Kontrolli tööaega'],
@@ -1859,7 +1895,8 @@ async function importView() {
     <textarea id="im_txt" rows="10" aria-label="Päringu e-kiri" placeholder="Kleebi päringu tekst siia"></textarea>
     <h3 class="request-files-title">E-kiri ja manused</h3>
     <div class="drop" id="im_drop"><input type="file" id="im_files" multiple accept=".xlsx,.xlsm,.docx,.txt,.pdf,.dxf,.dwg,.zip,.png,.jpg,.jpeg,.webp,.eml,.msg" aria-label="Päringu e-kiri ja manused"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
-    <details class="upload-guide"><summary>Milliseid faile saab lugeda?</summary><p class="hint" id="im_hint"></p></details>
+    <details class="upload-guide"><summary>Milliseid faile saab lugeda?</summary><p class="hint" id="im_hint"></p>
+      <p class="hint">Ajutiste märkide koguste jaoks lisa ehitusaegne märgiskeem või plokkide loend. Püsiv asendiplaan ja ümbersõidu marsruut näitavad eri asju.</p></details>
     <div id="im_extra_w"><details id="im_extra_d" class="upload-guide"><summary>Lisa märkus (valikuline)</summary><label style="margin-top:8px">Lisatekst (nt joonise märkused või muu info)<textarea id="im_extra" rows="3"></textarea></label></details></div></div>
   <div class="card imgo"><h2><span class="stepn">2</span>Loe päringust andmed</h2><div class="row">${SET.hasAiKey && SET.ai_on ? '<label class="ck"><input type="checkbox" id="im_ai" checked>Kasuta tehisaru</label>' : ''}<button class="pri" id="im_go">Analüüsi päringut</button><span class="saved" id="im_st" role="status" aria-live="polite"></span></div></div>
   <div id="im_res" style="margin-top:28px"></div></div>`;
@@ -1876,8 +1913,8 @@ async function importView() {
   const hintUpd = () => {
     const on = aiOn();
     $('im_hint').textContent = on
-      ? 'Tehisaru loeb kõik failid ise: kululoendi (.xlsx), Wordi (.docx), PDF-id (ka joonised, skeemid ja skaneeritud lehed), pildid (PNG, JPG, WEBP; kuni 3,75 MB pildi kohta) ja .txt. Kululoendi kollased read saavad pakkumise ridadeks ja hiljem saad sama faili hindadega tagasi. AutoCADi DWG- ja DXF-joonistest loetakse tekstid (märgid loe Märgiloendis).'
-      : 'Kululoendi (.xlsx) kollased read saavad pakkumise ridadeks ja hiljem saad sama faili hindadega tagasi. Word (.docx), PDF ja .txt loetakse tekstina. DWG- ja DXF-joonistest loetakse tekstid. Pilte ja skaneeritud PDF-i ilma tehisaruta ei loeta – kopeeri sealt vajalik info lisateksti kasti.';
+      ? 'Tehisaru saab lugeda PDF-e ja pilte, ka skaneeritud jooniseid. DWG-st ja DXF-ist saab tehisaru rakenduse loetud teksti. Kinnita märgid ja kogused skeemi järgi.'
+      : 'Kollased .xlsx-read tulevad kululoendisse. Wordi ja PDF-i tekst ning toetatud DWG- ja DXF-joonised loetakse kohapeal. Skaneeringu või pildi puhul kasuta tehisaru, ekspordi plokkide loend või lisa vajalik info käsitsi.';
   };
   if ($('im_ai')) $('im_ai').onchange = hintUpd;
   hintUpd();
@@ -1964,8 +2001,8 @@ function drawImport() {
     ${g.ai && g.ai.kokkuvote ? `<p class="note" style="margin-top:10px">${esc(g.ai.kokkuvote)}</p>` : ''}
     <label style="margin-top:12px">Küsimused kliendile (muudetav)<textarea data-g="${i}" data-k="kysimused_t" rows="${Math.min(10, 2 + (g.kysimused || []).length)}">${esc((g.kysimused || []).join('\n'))}</textarea></label>
     ${g.sentences.length ? `<details style="margin-top:8px"><summary>Olulised laused kirjast (${g.sentences.length})</summary><ul>${g.sentences.map(s => `<li>${esc(s)}</li>`).join('')}</ul></details>` : ''}</div>`).join('')}
-  ${IMP.files.length ? `<div class="card"><h2>Manused</h2><p class="hint">Vali, millise pakkumise juurde iga fail kuulub.</p><div class="scroll"><table class="stack"><thead><tr><th>Fail</th><th>Mida leidsin</th><th>Pakkumine</th></tr></thead><tbody>${IMP.files.map((f, j) => `<tr><td>${esc(f.name)}</td><td>${f.kind === 'kululoend' ? `Kululoend „${esc(f.kl.title)}“: ${f.kl.rows.length} kollast rida (${f.kl.rows.map(r => esc(r.art)).join(', ')})` : f.kind === 'doc' ? `Tekst: ${f.doc.sulg ? 'sulgemine kuni ' + f.doc.sulg + ' kuud, ' : ''}${f.doc.sentences.length} olulist lauset` : esc(f.note || '')}${(() => { const a = IMP.ai && IMP.ai.kasutatud && (IMP.ai.failid || []).find(x => x.nimi === f.name); return a ? `<br><small class="hint">Tehisarule: ${esc(a.kuidas)}${a.pohjus ? ' – ' + esc(a.pohjus) : ''}</small>` : ''; })()}</td>
-    <td>${f.kind === 'muu' ? '' : `<select data-fj="${j}" style="min-width:150px">${G.map((g, i) => `<option value="${i}"${f.guess === i ? ' selected' : ''}>${esc(g.rh ? 'RH ' + g.rh : 'Päring ' + (i + 1))}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  ${IMP.files.length ? `<div class="card"><h2>Manused</h2><p class="hint">Vali, millise pakkumise juurde iga fail kuulub. Ava failide ülevaade, et näha loetud andmeid ja lugemata faile.</p>${documentReviewUI(RC.documentReview(IMP.files))}<div class="scroll"><table class="stack"><thead><tr><th>Fail</th><th>Mida leidsin</th><th>Pakkumine</th></tr></thead><tbody>${IMP.files.map((f, j) => `<tr><td>${esc(f.name)}</td><td>${f.kind === 'kululoend' ? `Kululoend „${esc(f.kl.title)}“: ${f.kl.rows.length} kollast rida (${f.kl.rows.map(r => esc(r.art)).join(', ')})` : esc(f.note || '')}${(() => { const a = IMP.ai && IMP.ai.kasutatud && (IMP.ai.failid || []).find(x => x.nimi === f.name); return a ? `<br><small class="hint">Tehisarule: ${esc(a.kuidas)}${a.pohjus ? ' – ' + esc(a.pohjus) : ''}</small>` : ''; })()}</td>
+    <td><select aria-label="Pakkumine failile ${esc(f.name)}" data-fj="${j}" style="min-width:150px">${G.map((g, i) => `<option value="${i}"${f.guess === i ? ' selected' : ''}>${esc(g.rh ? 'RH ' + g.rh : 'Päring ' + (i + 1))}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>` : ''}
   ${fbPanel('im')}
   <div class="card makebar"><span class="hint" id="im_cnt" style="margin:0"></span><span class="sp"></span><button type="button" class="link2" id="im_fb" title="Salvesta kiri ja parandatud väljad testjuhtumiks">See päring loeti valesti</button><button class="pri" id="im_make">Loo mustand</button></div>`;
   let creating = false;
@@ -1999,7 +2036,7 @@ function drawImport() {
     try {
       for (let i = 0; i < G.length; i++) {
         if (!include[i]) continue;
-        const body = withClient(buildOffer(G[i], IMP.files.filter(f => f.kind !== 'muu' && f.guess === i), IMP.text), G[i]);
+        const body = withClient(buildOffer(G[i], IMP.files.filter(f => f.guess === i), IMP.text), G[i]);
         if (RPELingid.forOffer(IMP)) body.lingid = RPELingid.forOffer(IMP); // lingitud dokumendid pakkumise juurde
         const o = await api('pakkumised', { method: 'POST', body });
         G[i].made = o.id;

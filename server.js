@@ -585,17 +585,34 @@ async function api(req, res, parts) {
     // Sisendfailid; ZIP-manused (nt riigihanke dokumentide pakk) pakitakse lahti ja iga sobiv fail loetakse eraldi
     const READABLE = /\.(xlsx|xlsm|docx|pdf|txt|md|csv|dxf|dwg|png|jpe?g|webp)$/i;
     const inputs = [];
-    for (const f of (Array.isArray(b.files) ? b.files : []).slice(0, 20)) {
-      if (!f || typeof f !== 'object') continue;
-      const name = String(f.name || 'fail'); const buf = Buffer.from(String(f.data || ''), 'base64');
-      if (path.extname(name).toLowerCase() === '.zip') {
-        let list = null;
-        step('ZIP: ' + name, () => { list = [...readZip(buf, n => READABLE.test(n) && !/(^|\/)(__MACOSX|\.)/.test(n))].filter(([n, d]) => d.length); return true; });
-        if (list && list.length) { for (const [n, d] of list.slice(0, 30)) inputs.push({ name: name.replace(/\.zip$/i, '') + '/' + n.split('/').pop(), buf: d }); continue; }
-        files.push({ name, kind: 'muu', bytes: buf.length, note: list ? 'ZIP-ist ei leitud loetavaid faile (xlsx, docx, pdf, txt).' : 'ZIP-faili ei saanud lahti pakkida.' });
-        continue;
+    const maxInputBytes = 120e6;
+    let inputBytes = 0;
+    const addInput = (name, buf, depth = 0) => {
+      if (inputs.length >= 40 || inputBytes + buf.length > maxInputBytes) {
+        files.push({ name, kind: 'muu', bytes: buf.length, note: 'Manuste arvu või lahtipakitud mahu piir täis. Lisa oluline fail eraldi.' });
+        return;
       }
+      if (/\.zip$/i.test(name) && depth < 2) {
+        const list = step('ZIP: ' + name, () => readZip(buf, n => {
+          const base = n.split('/').pop();
+          return !/(^|\/)__MACOSX\//.test(n) && !base.startsWith('.') && (READABLE.test(base) || (depth === 0 && /\.zip$/i.test(base)));
+        }));
+        if (list?.size) {
+          inputBytes += buf.length;
+          for (const [n, data] of list) {
+            addInput(name.replace(/\.zip$/i, '') + '/' + n.split('/').pop(), data, depth + 1);
+            if (inputs.length >= 40 || inputBytes >= maxInputBytes) break;
+          }
+          return;
+        }
+        files.push({ name, kind: 'muu', bytes: buf.length, note: list ? 'ZIP-ist ei leitud loetavaid dokumente.' : 'ZIP-faili ei saanud lahti pakkida.' });
+        return;
+      }
+      inputBytes += buf.length;
       inputs.push({ name, buf });
+    };
+    for (const f of (Array.isArray(b.files) ? b.files : []).slice(0, 20)) {
+      if (f && typeof f === 'object') addInput(String(f.name || 'fail'), Buffer.from(String(f.data || ''), 'base64'));
     }
     // Kirja linkidest allalaaditud failid (b.lingid = töö id või 'auto'): sama lugemine mis manustel, sama fail ainult üks kord
     const LJ = b.lingid ? await lingid.forParse(String(b.lingid), { wait: b.lingidOota, text, audit: A }) : null;
@@ -620,14 +637,26 @@ async function api(req, res, parts) {
         } else if (ext === '.docx' && ole) r.note = 'Wordi fail on parooliga kaitstud või vanas .doc vormingus – salvesta .docx-ina.';
         else if (ext === '.docx') Object.assign(r, { kind: 'doc', doc: analyseDoc(docxText(buf)) });
         else if (ext === '.pdf') {
-          const t = pdfText(buf);
-          if (t.replace(/\s/g, '').length < 50) r.note = /\/Encrypt\b/.test(buf.slice(-4096).toString('latin1')) || /\/Encrypt\b/.test(buf.toString('latin1', 0, Math.min(buf.length, 2e6))) ? 'PDF on krüpteeritud (parooliga kaitstud) – teksti ei saa lugeda. Tehisaru saab selle siiski läbi lugeda, kui see on sisse lülitatud.' : 'PDF-ist ei saanud teksti (tõenäoliselt skaneeritud pilt).';
+          const drawing = /asendiplaan|märgiskeem|liikluskorralduse[-_ ]?skeem|ümbersõidu[-_ ]?skeem/i.test(name);
+          const runs = drawing ? [] : null;
+          const t = pdfText(buf, 300, runs);
+          if (runs?.length) r.skeem = signs.countSigns(runs).rows.slice(0, 100).map(row => ({ code: row.code, count: row.count, variant: row.variant }));
+          if (t.replace(/\s/g, '').length < 50) r.note = /\/Encrypt\b/.test(buf.slice(-4096).toString('latin1')) || /\/Encrypt\b/.test(buf.toString('latin1', 0, Math.min(buf.length, 2e6))) ? 'PDF on krüpteeritud (parooliga kaitstud) – teksti ei saa lugeda. Ava õige parooliga ja salvesta paroolita koopia.' : 'PDF-ist ei saanud teksti (tõenäoliselt skaneeritud pilt).';
           else Object.assign(r, { kind: 'doc', doc: analyseDoc(t) });
           r.pdfBase64 = buf.length < 25e6 ? buf.toString('base64') : null;
         } else if (['.txt', '.eml', '.md', '.csv'].includes(ext)) Object.assign(r, { kind: 'doc', doc: analyseDoc(decodeText(buf)) });
         else if (IMAGE_EXT.includes(ext)) Object.assign(r, { kind: 'pilt', note: st.ai_key && st.ai_on && b.ai !== false ? (buf.length > MAX_AI_IMAGE ? `Pilt on liiga suur tehisarule (${(buf.length / 1e6).toFixed(1)} MB, lubatud kuni ${MAX_AI_IMAGE / 1e6} MB) – vähenda pilti või salvesta PDF-ina.` : 'Pilt – loeb tehisaru.') : 'Pilti loeb ainult tehisaru (lülita see sisse: Seaded → Tehisaru).' });
-        else if (ext === '.dxf') { const t = cad.dxfText(buf); Object.assign(r, { kind: 'doc', doc: analyseDoc(t), note: `AutoCADi DXF: loetud ${t.split('\n').length} teksti joonisest (märgid loe Märgiloendis).` }); r.aiText = t; }
-        else if (ext === '.dwg') { try { const t = cad.dwgText(buf); Object.assign(r, { kind: 'doc', doc: analyseDoc(t), note: `AutoCADi DWG: loetud ${t ? t.split('\n').length : 0} teksti joonisest (märgid loe Märgiloendis).` }); } catch (e) { r.note = 'DWG-joonist ei saanud lugeda: ' + (e instanceof cad.DwgError ? e.message : e.message) + ' Salvesta AutoCADist DXF- või PDF-ina ja lisa see.'; } }
+        else if (ext === '.dxf' || ext === '.dwg') {
+          try {
+            const count = ext === '.dwg' ? cad.countDwg : cad.countDxf;
+            const drawing = count(buf, name, readJSON(path.join(DATA_DIR, 'plokid.json'), {}));
+            const marks = drawing.rows.slice(0, 100).map(row => ({ code: row.code, count: row.count, variant: row.variant }));
+            Object.assign(r, { kind: 'doc', doc: analyseDoc(drawing.tekstid), skeem: marks,
+              note: ext.slice(1).toUpperCase() + ' loeti. Tuvastatud tähiseid ' + drawing.total + ' tk. Kontrolli skeemi liiki ja koguseid enne märkide lisamist rendipakkumisse.' });
+          } catch (e) {
+            r.note = ext.slice(1).toUpperCase() + ': ' + e.message + ' Salvesta AutoCADis DXF- või PDF-koopia ja lisa see.';
+          }
+        }
         else r.note = ext === '.xls' ? 'Vana Exceli vorming (.xls) – ava Excelis ja salvesta .xlsx-ina, siis loen kollased read.' : ext === '.doc' ? 'Vana Wordi vorming (.doc) – salvesta .docx-ina.' : 'Seda failitüüpi ei loe.';
         if (r.doc && r.kind === 'doc' && !r.note) r.note = `Loetud ${r.doc.text.length} märki teksti${r.doc.lk ? ', leitud liikluskorralduse peatükk' : ''}.`;
         return true;
@@ -637,6 +666,30 @@ async function api(req, res, parts) {
     }
     if (String(b.extra || '').trim()) files.push({ name: 'Kleebitud tekst', kind: 'doc', doc: analyseDoc(String(b.extra)) });
     if (LJ) { lingid.noteParsed(LJ, files); const t = Date.now(); try { await lingid.applyToGroups(groups, LJ, { geo: W1.geo, baas: st.baas || SEED.settings.baas }); etapid.push({ etapp: 'Kirja lingid', ok: true, ms: Date.now() - t }); } catch (e) { etapid.push({ etapp: 'Kirja lingid', ok: false, ms: Date.now() - t, viga: e.message }); } }
+
+    const attachDocuments = () => {
+      groups.forEach(g => { g.sentences = g.sentences || []; g.links = g.links || []; g.found = g.found || []; });
+      for (const r of files) {
+        const hay = (r.name + ' ' + (r.kl ? r.kl.title : '') + ' ' + (r.doc ? r.doc.text.slice(0, 5000) : '')).toLowerCase();
+        r.guess = 0;
+        groups.forEach((g, i) => {
+          const keys = [g.rh, ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s*\(\d+\))/g) || []), ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s+sil)/g) || [])].filter(Boolean);
+          if (keys.some(k => hay.includes(String(k).toLowerCase()))) r.guess = i;
+        });
+      }
+      // Dokumentidest leitud info täiendab e-kirja (kui tehisaru seda juba ei andnud)
+      groups.forEach((g, i) => {
+        const docs = files.filter(f => f.guess === i && f.doc).map(f => f.doc);
+        if (!g.sulg) { const d = docs.find(x => x.sulg); if (d) g.sulg = d.sulg; }
+        if (!g.ymbersoit_km) { const d = docs.find(x => x.ymbersoit_km); if (d) g.ymbersoit_km = d.ymbersoit_km; }
+        if (!g.ai && (!g.la || g.la === 'Töömaa tähistus')) { const d = docs.find(x => x.la); if (d) g.la = d.la; }
+        if (!g.nm) { const d = docs.find(x => x.nm); if (d) g.nm = d.nm; }
+        if (!Array.isArray(g.etapid)) { const d = docs.find(x => Array.isArray(x.etapid) && x.etapid.length); if (d) g.etapid = d.etapid; }
+        if (g.sulg) g.found = g.found.filter(f => !/sulgemise/.test(f));
+      });
+    };
+    // Dokumendist loetud väärtused on ka tehisaru võrdluse lähtekohaks.
+    attachDocuments();
 
     // Tehisaru
     let aiInfo = { kasutatud: false };
@@ -648,26 +701,7 @@ async function api(req, res, parts) {
     }
     for (const f of files) { delete f.pdfBase64; delete f.aiBuf; }
 
-    // Fail → pakkumine
-    groups.forEach(g => { g.sentences = g.sentences || []; g.links = g.links || []; g.found = g.found || []; });
-    for (const r of files) {
-      const hay = (r.name + ' ' + (r.kl ? r.kl.title : '') + ' ' + (r.doc ? r.doc.text.slice(0, 5000) : '')).toLowerCase();
-      r.guess = 0;
-      groups.forEach((g, i) => {
-        const keys = [g.rh, ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s*\(\d+\))/g) || []), ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s+sil)/g) || [])].filter(Boolean);
-        if (keys.some(k => hay.includes(String(k).toLowerCase()))) r.guess = i;
-      });
-    }
-    // Dokumentidest leitud info täiendab e-kirja (kui tehisaru seda juba ei andnud)
-    groups.forEach((g, i) => {
-      const docs = files.filter(f => f.guess === i && f.doc).map(f => f.doc);
-      if (!g.sulg) { const d = docs.find(x => x.sulg); if (d) g.sulg = d.sulg; }
-      if (!g.ymbersoit_km) { const d = docs.find(x => x.ymbersoit_km); if (d) g.ymbersoit_km = d.ymbersoit_km; }
-      if (!g.ai && (!g.la || g.la === 'Töömaa tähistus')) { const d = docs.find(x => x.la); if (d) g.la = d.la; }
-      if (!g.nm) { const d = docs.find(x => x.nm); if (d) g.nm = d.nm; }
-      if (!Array.isArray(g.etapid)) { const d = docs.find(x => Array.isArray(x.etapid) && x.etapid.length); if (d) g.etapid = d.etapid; }
-      if (g.sulg) g.found = g.found.filter(f => !/sulgemise/.test(f));
-    });
+    attachDocuments();
     groups.forEach((g, i) => {
       g.kysimused = step('Küsimused ' + (g.rh || i + 1), () => {
         const rule = questions(g, files.filter(f => f.guess === i));

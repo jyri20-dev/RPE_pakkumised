@@ -292,6 +292,22 @@
     return { staatus: 'mustand', rh: '', kl: '', ki: '', email: '', dl: '', nm: '', tl: '', la: 'Töömaa tähistus', ku: 3, sulg: 0, ymb: 0, km: 0, ph: 4, dh: 3, hk: 4, hh: 1, br: 2, hb: 1, et: 0, eth: 4, kk: 70, it: 2, mk: 0, lkp: true, koo: true, ee: '', ei: (set && set.ei_sisalda) || '', markus: '', kysimused: '', rent: [], lisa: [], alt: null, kl_rows: [row70901()], summa: 0 };
   }
 
+  function documentReview(files) {
+    return (files || []).map(f => {
+      const d = f.doc || {}, facts = [];
+      if (f.kl) facts.push(`Kollaseid kululoendiridu ${f.kl.rows.length}: ${f.kl.rows.map(row => row.art).filter(Boolean).join(', ')}.`);
+      if (d.sulg) facts.push(`Dokumendis märgitud sulgemise kestus: ${fmtN(d.sulg)} kuud.`);
+      if (d.ymbersoit_km) facts.push(`Ümbersõit ca ${fmtN(d.ymbersoit_km)} km${d.teed?.length ? ' teedel ' + d.teed.join(', ') : ''}.`);
+      if (d.kooskolastab_toovotja) facts.push('Ümbersuunamise kooskõlastused hangib töövõtja.');
+      if (d.jalakaijad_kogu_ehitus) facts.push('Jalakäijate ülepääs tuleb tagada kogu ehituse vältel.');
+      else if (d.jalakaijad) facts.push('Dokumendis on jalakäijate liikluskorralduse nõue.');
+      for (const mark of d.margid || []) facts.push(`Dokumendis märgitud liiklusmärk ${mark.code}: ${mark.count} tk${mark.spec ? '. ' + mark.spec : ''}.`);
+      if (d.tahisposte) facts.push(`Dokumendis nimetatud tähisposte ${d.tahisposte} tk. Võrdle kululoendi mahtudega.`);
+      if (f.skeem?.length) facts.push(`Jooniselt tuvastatud tähised: ${f.skeem.map(row => row.code + (row.variant ? ' ' + row.variant : '') + ' × ' + row.count).join(', ')}. Kontrolli, kas need on püsivad või ajutised.`);
+      return { nimi: f.name, liik: f.kind, info: f.note || '', faktid: facts };
+    });
+  }
+
   // g = päringu analüüs (parse + valikuliselt tehisaru), files = sellele päringule määratud manused
   // Vahendite loogika kontroll (eriti tehisaru soovituse järel):
   //  • sulgemine ja ümbersõit: foore/akusid ei ole (liiklus ei läbi töömaad); püsttähised 686 ainult sulgemiseta perioodil;
@@ -405,7 +421,7 @@
       closure && o.sulg ? `Ehituse ja rendi kestus kuni ${fmtN(o.ku)} kuud, sellest liiklus suletud ja ümbersõidul kuni ${fmtN(o.sulg)} kuud` : `Ehituse ja rendi kestus kuni ${fmtN(o.ku)} kuud`,
       closure && (ymb || teed.length) ? `Ümbersõit${teed.length ? ' mööda teid nr ' + teed.join(', ') : ''}${ymb ? `, pikkus ca ${fmtN(ymb)} km` : ''}; ümbersõidu marsruut kooskõlastatakse tellijaga` : '',
       rajatis ? 'Ajutise möödasõidutee / rajatise ehitab ja hooldab peatöövõtja; RPE tähistab selle ja korraldab liikluse vastavalt kooskõlastatud skeemile' : '',
-      jala ? 'Jalakäijate ajutise ülepääsu rajab peatöövõtja; RPE tähistab jalakäijate suunamise' : '',
+      jala ? 'Jalakäijate läbipääsu lahendus ja tööjaotus täpsustatakse enne paigaldust' : '',
       g.algus ? `Tööde algus: ${g.algus}` : 'Tööde algus täpsustatakse; vahendid paigaldatakse ühe korraga vastavalt kooskõlastatud skeemile',
       'Ööpäevane ülevaatus ja liikluskorralduse päevik (Transpordiameti juhend KT 025 J30 p 8.3.4) on peatöövõtja kohapealse vastutaja ülesanne',
       'Koguste aluseks on esialgne hinnang; täpsustub liikluskorralduse projekti koostamisel ja kooskõlastamisel',
@@ -431,7 +447,9 @@
       ai && ai.vahendid && ai.vahendid.length ? 'Vahendid soovitas tehisaru – kontrolli kogused üle.' : 'Vahendite kogused on tüüpskeemi järgi soovituslikud – kontrolli üle.',
       num(o.km) ? '' : 'Sisesta kaugus baasist – transport ja sõiduaeg sõltuvad sellest.'].filter(Boolean).join('\n');
     o.kuupaev = ctx.today || new Date().toISOString().slice(0, 10);
-    o.allikas = { kiri: String(text || '').slice(0, 60000), failid: files.map(f => f.name) };
+    o.allikas = { kiri: String(text || '').slice(0, 60000), failid: files.map(f => f.name), dokumendid: documentReview(files),
+      rendiallikas: ai && rentOk(ai.vahendid) ? 'tehisaru' : 'tuupskeem' };
+    o.margidKontrollitud = false;
     o.soov = requestOf(text, o, ai);
     try { o.summa = calc(o, prices).tot; } catch (e) { /* hinnakiri laadimata */ }
     return o;
@@ -541,6 +559,7 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
     if (z.length) w.push({ k: 'price', t: `Hinnakirjas puudub hind: ${z.map(p => p.nm).join(', ')}.` });
     const z0 = r.rows.filter(x => x.zero).map(x => x.art);
     if (z0.length) w.push({ k: 'kl', t: `Kululoendi ridadel ${z0.join(', ')} on ühikhind 0 – sisesta hind või võta linnuke ära („ei paku“). Kaaskirjas on nende hind „—“.` });
+    if (c.allikas?.rendiallikas && !c.margidKontrollitud && (c.rent || []).length) w.push({ k: 'skeem', t: 'Kontrolli ajutiste märkide ja muude vahendite koguseid ning rendikestust skeemi või kinnitatud loendi järgi. Püsiv asendiplaan ja ümbersõidu marsruut üksi koguseid ei määra.' });
     if (!num(c.km)) w.push({ k: 'km', t: 'Kaugus baasist on 0 km – transport ja sõiduaeg jäävad arvestamata.' });
     if (!(c.rent || []).length && c.la !== 'Liikuv töökoht (TMA)') w.push({ k: 'rent', t: 'Rendivahendeid pole – rea 70901 hinnas on ainult töö ja ühekordsed kulud.' });
     const longM = (c.rent || []).filter(x => num(x.m) > num(c.ku) && num(c.ku) > 0);
@@ -554,6 +573,6 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
     return w;
   }
 
-  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, tidyOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings, requestOf };
+  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, documentReview, tidyOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings, requestOf };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RPECalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

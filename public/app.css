@@ -1325,3 +1325,11 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 #ed_send .xlsq{align-items:center}
 .note.nopr{margin:0 0 14px;display:block}
 .note.nopr a{display:inline}
+
+.offer-docs>ul{padding-inline-start:18px;margin:6px 0}
+.offer-docs>ul>li+li{margin-top:12px}
+.offer-docs li, .offer-docs strong{overflow-wrap:anywhere}
+.offer-docs ul ul{padding-inline-start:16px;font-size:14px}
+.offer-docs .hint{margin:2px 0 4px}
+.offer-sign-review{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft2)}
+.offer-sign-review a{display:inline-block;margin-top:8px;font-size:14px}
