@@ -237,18 +237,21 @@ async function drawQuote() {
   const inp = (k, lab, extra = '') => `<label>${lab}<input data-m="${k}" value="${esc(SG.meta[k] ?? '')}" ${extra}></label>`;
   el.innerHTML = `<div class="card"><div class="row"><h2 class="sp">Hinnapakkumine (RPE Exceli põhi)</h2><span class="saved">${SG.mem.oma_mall ? 'Oma põhi' : 'Vaikimisi põhi'} · <a href="#/seaded">muuda</a></span></div>
     <p class="hint">Märgid tulevad ülal olevast tabelist (linnukesega read). Hinnad, mõõdud ja materjal jäävad iga märgi kohta meelde. Lisaridadest lähevad Excelisse need, mille kogus on üle 0.</p>
+    <details class="hint" style="margin:-4px 0 12px"><summary>Suurusgrupid ja kiled (EVS 613)</summary><b>0</b> – parklad ja hoovid, alla 30 km/h · <b>I</b> – tänavad ja kõrvalteed (asulas 30–50, väljaspool 30–60 km/h) · <b>II</b> – kiiremad teed (asulas üle 50, väljaspool üle 60 km/h) · <b>III</b> – kiirteed, üle 90 km/h. Kiled Avery Dennison I, II, III klass ja fluorestseeruv. Ajutised märgid PVC-st (alus + raskused), püsimärgid tsink- või alumiiniumplekist betoneeritud postil. Tootmine EN 12899, paigaldus EVS 613.</details>
+    <datalist id="dl_mood"><option value="0 grupp"><option value="I grupp"><option value="II grupp"><option value="III grupp"></datalist>
+    <datalist id="dl_mat"><option value="tsink"><option value="alumiinium"><option value="PVC (ajutine)"><option value="kile I kl"><option value="kile II kl"><option value="kile III kl"><option value="fluorestseeruv kile"></datalist>
     <div class="g">${inp('nr', 'Pakkumise nr')}<label>Andmed pakkumisest<select id="qo"><option value="">– vali –</option>${(SG.offers || []).map(o => `<option value="${esc(o.id)}">${esc(o.nr + ' ' + (o.nm || '').slice(0, 40))}</option>`).join('')}</select></label>${inp('klient', 'Klient')}${inp('regkood', 'Registrikood')}${inp('kontakt', 'Kontaktisik')}${inp('kuupaev', 'Kuupäev')}${inp('km', 'Käibemaks, %', 'type="number" min="0"')}</div>
     <label style="margin-top:12px">Objekt<input data-m="objekt" value="${esc(SG.meta.objekt || '')}"></label>
     <h3 style="margin:16px 0 8px;font-size:18px">Märgid</h3>
     <div class="scroll"><table class="stack" id="q_signs"><thead><tr><th>Kood</th><th>Teenus / toode</th><th>Mõõt</th><th>Materjal</th><th class="n">Kogus</th><th class="n">Hind, €</th><th class="n">Summa</th></tr></thead><tbody>${lines.map(l => `<tr data-c="${esc(l.key)}"><td>${esc(l.kood)}${l.variant ? ` <span class="hint">(${esc(l.variant)})</span>` : ''}</td>
-      <td><input data-q="teenus" value="${esc(l.teenus)}" style="min-width:200px"></td><td><input data-q="mood" value="${esc(l.mood)}" style="width:90px" placeholder="15GP"></td><td><input data-q="materjal" value="${esc(l.materjal)}" style="width:90px"></td>
+      <td><input data-q="teenus" value="${esc(l.teenus)}" style="min-width:200px"></td><td><input data-q="mood" value="${esc(l.mood)}" style="width:110px" placeholder="II grupp" list="dl_mood"></td><td><input data-q="materjal" value="${esc(l.materjal)}" style="width:120px" list="dl_mat"></td>
       <td class="n">${l.kogus}</td><td class="n"><input class="w-p${num(l.hind) ? '' : ' zero'}" data-q="hind" type="number" min="0" step="0.01" value="${esc(l.hind)}"></td><td class="n">${eur(l.kogus * num(l.hind))}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Märke pole valitud.</td></tr>'}</tbody></table></div>
     <h3 style="margin:16px 0 8px;font-size:18px">Lisaread</h3>
     <div class="scroll"><table class="stack" id="q_extra"><thead><tr><th>Teenus / toode</th><th>Mõõt</th><th>Materjal</th><th class="n">Kogus</th><th class="n">Hind, €</th><th class="n">Summa</th><th></th></tr></thead><tbody>${SG.extras.map((x, i) => `<tr data-i="${i}">
-      <td><input data-x="teenus" value="${esc(x.teenus)}" style="min-width:160px"></td><td><input data-x="mood" value="${esc(x.mood)}" style="width:90px"></td><td><input data-x="materjal" value="${esc(x.materjal)}" style="width:90px"></td>
+      <td><input data-x="teenus" value="${esc(x.teenus)}" style="min-width:160px"></td><td><input data-x="mood" value="${esc(x.mood)}" style="width:110px" list="dl_mood"></td><td><input data-x="materjal" value="${esc(x.materjal)}" style="width:120px" list="dl_mat"></td>
       <td class="n"><input class="w-q" data-x="kogus" type="number" min="0" step="any" value="${esc(x.kogus)}"></td><td class="n"><input class="w-p" data-x="hind" type="number" min="0" step="0.01" value="${esc(x.hind)}"></td><td class="n">${eur(num(x.kogus) * num(x.hind))}</td><td><button class="x" data-xdel="${i}" aria-label="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>
     ${SG.postid ? `<p class="hint" style="margin-top:10px">Skeemi järgi hinnanguliselt <b>${SG.postid} märgikohta (posti)</b> ja neil ${SG.postidelMarke} märki – lähestikku olevad tähised loetakse üheks kohaks, tõkkepiirded ja püsttähised (68x) mitte. <button type="button" id="q_est">Täida lisaread hinnanguga</button></p>` : ''}
-    <div class="row" style="margin-top:12px"><button id="q_add">+ Lisarida</button><span class="sp"></span><b>Vahesumma ${eur(sum)} · km ${eur(sum * km / 100)} · kokku ${eur(sum * (1 + km / 100))}</b><button class="pri" id="q_dl">Laadi hinnapakkumine (Excel)</button></div></div>`;
+    <div class="row" style="margin-top:12px"><button id="q_add">+ Lisarida</button><select id="q_quick" style="width:auto"><option value="">+ Kandur / teenus…</option>${['Post', 'Vundament', 'Klamber', 'Alus (ajutine märk)', 'Raskus (liivakott/kumm)', 'Paigaldus', 'Demontaaž', 'Transport', 'Märkide rent (kuu)'].map(t => `<option>${t}</option>`).join('')}</select><span class="sp"></span><b>Vahesumma ${eur(sum)} · km ${eur(sum * km / 100)} · kokku ${eur(sum * (1 + km / 100))}</b><button class="pri" id="q_dl">Laadi hinnapakkumine (Excel)</button></div></div>`;
   labelCells();
   el.oninput = e => {
     const t = e.target, d = t.dataset;
@@ -270,6 +273,7 @@ async function drawQuote() {
     set(/^post/i, SG.postid); set(/^vundament|^alus/i, SG.postid); set(/^klamber/i, SG.postidelMarke * 2); set(/^paigaldus/i, SG.postid);
     toast('Post, vundament, klambrid (2 märgi kohta) ja paigaldus täidetud hinnanguga – kontrolli.'); drawQuote();
   };
+  $('q_quick').onchange = e => { const t = e.target.value; if (!t) return; const last = ((SG.mem && SG.mem.hinnad && SG.mem.hinnad.lisad) || DEFAULT_EXTRAS).find(x => x.teenus === t) || {}; SG.extras.push({ teenus: t, mood: last.mood || '', materjal: last.materjal || '', kogus: /^(Post|Vundament|Paigaldus|Demontaaž)/.test(t) && SG.postid ? SG.postid : 1, hind: last.hind || 0 }); drawQuote(); };
   $('q_add').onclick = () => { SG.extras.push({ teenus: '', mood: '', materjal: '', kogus: 1, hind: 0 }); drawQuote(); };
   $('q_dl').onclick = async () => {
     const items = lines.map(l => ({ kood: l.kood, variant: l.variant, teenus: SG.q[l.key].teenus, mood: SG.q[l.key].mood, materjal: SG.q[l.key].materjal, kogus: l.kogus, hind: num(SG.q[l.key].hind) }))
@@ -290,7 +294,7 @@ async function drawQuote() {
 }
 
 // ---------- sisselogimine, esimene admin, parooli taastamine ----------
-function authShell(inner) { $('nav').hidden = true; document.querySelector('nav.me').hidden = true; app.innerHTML = `<div class="card login">${inner}</div>`; }
+function authShell(inner) { $('nav').hidden = true; document.querySelector('nav.me').hidden = true; document.body.classList.add('auth'); app.innerHTML = `<div class="card login"><picture><source srcset="logo-hele.png" media="(prefers-color-scheme: dark)"><img class="login-logo" src="logo.png" alt="RPE"></picture>${inner}</div>`; }
 function showLogin(msg) {
   authShell(`<form id="lf"><h2>Logi sisse</h2>${msg ? `<p class="note">${esc(msg)}</p>` : ''}
     <label>E-post<input type="email" id="lem" autocomplete="username" required autofocus></label>
@@ -1037,7 +1041,7 @@ async function settingsView() {
 }
 
 function navUser() {
-  document.querySelector('nav.me').hidden = !ME; $('nav').hidden = !ME;
+  document.querySelector('nav.me').hidden = !ME; $('nav').hidden = !ME; document.body.classList.toggle('auth', !ME);
   if (!ME) return;
   $('nav_me').innerHTML = `${esc(ME.nimi)}${isAdmin() ? ' <span class="role">admin</span>' : ''}`;
   $('nav_users').hidden = !isAdmin(); $('nav_set').hidden = !isAdmin();
