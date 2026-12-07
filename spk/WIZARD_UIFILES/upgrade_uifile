@@ -1,0 +1,15 @@
+[{
+  "step_title": "RPE Pakkumised – admini taastamine (valikuline)",
+  "items": [{
+    "type": "textfield",
+    "desc": "Uuendamisel jäävad kõik andmed alles. Kui oled admini parooli unustanud või admin on lukus, sisesta siia admini e-post ja uus parool – see kasutaja saab adminiks ja parool muudetakse. Muidu jäta väljad tühjaks.",
+    "subitems": [
+      { "key": "wizard_admin_email", "desc": "Admini e-post", "defaultValue": "", "validator": { "allowBlank": true, "regex": { "expr": "/^$|^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/", "errorText": "Sisesta korrektne e-post või jäta tühjaks" } } }
+    ]
+  }, {
+    "type": "password",
+    "subitems": [
+      { "key": "wizard_admin_pass", "desc": "Uus parool (vähemalt 8 märki)", "defaultValue": "", "validator": { "allowBlank": true, "regex": { "expr": "/^$|^.{8,}$/", "errorText": "Vähemalt 8 märki" } } }
+    ]
+  }]
+}]

@@ -57,9 +57,9 @@ const SECTIONS = {
   pak: { t: 'Pakkumised', tabs: [['#/', 'Kõik pakkumised', () => can('pakkumised')], ['#/uus', 'Uus päringust', () => can('pakkumised')], ['#/hinnakiri', 'Hinnakiri', () => can('hinnakiri') || can('pakkumised')], ['#/pseaded', 'Kaaskirja seaded', () => isAdmin()]] },
   mar: { t: 'Märgiloend', tabs: [['#/margid', 'Loe märgid ja tee pakkumine', () => can('margid')], ['#/mall', 'Exceli põhi', () => isAdmin()]] },
   too: { t: 'Tööajad', tabs: [['#/tooajad', 'Kuu ülevaade', () => can('tooajad')], ['#/tooajad/import', 'Lae WhatsAppi vestlused', () => can('tooajad')], ['#/tooajad/nimed', 'Töötajate nimed', () => can('tooajad')]] },
-  set: { t: 'Seaded', tabs: [['#/kasutajad', 'Kasutajad', () => isAdmin()], ['#/seaded/epost', 'E-post', () => isAdmin()], ['#/seaded/ai', 'Tehisaru', () => isAdmin()], ['#/seaded/susteem', 'Süsteem ja varukoopia', () => isAdmin()], ['#/logi', 'Logid', () => can('logi')], ['#/konto', 'Minu konto', () => true]] }
+  set: { t: 'Seaded', tabs: [['#/haldus', 'Ülevaade', () => isAdmin()], ['#/kasutajad', 'Kasutajad', () => isAdmin()], ['#/seaded/epost', 'E-post', () => isAdmin()], ['#/seaded/ai', 'Tehisaru', () => isAdmin()], ['#/seaded/susteem', 'Süsteem ja varukoopia', () => isAdmin()], ['#/logi', 'Logid', () => can('logi')], ['#/konto', 'Minu konto', () => true]] }
 };
-const SECTION_OF = { '': 'pak', p: 'pak', uus: 'pak', hinnakiri: 'pak', pseaded: 'pak', margid: 'mar', mall: 'mar', tooajad: 'too', kasutajad: 'set', seaded: 'set', logi: 'set', konto: 'set' };
+const SECTION_OF = { haldus: 'set', '': 'pak', p: 'pak', uus: 'pak', hinnakiri: 'pak', pseaded: 'pak', margid: 'mar', mall: 'mar', tooajad: 'too', kasutajad: 'set', seaded: 'set', logi: 'set', konto: 'set' };
 const visTabs = k => SECTIONS[k].tabs.filter(t => t[2]());
 const firstView = () => { for (const k of Object.keys(SECTIONS)) { const t = visTabs(k)[0]; if (t && k !== 'set') return t[0].slice(2); } return (visTabs('set')[0] || ['#/konto'])[0].slice(2); };
 function drawSub(view) {
@@ -108,12 +108,13 @@ async function route() {
   const [view, id] = h.split('/');
   // vaated, kuhu kasutajal pole õigust → esimene lubatud vaade
   const need = { p: 'pakkumised', uus: 'pakkumised', '': 'pakkumised', list: 'pakkumised', logi: 'logi', margid: 'margid', tooajad: 'tooajad' }[view || ''];
-  const admOnly = ['seaded', 'kasutajad', 'pseaded', 'mall'].includes(view);
+  const admOnly = ['seaded', 'kasutajad', 'pseaded', 'mall', 'haldus'].includes(view);
   if (view === 'hinnakiri' && ME && !can('hinnakiri') && !can('pakkumised')) { location.hash = '#/' + firstView(); return; }
   if (ME && ((need && !can(need)) || (admOnly && !isAdmin()))) { const f = firstView(); if ((f || '') !== (view || '')) { location.hash = '#/' + f; return; } }
   drawSub(view);
   try {
     if (view === 'p' && id) return await editView(id);
+    if (view === 'haldus') return await adminHome();
     if (view === 'pseaded') return await offerSettingsView();
     if (view === 'mall') return await mallView();
     if (view === 'uus') return await importView();
@@ -370,7 +371,10 @@ function showReset(token) {
     catch (er) { $('rerr').textContent = er.message; }
   };
 }
-function showSetup(oldPw) {
+function showSetup(oldPw, pakett) {
+  if (pakett && !oldPw) return authShell(`<h2>Admin puudub</h2><p class="hint" style="text-align:center">Turvalisuse huvides luuakse admin ainult Synology DSM-is, mitte veebis.</p>
+    <ol class="steps"><li>Ava DSM-is <b>Package Center</b> → <b>Manual Install</b>.</li><li>Vali sama RPE Pakkumiste SPK fail.</li><li>Viisardis sisesta admini nimi, e-post ja parool.</li><li>Pärast paigaldust ava see leht uuesti ja logi sisse.</li></ol>
+    <button class="pri" style="width:100%" onclick="location.reload()">Kontrolli uuesti</button>`);
   authShell(`<form id="sf1"><h2>Loo admin kasutaja</h2><p class="hint">Rakendusel pole veel kasutajaid. Esimene kasutaja on admin: tema saab lisada teisi kasutajaid ja muuta seadeid.</p>
     ${oldPw ? '<label>Senine rakenduse parool<input type="password" id="sold" required></label>' : ''}
     <label style="margin-top:10px">Nimi<input id="snm" required autofocus></label>
@@ -429,10 +433,9 @@ function helpView(open) {
     <li><b>Eraldi WhatsAppi kasutaja grupis</b> (telefon/WhatsApp Web, mis loeb kõiki gruppe) – tehniliselt võimalik, aga ainult mitteametlike tööriistadega; WhatsApp võib numbri blokeerida ja see on vastuolus WhatsAppi tingimustega, seega töökindlaks lahenduseks ei soovita. Ohutu variant: eraldi telefon, mis on gruppides, ja sealt kord kuus eksport (nagu ülal) – siis ei sõltu see töötajate telefonidest.</li></ul>
     <p class="hint">Enne automaatset kogumist teavita töötajaid, milleks gruppide sõnumeid kasutatakse (tööaja arvestus), kui kaua andmeid hoitakse ja kes neid näeb. Tööaegadele ligipääsu saab anda ainult valitud kasutajatele (Kasutajad → Ligipääs).</p>`, can('tooajad'))}
   ${sec('ai', 'Tehisaru (AI) lisamine – valikuline', `<p>Ilma tehisaruta töötab kõik reeglite põhjal. Tehisaru lisab parema arusaamise segastest kirjadest ja PDF-joonistest (loeb ka pildina olevaid lehti).</p><ol>
-    <li>Ava <b>console.anthropic.com</b>, loo konto (ettevõtte e-postiga) ja lisa makseviis (<b>Billing</b>) – tasu käib kasutuse järgi (sõltub kirja ja manuste mahust; hinnad vt console.anthropic.com). Määra seal soovi korral kuulimiit.</li>
-    <li><b>API Keys → Create Key</b>, nimeta nt „RPE NAS“, kopeeri võti (algab <code>sk-ant-</code>; näidatakse ainult üks kord).</li>
-    <li>Siin: <b>Seaded → Tehisaru</b> → kleebi võti, mudel jäta vaikimisi, märgi „Kasuta tehisaru“, <b>Salvesta</b> ja <b>Testi</b>.</li>
-    <li>Edaspidi kasutab <b>+ Uus päringust</b> tehisaru automaatselt; kui see ei vasta, tehakse analüüs reeglite põhjal. Võtme saab igal ajal eemaldada.</li></ol>
+    <li><b>Seaded → Tehisaru</b> – seal on 3-sammuline juhend koos otselinkidega Claude Console'i (platform.claude.com): konto ja makseviis, API võtme loomine.</li>
+    <li>Kleebi võti – programm kontrollib selle, valib mudeli, teeb testpäringu, salvestab ja lülitab tehisaru ise sisse.</li>
+    <li>Edaspidi kasutab <b>Uus päringust</b> tehisaru automaatselt; kui see ei vasta, tehakse analüüs reeglite põhjal. Võtme saab igal ajal eemaldada.</li></ol>
     <p class="hint">Tehisaru kasutamisel saadetakse kirja tekst ja manused Anthropicu teenusesse analüüsiks. Võti hoitakse ainult NAS-is ega tule kunagi brauserisse tagasi. Seadistab admin.</p>`, isAdmin())}
   ${sec('kasutajad', 'Kasutajad ja ligipääs', `<ul><li><b>Kasutajad → Lisa kasutaja</b>: nimi, e-post ja linnukesed, millele ta ligi pääseb (nt ainult Märgiloendaja). Tööajad on vaikimisi suletud.</li>
     <li>Kutse e-postiga: kasutaja määrab ise parooli. E-posti saatmine seadistatakse <b>Seaded → E-post</b> (sh rakenduse aadress, mida linkides kasutatakse).</li>
@@ -1119,6 +1122,90 @@ async function pricesView() {
   if ($('addPr')) $('addPr').onclick = () => { PRICES.push({ id: 'u' + Math.random().toString(36).slice(2, 8), nm: 'Uus vahend', k: 'kuu', p: 0 }); draw(); save(); };
 }
 
+// ---------- haldus (DSM-i „Ava“ nupp) ----------
+async function adminHome() {
+  const h = await api('haldus');
+  const chk = (ok, t, sub, href, lbl) => `<li class="${ok ? 'okk' : 'bad'}"><div><b>${t}</b><small>${sub}</small></div>${href ? `<a class="btn" href="${href}">${lbl}</a>` : ''}</li>`;
+  const bkAge = h.varukoopia ? Math.floor((Date.now() - new Date(h.varukoopia)) / 864e5) : null;
+  app.innerHTML = `<div class="wrap"><div class="row" style="margin-bottom:6px"><h1 class="sp">Haldus</h1><a class="btn pri" href="#/">Ava programm →</a></div>
+  <p class="hint" style="margin-bottom:18px">RPE Pakkumised ${esc(h.versioon)} · port ${esc(h.port)} · ${h.kasutajaid} kasutajat (${h.admine} admin${h.admine === 1 ? '' : 'i'}) · ${h.pakkumisi} pakkumist</p>
+  <div class="hgrid">
+    <div class="card"><h2>Minu admini konto</h2><form id="hf" class="hform">
+      <label>Nimi<input name="nimi" value="${esc(ME.nimi)}" required></label>
+      <label>E-post (kasutajanimi)<input name="email" type="email" value="${esc(ME.email)}" required></label>
+      <label>Uus parool <span class="hint">(jäta tühjaks, kui ei muuda)</span><input name="newPassword" type="password" minlength="8" autocomplete="new-password"></label>
+      <label>Praegune parool <span class="hint">(vajalik e-posti või parooli muutmiseks)</span><input name="oldPassword" type="password" autocomplete="current-password"></label>
+      <div class="row"><button class="pri">Salvesta</button><span class="saved" id="hst"></span></div></form>
+      <p class="hint" style="margin-top:12px">Unustasid admini parooli? DSM-is: <b>Package Center → Manual Install</b> → vali sama SPK fail → viisardis sisesta admini e-post ja uus parool. Andmed jäävad alles.</p></div>
+    <div class="card"><h2>Turvalisus ja seisund</h2><ul class="hchk">
+      ${chk(h.pakett, 'Admin luuakse ainult DSM-is', h.pakett ? 'Veebis ei saa keegi end ise adminiks teha.' : 'Rakendus ei tööta NAS-i paketina (Docker/arendus).', '', '')}
+      ${chk(h.admine >= 1 && h.admine <= 3, 'Adminid: ' + h.admine, h.admine > 3 ? 'Adminiõigusi võiks olla vähematel.' : 'Kasutajatele anna ainult vajalikud osad.', '#/kasutajad', 'Kasutajad')}
+      ${chk(h.smtp && h.app_url, 'E-post ' + (h.smtp ? 'seadistatud' : 'seadistamata'), h.smtp ? (h.app_url ? 'Kutsed ja parooli taastamine töötavad (' + esc(h.app_url) + ').' : 'Määra rakenduse aadress, muidu taastamislinke ei saadeta.') : 'Ilma e-postita ei saa kutseid ega taastamislinke saata.', '#/seaded/epost', 'E-post')}
+      ${chk(bkAge !== null && bkAge <= 30, 'Varukoopia', bkAge === null ? 'Varukoopiat pole veel alla laaditud.' : 'Viimati ' + (bkAge ? bkAge + ' päeva tagasi' : 'täna') + '.', '#/seaded/susteem', 'Varukoopia')}
+      ${chk(h.valesid7 < 10, 'Valed sisselogimised (7 päeva): ' + h.valesid7, h.valesid7 >= 10 ? 'Kontrolli tegevuste logi.' : 'Midagi kahtlast pole.', '#/logi/tegevused', 'Logi')}
+      ${chk(h.ootel === 0, 'Kutsed ootel: ' + h.ootel, h.ootel ? 'Need kasutajad pole veel parooli määranud.' : 'Kõigil kasutajatel on parool.', h.ootel ? '#/kasutajad' : '', 'Vaata')}
+      ${chk(h.ai, 'Tehisaru ' + (h.ai ? 'sees' : 'väljas'), h.ai ? 'Päringud analüüsitakse tehisaruga.' : 'Valikuline – töötab ka ilma.', '#/seaded/ai', 'Seadista')}
+    </ul></div>
+  </div></div>`;
+  $('hf').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target); const b = { nimi: f.get('nimi') };
+    if (f.get('email').trim().toLowerCase() !== ME.email) b.email = f.get('email').trim();
+    if (f.get('newPassword')) b.newPassword = f.get('newPassword');
+    if ((b.email || b.newPassword) && !f.get('oldPassword')) { toast('Sisesta praegune parool.'); return; }
+    b.oldPassword = f.get('oldPassword');
+    const r = await api('mina', { method: 'PUT', body: b }); ME = r.kasutaja; navUser(); toast('Salvestatud.' + (b.newPassword ? ' Teised seadmed logiti välja.' : '')); adminHome();
+  };
+}
+
+// ---------- tehisaru seadistus ----------
+const CONSOLE = 'https://platform.claude.com';
+function aiSetupHtml() {
+  const on = SET.hasAiKey && SET.ai_on;
+  const ext = (href, t, pri) => `<a class="btn${pri ? ' pri' : ''}" href="${href}" target="_blank" rel="noopener">${t} ↗</a>`;
+  return `<div class="card aistat ${on ? 'ok' : SET.hasAiKey ? 'half' : 'none'}"><div class="aidot"></div><div class="sp"><b>${on ? 'Tehisaru on sisse lülitatud' : SET.hasAiKey ? 'Võti on olemas, aga tehisaru on välja lülitatud' : 'Tehisaru pole seadistatud'}</b>
+      <div class="hint" style="margin:0">${on ? 'Mudel: ' + esc(SET.ai_model || '') + '. „Uus päringust“ kasutab seda automaatselt.' : 'Ilma tehisaruta töötab kõik reeglite põhjal. Tehisaru loeb lisaks segased kirjad ja PDF-joonised paremini läbi.'}</div></div>
+      ${SET.hasAiKey ? '<button id="aitest">Testi ühendust</button>' : ''}<span class="saved" id="aist"></span></div>
+    <div class="card"><h2>Seadistamine – 3 sammu</h2>
+      <ol class="wiz">
+        <li><div class="wn">1</div><div><b>Loo konto ja lisa makseviis</b>
+          <p class="hint">Logi sisse Claude Console'i (Google'i konto või e-postiga; vana aadress console.anthropic.com suunab samale lehele). Ava <b>Billing</b> ja lisa kaart või osta krediiti – tasu käib kasutuse järgi. Soovi korral pane seal ka kuulimiit.</p>
+          <div class="row">${ext(CONSOLE, 'Ava Claude Console')}${ext(CONSOLE + '/settings/billing', 'Ava Billing')}</div></div></li>
+        <li><div class="wn">2</div><div><b>Loo API võti</b>
+          <p class="hint">Ava <b>API keys</b> → <b>Create key</b> → nimeks nt „RPE NAS“ → <b>Create</b>. Kopeeri võti (algab <code>sk-ant-</code>) – seda näidatakse ainult üks kord.</p>
+          <div class="row">${ext(CONSOLE + '/settings/keys', 'Ava API keys', true)}</div></div></li>
+        <li><div class="wn">3</div><div><b>Kleebi võti siia – ülejäänu teeb programm ise</b>
+          <p class="hint">Programm kontrollib võtit, valib parima mudeli, teeb testpäringu, salvestab ja lülitab tehisaru sisse. Võti jääb ainult NAS-i.</p>
+          <div class="row"><input id="ai_key" type="password" autocomplete="off" placeholder="sk-ant-api03-…" style="flex:1 1 320px"><button class="pri" id="ai_go">Kontrolli ja seadista</button></div>
+          <ul class="checks" id="ai_steps"></ul></div></li>
+      </ol></div>
+    <details class="card"><summary><h2 style="display:inline">Täpsemad seaded</h2></summary>
+      <form id="af" style="margin-top:12px"><label class="ck"><input type="checkbox" name="ai_on"${SET.ai_on ? ' checked' : ''}${SET.hasAiKey ? '' : ' disabled'}>Kasuta tehisaru päringute analüüsimisel</label>
+      <label style="margin-top:12px;max-width:420px">Mudel<select name="ai_model" id="ai_model"><option>${esc(SET.ai_model || 'claude-sonnet-5-5')}</option></select></label>
+      <div class="row" style="margin-top:12px"><button class="pri">Salvesta</button>${SET.hasAiKey ? '<button type="button" class="dang" id="aidel">Eemalda võti</button>' : ''}<a class="btn" href="${CONSOLE}/settings/keys" target="_blank" rel="noopener">Halda võtmeid ↗</a></div></form></details>`;
+}
+function aiSetupInit() {
+  const steps = (list, bad) => { $('ai_steps').innerHTML = (list || []).map(t => `<li class="okk">${esc(t)}</li>`).join('') + (bad ? `<li class="bad">${bad}</li>` : ''); };
+  const go = async () => {
+    const key = $('ai_key').value.trim(); if (!key) { $('ai_key').focus(); return; }
+    $('ai_go').disabled = true; $('ai_steps').innerHTML = '<li class="run">Kontrollin võtit ja ühendust…</li>';
+    try {
+      const r = await fetch('/api/ai-seadista', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ key }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { steps(d.sammud, esc(d.error || 'Viga') + (d.raha ? ` <a href="${CONSOLE}/settings/billing" target="_blank" rel="noopener">Ava Billing ↗</a>` : '')); return; }
+      steps(d.sammud); $('ai_key').value = ''; toast('Tehisaru on seadistatud ja sisse lülitatud.');
+      SET = await api('seaded'); setTimeout(() => settingsView('ai'), 1800);
+    } catch (e) { steps([], esc(e.message)); } finally { $('ai_go').disabled = false; }
+  };
+  $('ai_go').onclick = go;
+  $('ai_key').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  // kleepimisel käivitub seadistus ise
+  $('ai_key').addEventListener('paste', () => setTimeout(() => { if (/^sk-ant-\S{20,}$/.test($('ai_key').value.trim())) go(); }, 50));
+  if (SET.hasAiKey) api('ai-mudelid').then(d => { if (!d.mudelid.length) return; $('ai_model').innerHTML = d.mudelid.map(m => `<option value="${esc(m.id)}"${m.id === SET.ai_model ? ' selected' : ''}>${esc(m.nimi)} (${esc(m.id)})</option>`).join(''); }).catch(() => {});
+  $('af').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); SET = await api('seaded', { method: 'PUT', body: { ai_on: !!f.get('ai_on'), ai_model: f.get('ai_model') || SET.ai_model } }); toast('Salvestatud.'); settingsView('ai'); };
+  if ($('aitest')) $('aitest').onclick = async () => { $('aist').textContent = 'Testin…'; try { const r = await api('ai-test', { method: 'POST' }); $('aist').textContent = `Töötab (${Math.round(r.ms / 100) / 10} s)`; } catch (er) { $('aist').textContent = 'Viga: ' + er.message; } };
+  if ($('aidel')) $('aidel').onclick = async () => { SET = await api('seaded', { method: 'PUT', body: { ai_key_remove: true, ai_on: false } }); toast('Võti eemaldatud.'); settingsView('ai'); };
+}
+
 // ---------- seaded ----------
 async function offerSettingsView() {
   if (saveT) await saveNow();
@@ -1153,12 +1240,7 @@ async function settingsView(part) {
   SET = await api('seaded');
   const title = { epost: 'E-post', ai: 'Tehisaru', susteem: 'Süsteem ja varukoopia' }[part] || 'Seaded';
   let body = '';
-  if (part === 'ai') body = `<form class="card" id="af"><h2>Tehisaru analüüs <a href="#/abi/ai" style="font-size:14px;font-weight:normal">kuidas lisada?</a></h2>
-    <p class="hint">Valikuline. Kui lisad Anthropic API võtme, loeb tehisaru e-kirja ja kõik manused (ka PDF-id) läbi ning täidab väljad, soovitab vahendid ja koostab küsimused. Võti salvestatakse ainult NAS-i ega jõua brauserisse. Iga analüüs maksab API kasutuse järgi – suurte PDF-idega rohkem; hinnad leiad console.anthropic.com lehelt. Võtme saad aadressilt console.anthropic.com.</p>
-    <label class="ck"><input type="checkbox" name="ai_on"${SET.ai_on ? ' checked' : ''}>Kasuta tehisaru päringute analüüsimisel</label>
-    <div class="g" style="margin-top:12px"><label>API võti ${SET.hasAiKey ? '(määratud – jäta tühjaks, et mitte muuta)' : '(puudub)'}<input type="password" name="ai_key" autocomplete="off" placeholder="sk-ant-…"></label>
-    <label>Mudel<input name="ai_model" value="${esc(SET.ai_model || 'claude-sonnet-5-5')}"></label></div>
-    <div class="row" style="margin-top:12px"><button class="pri">Salvesta</button><button type="button" id="aitest"${SET.hasAiKey ? '' : ' disabled'}>Testi ühendust</button>${SET.hasAiKey ? '<button type="button" class="dang" id="aidel">Eemalda võti</button>' : ''}<span class="saved" id="aist"></span></div></form>`;
+  if (part === 'ai') body = aiSetupHtml();
   else if (part === 'susteem') body = `<div class="card" id="portc"><h2>Port</h2><p class="hint">Laen…</p></div>
   <div class="card"><h2>Varukoopia</h2><p class="hint">Kogu andmekaust ühe zip-failina: pakkumised koos kliendi failidega, kustutatud pakkumised, kasutajad, tööajad, märkide mälu, Exceli põhi ja seaded (sh paroolide räsid ja võtmed – hoia turvaliselt). <b>NB! Paketi eemaldamisel kustutab DSM andmed</b> – lae enne varukoopia alla. Andmeid saab varundada ka Hyper Backupiga.</p>
     <div class="row"><a class="btn" href="/api/varukoopia">Laadi varukoopia alla</a><input type="file" id="bk_f" accept=".zip" style="max-width:300px"><button id="bk_go">Taasta varukoopiast</button><span class="saved" id="bk_st"></span></div></div>`;
@@ -1184,9 +1266,7 @@ async function settingsView(part) {
   };
     portCard();
   } else if (part === 'ai') {
-  $('af').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); SET = await api('seaded', { method: 'PUT', body: { ai_on: !!f.get('ai_on'), ai_model: f.get('ai_model') || 'claude-sonnet-5-5', ai_key: f.get('ai_key') || '' } }); toast('Tehisaru seaded salvestatud.'); settingsView('ai'); };
-  if ($('aitest')) $('aitest').onclick = async () => { $('aist').textContent = 'Testin…'; try { const r = await api('ai-test', { method: 'POST' }); $('aist').textContent = `Töötab (${r.mudel}, ${Math.round(r.ms / 100) / 10} s)`; } catch (er) { $('aist').textContent = 'Viga: ' + er.message; } };
-  if ($('aidel')) $('aidel').onclick = async () => { SET = await api('seaded', { method: 'PUT', body: { ai_key_remove: true, ai_on: false } }); toast('Võti eemaldatud.'); settingsView('ai'); };
+    aiSetupInit();
   } else {
   $('mf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
@@ -1206,7 +1286,7 @@ function navUser() {
 async function boot() {
   const tm = /^#\/taasta\/([a-f0-9]{48})$/.exec(location.hash);
   const m = await api('mina');
-  if (m.seadistus) return showSetup(m.vanaParool);
+  if (m.seadistus) return showSetup(m.vanaParool, m.pakett);
   if (tm) return showReset(tm[1]);
   if (!m.kasutaja) return showLogin();
   ME = m.kasutaja;

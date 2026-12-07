@@ -97,6 +97,20 @@ const smtp = net.createServer(s => {
     assert.strictEqual((await call('kasutajad/' + mari.id, 'DELETE')).s, 200);
     const files = fs.readdirSync(dir).map(f => fs.statSync(path.join(dir, f)).isFile() ? fs.readFileSync(path.join(dir, f), 'utf8') : '').join('');
     assert.ok(!files.includes('marisala1') && !files.includes(tok), 'paroolid ja tokenid ainult räsina');
+    // NAS-i pakett: veebis adminiks ei saa; DSM-i viisardi fail loob admini ja kustutatakse
+    const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'rpep-')), d3 = fs.mkdtempSync(path.join(os.tmpdir(), 'rpep-'));
+    fs.writeFileSync(path.join(d3, 'admin-seadistus.json'), JSON.stringify({ nimi: 'DSM Admin', email: 'dsm@rpe.ee', password: 'dsmsalasona' }));
+    const p2 = port + 1, p3 = port + 2;
+    const s2 = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: p2, DATA_DIR: d2, RPE_PAKETT: '1' }), stdio: 'ignore' });
+    const s3 = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: p3, DATA_DIR: d3, RPE_PAKETT: '1' }), stdio: 'ignore' });
+    await new Promise(r => setTimeout(r, 900));
+    try {
+      const j = async (pp, p, m, b) => { const r = await fetch(`http://127.0.0.1:${pp}/api/${p}`, { method: m || 'GET', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+      assert.ok((await j(p2, 'mina')).j.pakett, 'paketirežiim');
+      assert.strictEqual((await j(p2, 'seadistus', 'POST', { nimi: 'X', email: 'x@x.ee', password: 'salasona1' })).s, 403, 'veebis adminiks ei saa');
+      assert.strictEqual((await j(p3, 'login', 'POST', { email: 'dsm@rpe.ee', password: 'dsmsalasona' })).s, 200, 'viisardi admin');
+      assert.ok(!fs.existsSync(path.join(d3, 'admin-seadistus.json')), 'viisardi fail kustutatud');
+    } finally { s2.kill(); s3.kill(); }
     console.log('OK – kasutajate testid läbitud');
   } finally { srv.kill(); smtp.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

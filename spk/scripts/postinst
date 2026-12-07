@@ -12,4 +12,12 @@ echo "$PORT" > "$VAR/port"
 if [ -f "$DEST/ui/config" ]; then
   sed -i "s/\"port\": *\"[0-9]*\"/\"port\": \"$PORT\"/" "$DEST/ui/config" 2>/dev/null
 fi
+# Viisardis sisestatud admin: rakendus loeb faili käivitumisel, loob/taastab admini ja kustutab faili
+if [ -n "$wizard_admin_email" ] && [ -n "$wizard_admin_pass" ]; then
+  jesc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n\r'; }
+  mkdir -p "$VAR/data"
+  umask 077
+  printf '{"nimi":"%s","email":"%s","password":"%s"}\n' "$(jesc "$wizard_admin_name")" "$(jesc "$wizard_admin_email")" "$(jesc "$wizard_admin_pass")" > "$VAR/data/admin-seadistus.json"
+  chmod 600 "$VAR/data/admin-seadistus.json"
+fi
 exit 0

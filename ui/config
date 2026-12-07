@@ -3,7 +3,7 @@
     "SYNO.SDS.RPEPakkumised": {
       "type": "url",
       "title": "RPE Pakkumised",
-      "desc": "Hinnapakkumiste koostaja",
+      "desc": "Hinnapakkumised, märgiloend ja tööajad",
       "icon": "images/icon_{0}.png",
       "protocol": "http",
       "port": "8573",
@@ -12,14 +12,14 @@
       "grantPrivilege": "all",
       "advanceGrantPrivilege": true
     },
-    "SYNO.SDS.RPEPakkumised.Kasutajad": {
+    "SYNO.SDS.RPEPakkumised.Haldus": {
       "type": "url",
-      "title": "RPE Pakkumised – kasutajad",
-      "desc": "Kasutajate lisamine, kustutamine ja õigused (admin)",
+      "title": "RPE Pakkumised – haldus",
+      "desc": "Admini konto, kasutajad, seaded ja turvalisus",
       "icon": "images/icon_{0}.png",
       "protocol": "http",
       "port": "8573",
-      "url": "/#/kasutajad",
+      "url": "/#/haldus",
       "allUsers": false,
       "grantPrivilege": "local",
       "advanceGrantPrivilege": true

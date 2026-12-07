@@ -92,6 +92,22 @@ function auditRead(q, n) {
   for (let i = lines.length - 1; i >= 0 && out.length < n; i--) { let r; try { r = JSON.parse(lines[i]); } catch (e) { continue; } if (ql && !JSON.stringify(r).toLowerCase().includes(ql)) continue; out.push(r); }
   return out;
 }
+// DSM-i paigaldusviisardis sisestatud admin (luuakse või taastatakse; fail kustutatakse kohe)
+const PAKETT = process.env.RPE_PAKETT === '1';
+(function adminFromWizard() {
+  const f = path.join(DATA_DIR, 'admin-seadistus.json');
+  if (!fs.existsSync(f)) return;
+  let a = null; try { a = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* vigane */ }
+  try { fs.unlinkSync(f); } catch (e) { /* */ }
+  if (!a || !a.email || !a.password) return;
+  try {
+    const ex = users.byEmail(a.email);
+    if (ex) { users.update(ex.id, { roll: 'admin', aktiivne: true, password: a.password, nimi: a.nimi || undefined }); users.logoutUser(ex.id); }
+    else users.create({ nimi: a.nimi, email: a.email, roll: 'admin', password: a.password });
+    audit({ nimi: 'DSM', email: '' }, 'NAS', ex ? 'Admin taastatud DSM-i viisardist' : 'Admin loodud DSM-i viisardist', a.email);
+    console.log(new Date().toISOString(), (ex ? 'Admin taastatud' : 'Admin loodud') + ' DSM-i viisardist:', a.email);
+  } catch (e) { console.error(new Date().toISOString(), 'Admini loomine viisardist ebaõnnestus:', e.message); }
+})();
 // Serveri logi ka mälus (kui LOG_FILE puudub, nt Dockeris)
 const RING = [];
 for (const lvl of ['log', 'error']) { const orig = console[lvl].bind(console); console[lvl] = (...a) => { try { RING.push((lvl === 'error' ? 'VIGA ' : '') + a.map(x => x instanceof Error ? (x.stack || x.message) : typeof x === 'string' ? x : JSON.stringify(x)).join(' ')); if (RING.length > 600) RING.splice(0, RING.length - 600); } catch (e) { /* */ } orig(...a); }; }
@@ -173,11 +189,13 @@ async function api(req, res, parts) {
   // --- avatud teed (sisselogimata) ---
   if (parts[0] === 'mina' && method === 'GET') {
     const u = users.session(tok);
-    return send(res, 200, { kasutaja: users.pub(u), seadistus: users.count() === 0, vanaParool: !!readJSON(SETTINGS_FILE, {}).pw, smtp: publicSettings(false).smtpOk });
+    return send(res, 200, { kasutaja: users.pub(u), seadistus: users.count() === 0, pakett: PAKETT, vanaParool: !!readJSON(SETTINGS_FILE, {}).pw, smtp: publicSettings(false).smtpOk });
   }
   if (parts[0] === 'seadistus' && method === 'POST') {
     // Esimene admin. Kui vanas versioonis oli ühine parool, on see vajalik.
     if (users.count() > 0) return send(res, 409, { error: 'Kasutajad on juba olemas' });
+    // NAS-i paketis luuakse admin ainult DSM-i paigaldusviisardis (veebis ei saa keegi end adminiks teha)
+    if (PAKETT && !readJSON(SETTINGS_FILE, {}).pw) return send(res, 403, { error: 'Admin luuakse DSM-is: Package Center → Manual Install → vali sama SPK uuesti ja täida admini samm.' });
     const b = await readBody(req, SMALL); const st = readJSON(SETTINGS_FILE, {});
     if (users.count() > 0) return send(res, 409, { error: 'Kasutajad on juba olemas' });
     if (st.pw) { const ok = users.checkPw(b.oldPassword, st.pw); if (!ok) return send(res, 403, { error: 'Senine rakenduse parool on vale' }); }
@@ -242,8 +260,10 @@ async function api(req, res, parts) {
   if (parts[0] === 'mina' && method === 'PUT') {
     const b = await readBody(req); const ch = {};
     if (b.nimi !== undefined) ch.nimi = b.nimi;
+    if (b.email !== undefined && String(b.email).trim().toLowerCase() !== me.email) { if (!users.checkPw(b.oldPassword, me.pw)) return send(res, 403, { error: 'E-posti muutmiseks sisesta praegune parool' }); ch.email = b.email; }
     if (b.newPassword) { if (!users.checkPw(b.oldPassword, me.pw)) return send(res, 403, { error: 'Praegune parool on vale' }); ch.password = b.newPassword; }
     const u = users.update(me.id, ch); if (ch.password) users.logoutUser(me.id, tok);
+    if (ch.email || ch.password) A('Oma konto muudetud', [ch.email ? 'e-post → ' + u.email : '', ch.password ? 'parool' : ''].filter(Boolean).join(', '));
     return send(res, 200, { kasutaja: users.pub(u) });
   }
   if (parts[0] === 'kasutajad') {
@@ -273,6 +293,14 @@ async function api(req, res, parts) {
       return send(res, 200, { kasutaja: users.pub(u) });
     }
     if (id && method === 'DELETE') { if (id === me.id) return send(res, 400, { error: 'Iseennast ei saa kustutada' }); const du = users.byId(id); users.remove(id); A('Kasutaja kustutatud', du ? du.email : id); return send(res, 200, { ok: true }); }
+  }
+  if (parts[0] === 'haldus' && method === 'GET') {
+    if (!isAdmin) return adminOnly();
+    const st = readJSON(SETTINGS_FILE, {}); const ul = users.list();
+    const last = auditRead('Varukoopia alla laaditud', 1)[0];
+    const fails = auditRead('Sisselogimine ebaõnnestus', 200).filter(r => Date.now() - new Date(r.t) < 7 * 864e5).length;
+    return send(res, 200, { versioon: require('./package.json').version, port: currentPort, pakett: PAKETT, kasutajaid: ul.length, admine: ul.filter(u => u.roll === 'admin').length, ootel: ul.filter(u => u.paroolita).length,
+      smtp: !!(st.smtp_host && (st.smtp_from || st.smtp_user)), app_url: st.app_url || '', ai: !!(st.ai_key && st.ai_on), varukoopia: last ? last.t : null, valesid7: fails, pakkumisi: listOffers().length });
   }
   if (parts[0] === 'smtp-test' && method === 'POST') {
     if (!isAdmin) return adminOnly();
@@ -393,7 +421,7 @@ async function api(req, res, parts) {
     }
   }
   // Ainult admin: hinnakirja, põhja, pordi ja tehisaru muutmine, varukoopia, serveri logi
-  if (!isAdmin && ((parts[0] === 'hinnakiri' && method !== 'GET') || (parts[0] === 'mall' && method !== 'GET') || (parts[0] === 'port' && method !== 'GET') || parts[0] === 'ai-test' || parts[0] === 'varukoopia' || (parts[0] === 'logi' && parts[1] === 'server'))) return adminOnly();
+  if (!isAdmin && ((parts[0] === 'hinnakiri' && method !== 'GET') || (parts[0] === 'mall' && method !== 'GET') || (parts[0] === 'port' && method !== 'GET') || parts[0] === 'ai-test' || parts[0] === 'ai-seadista' || parts[0] === 'ai-mudelid' || parts[0] === 'varukoopia' || (parts[0] === 'logi' && parts[1] === 'server'))) return adminOnly();
   // Märkide hinnapakkumine RPE Exceli põhjal
   // AutoCADi DATAEXTRACTION (CSV/Excel) → märkide tabel; plokk → tähis seosed jäävad meelde
   if (parts[0] === 'margid' && parts[1] === 'plokid' && method === 'POST') {
@@ -568,6 +596,41 @@ async function api(req, res, parts) {
     });
     A('Päring analüüsitud', String(logId));
     return send(res, 200, { groups, files, logId, ai: { kasutatud: aiInfo.kasutatud, ok: aiInfo.ok, viga: aiInfo.viga } });
+  }
+  // Tehisaru automaatne seadistus: kontrollib võtit, valib mudeli, teeb testpäringu ja lülitab sisse
+  const aiHeaders = key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' });
+  const aiModels = async key => {
+    const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: aiHeaders(key), signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const m = (j.error && j.error.message) || ('HTTP ' + r.status); const e = new Error(r.status === 401 ? 'Võti ei kehti (vale või kustutatud võti). Kopeeri võti uuesti.' : r.status === 403 ? 'Võtmel pole õigust: ' + m : 'Anthropicu vastus: ' + m); e.code = r.status === 401 ? 400 : 502; throw e; }
+    return (j.data || []).map(x => ({ id: x.id, nimi: x.display_name || x.id, loodud: x.created_at || '' }));
+  };
+  const pickModel = list => { const by = re => list.filter(m => re.test(m.id)).sort((a, b) => String(b.loodud).localeCompare(String(a.loodud)))[0]; return (by(/sonnet/i) || by(/opus/i) || list[0] || {}).id || 'claude-sonnet-5-5'; };
+  if (parts[0] === 'ai-mudelid' && method === 'GET') {
+    const st = readJSON(SETTINGS_FILE, {}); if (!st.ai_key) return send(res, 200, { mudelid: [] });
+    try { return send(res, 200, { mudelid: await aiModels(st.ai_key) }); } catch (e) { return send(res, 200, { mudelid: [], viga: e.message }); }
+  }
+  if (parts[0] === 'ai-seadista' && method === 'POST') {
+    const b = await readBody(req, SMALL); const key = String(b.key || '').trim().replace(/\s+/g, '');
+    const sammud = [];
+    if (!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(key)) return send(res, 400, { error: 'See ei paista API võtmena – võti algab „sk-ant-“ ja on pikk. Kopeeri kogu võti.', sammud });
+    sammud.push('Võti on õiges vormis');
+    let list; try { list = await aiModels(key); } catch (e) { return send(res, e.code === 400 ? 400 : 502, { error: e.message, sammud }); }
+    sammud.push(`Ühendus Anthropicuga töötab (${list.length} mudelit saadaval)`);
+    const model = b.model && list.some(m => m.id === b.model) ? b.model : pickModel(list);
+    sammud.push('Mudel valitud: ' + ((list.find(m => m.id === model) || {}).nimi || model));
+    const t0 = Date.now();
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: aiHeaders(key), body: JSON.stringify({ model, max_tokens: 5, messages: [{ role: 'user', content: 'Vasta: OK' }] }), signal: AbortSignal.timeout(30000) }).catch(e => ({ ok: false, status: 0, json: async () => ({ error: { message: e.message } }) }));
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({})); const m = (j.error && j.error.message) || ('HTTP ' + r.status);
+      const raha = /credit|balance|billing/i.test(m);
+      return send(res, 402, { error: raha ? 'Võti töötab, aga kontol pole krediiti. Lisa makseviis või osta krediiti (Billing) ja proovi uuesti.' : 'Testpäring ebaõnnestus: ' + m, sammud, raha });
+    }
+    sammud.push(`Testpäring õnnestus (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+    const st = readJSON(SETTINGS_FILE, {}); st.ai_key = key; st.ai_model = model; st.ai_on = true; writeJSON(SETTINGS_FILE, st);
+    sammud.push('Salvestatud ja sisse lülitatud – edaspidi analüüsib tehisaru päringud automaatselt');
+    A('Tehisaru seadistatud', model);
+    return send(res, 200, { ok: true, mudel: model, mudelid: list, sammud });
   }
   if (parts[0] === 'ai-test' && method === 'POST') {
     const st = readJSON(SETTINGS_FILE, {});

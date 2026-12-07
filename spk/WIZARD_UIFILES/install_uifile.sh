@@ -38,6 +38,21 @@ cat > "$SYNOPKG_TEMP_LOGFILE" <<JSON
       }
     }]
   }]
+},{
+  "step_title": "RPE Pakkumised – administraator",
+  "items": [{
+    "type": "textfield",
+    "desc": "Loo rakenduse administraator. Admin lisab kasutajad ja määrab nende õigused. Veebis ise adminiks registreeruda ei saa – nii on turvalisem. Unustatud parooli saab taastada, kui paigaldad paketi uuesti (Manual Install) ja täidad selle sammu.",
+    "subitems": [
+      { "key": "wizard_admin_name", "desc": "Nimi", "defaultValue": "", "validator": { "allowBlank": false } },
+      { "key": "wizard_admin_email", "desc": "E-post (kasutajanimi)", "defaultValue": "", "validator": { "allowBlank": false, "regex": { "expr": "/^[^ @]+@[^ @]+[.][^ @]{2,}$/", "errorText": "Sisesta korrektne e-posti aadress" } } }
+    ]
+  }, {
+    "type": "password",
+    "subitems": [
+      { "key": "wizard_admin_pass", "desc": "Parool (vähemalt 8 märki)", "defaultValue": "", "validator": { "allowBlank": false, "minLength": 8, "regex": { "expr": "/^.{8,}$/", "errorText": "Vähemalt 8 märki" } } }
+    ]
+  }]
 }]
 JSON
 exit 0
