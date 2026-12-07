@@ -111,7 +111,7 @@ async function signsView() {
     try {
       const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
       const d = await api('margid', { method: 'POST', body: { data } });
-      SG = { mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta ? Object.assign({}, SG.meta, { objekt: f.name.replace(/\.pdf$/i, '') }) : null, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, kat: d.kataloog || [] };
+      SG = { mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta ? Object.assign({}, SG.meta, { objekt: f.name.replace(/\.pdf$/i, '') }) : null, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, postid: d.postid || 0, postidelMarke: d.postidelMarke || 0, kat: d.kataloog || [] };
       drawSigns();
     } catch (e) { if (e.message !== 'login') toast('Viga: ' + e.message); }
     finally { const b = $('sg_go'); if (b) b.disabled = false; const st = $('sg_st'); if (st) st.textContent = ''; }
@@ -143,11 +143,11 @@ function drawSigns() {
     if (f === 'code') {
       const c = String(r.code).trim().toLowerCase(); let k = c, hit = null;
       while (k.length >= 3 && !hit) { hit = SG.kat.find(x => x.code === k); k = k.slice(0, -1); }
-      r.group = hit ? hit.group : ({ 1: 'Hoiatusmärgid', 2: 'Eesõigusmärgid', 3: 'Keelu- ja mõjualamärgid', 4: 'Kohustusmärgid', 5: 'Osutusmärgid', 6: 'Juhatusmärgid', 7: 'Teeninduskohamärgid' }[c[0]] || '');
+      r.group = hit ? hit.group : ({ 1: 'Hoiatusmärgid', 2: 'Eesõigusmärgid', 3: 'Keelu- ja mõjualamärgid', 4: 'Kohustusmärgid', 5: 'Osutusmärgid', 6: 'Juhatusmärgid', 7: 'Teeninduskohamärgid', 8: 'Lisatahvlid' }[c[0]] || '');
       if (hit && !r.nameManual) { r.name = hit.name; tr.querySelector('[data-f="name"]').value = hit.name; }
       tr.querySelector('[data-grp]').textContent = r.group;
     }
-    if (f === 'name') r.nameManual = true;
+    if (f === 'name') { r.nameManual = true; if (!r.known && signCode(r.code)) { clearTimeout(r._kt); r._kt = setTimeout(() => api('margid/kataloog', { method: 'PUT', body: { kood: r.code, nimi: r.name } }).then(() => { r.known = true; toast(`Tähise ${r.code} nimi jäi meelde.`); }).catch(() => {}), 1200); } }
     if (f !== 'use') r.manual = true;
     $('sg_tot').textContent = total();
     clearTimeout(SG.qt); SG.qt = setTimeout(drawQuote, 400);
@@ -167,6 +167,7 @@ function drawSigns() {
   };
 }
 
+const signCode = c => /^[1-8]\d{2}[a-e]?[ksv]?$/i.test(String(c || '').trim());
 // ---------- märkide hinnapakkumine (RPE Exceli põhi) ----------
 const DEFAULT_EXTRAS = [
   { teenus: 'Kujundus', mood: '', materjal: '', hind: 15 }, { teenus: 'Klamber', mood: '', materjal: '', hind: 3.5 },
@@ -181,20 +182,23 @@ async function quoteMem() {
   try { SG.offers = await api('pakkumised'); } catch (e) { SG.offers = []; }
   return d;
 }
+const qKey = r => (String(r.code || '').trim() + (r.variant ? '|' + r.variant : '')).toLowerCase();
 function quoteLine(r) {
-  const code = String(r.code || '').trim().toLowerCase();
+  const code = qKey(r);
   if (!SG.q[code]) {
-    const m = ((SG.mem.hinnad || {}).koodid || {})[code] || {};
-    const isPlate = /^8\d\d/.test(code);
-    SG.q[code] = { teenus: m.teenus || (isPlate ? 'Lisatahvel' : 'Liiklusmärk') + (r.name && !/Tundmatu/.test(r.name) && !m.teenus ? ' – ' + r.name : ''), mood: m.mood || '', materjal: m.materjal || 'tsink', hind: m.hind || 0 };
+    const kk = (SG.mem.hinnad || {}).koodid || {};
+    const m = kk[code] || kk[String(r.code || '').trim().toLowerCase()] || {};
+    const isPlate = /^8\d\d/.test(String(r.code));
+    SG.q[code] = { auto: !m.teenus, teenus: m.teenus || '', mood: m.mood || '', materjal: m.materjal || 'tsink', hind: m.hind || 0 };
   }
+  if (SG.q[code].auto) SG.q[code].teenus = (/^8\d\d/.test(String(r.code)) ? 'Lisatahvel' : 'Liiklusmärk') + (r.name && !/Tundmatu/.test(r.name) ? ' – ' + r.name : '');
   return SG.q[code];
 }
 async function drawQuote() {
   const el = $('sg_quote'); if (!el) return;
   try { await quoteMem(); } catch (e) { el.innerHTML = ''; return; }
   const signs = SG.rows.filter(r => r.use && String(r.code || '').trim() && Math.round(num(r.count)) > 0);
-  const lines = signs.map(r => Object.assign({ kood: String(r.code).trim(), kogus: Math.round(num(r.count)) }, quoteLine(r)));
+  const lines = signs.map(r => Object.assign({ kood: String(r.code).trim(), variant: r.variant || '', key: qKey(r), kogus: Math.round(num(r.count)) }, quoteLine(r)));
   const sum = lines.reduce((t, l) => t + l.kogus * num(l.hind), 0) + SG.extras.reduce((t, l) => t + num(l.kogus) * num(l.hind), 0);
   const km = num(SG.meta.km);
   const inp = (k, lab, extra = '') => `<label>${lab}<input data-m="${k}" value="${esc(SG.meta[k] ?? '')}" ${extra}></label>`;
@@ -203,19 +207,20 @@ async function drawQuote() {
     <div class="g">${inp('nr', 'Pakkumise nr')}<label>Andmed pakkumisest<select id="qo"><option value="">– vali –</option>${(SG.offers || []).map(o => `<option value="${esc(o.id)}">${esc(o.nr + ' ' + (o.nm || '').slice(0, 40))}</option>`).join('')}</select></label>${inp('klient', 'Klient')}${inp('regkood', 'Registrikood')}${inp('kontakt', 'Kontaktisik')}${inp('kuupaev', 'Kuupäev')}${inp('km', 'Käibemaks, %', 'type="number" min="0"')}</div>
     <label style="margin-top:12px">Objekt<input data-m="objekt" value="${esc(SG.meta.objekt || '')}"></label>
     <h3 style="margin:16px 0 8px;font-size:18px">Märgid</h3>
-    <div class="scroll"><table class="stack" id="q_signs"><thead><tr><th>Kood</th><th>Teenus / toode</th><th>Mõõt</th><th>Materjal</th><th class="n">Kogus</th><th class="n">Hind, €</th><th class="n">Summa</th></tr></thead><tbody>${lines.map(l => `<tr data-c="${esc(l.kood.toLowerCase())}"><td>${esc(l.kood)}</td>
+    <div class="scroll"><table class="stack" id="q_signs"><thead><tr><th>Kood</th><th>Teenus / toode</th><th>Mõõt</th><th>Materjal</th><th class="n">Kogus</th><th class="n">Hind, €</th><th class="n">Summa</th></tr></thead><tbody>${lines.map(l => `<tr data-c="${esc(l.key)}"><td>${esc(l.kood)}${l.variant ? ` <span class="hint">(${esc(l.variant)})</span>` : ''}</td>
       <td><input data-q="teenus" value="${esc(l.teenus)}" style="min-width:200px"></td><td><input data-q="mood" value="${esc(l.mood)}" style="width:90px" placeholder="15GP"></td><td><input data-q="materjal" value="${esc(l.materjal)}" style="width:90px"></td>
       <td class="n">${l.kogus}</td><td class="n"><input class="w-p${num(l.hind) ? '' : ' zero'}" data-q="hind" type="number" min="0" step="0.01" value="${esc(l.hind)}"></td><td class="n">${eur(l.kogus * num(l.hind))}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Märke pole valitud.</td></tr>'}</tbody></table></div>
     <h3 style="margin:16px 0 8px;font-size:18px">Lisaread</h3>
     <div class="scroll"><table class="stack" id="q_extra"><thead><tr><th>Teenus / toode</th><th>Mõõt</th><th>Materjal</th><th class="n">Kogus</th><th class="n">Hind, €</th><th class="n">Summa</th><th></th></tr></thead><tbody>${SG.extras.map((x, i) => `<tr data-i="${i}">
       <td><input data-x="teenus" value="${esc(x.teenus)}" style="min-width:160px"></td><td><input data-x="mood" value="${esc(x.mood)}" style="width:90px"></td><td><input data-x="materjal" value="${esc(x.materjal)}" style="width:90px"></td>
       <td class="n"><input class="w-q" data-x="kogus" type="number" min="0" step="any" value="${esc(x.kogus)}"></td><td class="n"><input class="w-p" data-x="hind" type="number" min="0" step="0.01" value="${esc(x.hind)}"></td><td class="n">${eur(num(x.kogus) * num(x.hind))}</td><td><button class="x" data-xdel="${i}" aria-label="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>
+    ${SG.postid ? `<p class="hint" style="margin-top:10px">Skeemi järgi hinnanguliselt <b>${SG.postid} märgikohta (posti)</b> ja neil ${SG.postidelMarke} märki – lähestikku olevad tähised loetakse üheks kohaks, tõkkepiirded ja püsttähised (68x) mitte. <button type="button" id="q_est">Täida lisaread hinnanguga</button></p>` : ''}
     <div class="row" style="margin-top:12px"><button id="q_add">+ Lisarida</button><span class="sp"></span><b>Vahesumma ${eur(sum)} · km ${eur(sum * km / 100)} · kokku ${eur(sum * (1 + km / 100))}</b><button class="pri" id="q_dl">Laadi hinnapakkumine (Excel)</button></div></div>`;
   labelCells();
   el.oninput = e => {
     const t = e.target, d = t.dataset;
     if (d.m) SG.meta[d.m] = t.value;
-    else if (d.q) { const c = t.closest('tr').dataset.c; SG.q[c][d.q] = d.q === 'hind' ? num(t.value) : t.value; if (d.q === 'hind') t.classList.toggle('zero', !num(t.value)); }
+    else if (d.q) { const c = t.closest('tr').dataset.c; SG.q[c][d.q] = d.q === 'hind' ? num(t.value) : t.value; if (d.q === 'teenus') SG.q[c].auto = false; if (d.q === 'hind') t.classList.toggle('zero', !num(t.value)); }
     else if (d.x) { SG.extras[+t.closest('tr').dataset.i][d.x] = (d.x === 'hind' || d.x === 'kogus') ? num(t.value) : t.value; }
     else return;
     if (d.q === 'hind' || d.x === 'hind' || d.x === 'kogus' || d.m === 'km') { clearTimeout(SG.qt); SG.qt = setTimeout(() => { const f = document.activeElement; const key = f && (f.dataset.q || f.dataset.x); const row = f && f.closest('tr'); const rid = row && (row.dataset.c || row.dataset.i); drawQuote().then(() => { if (!key) return; const sel = row && row.dataset.c !== undefined ? `#q_signs tr[data-c="${CSS.escape(rid)}"] [data-q="${key}"]` : `#q_extra tr[data-i="${rid}"] [data-x="${key}"]`; const n = document.querySelector(sel); if (n) { n.focus(); const v = n.value; n.value = ''; n.value = v; } }); }, 700); }
@@ -227,9 +232,14 @@ async function drawQuote() {
     Object.assign(SG.meta, { klient: o.kl || SG.meta.klient, kontakt: o.ki || SG.meta.kontakt, objekt: o.nm || SG.meta.objekt });
     drawQuote();
   };
+  if ($('q_est')) $('q_est').onclick = () => {
+    const set = (re, v) => { const x = SG.extras.find(e => re.test(e.teenus)); if (x) x.kogus = v; };
+    set(/^post/i, SG.postid); set(/^vundament|^alus/i, SG.postid); set(/^klamber/i, SG.postidelMarke * 2); set(/^paigaldus/i, SG.postid);
+    toast('Post, vundament, klambrid (2 märgi kohta) ja paigaldus täidetud hinnanguga – kontrolli.'); drawQuote();
+  };
   $('q_add').onclick = () => { SG.extras.push({ teenus: '', mood: '', materjal: '', kogus: 1, hind: 0 }); drawQuote(); };
   $('q_dl').onclick = async () => {
-    const items = lines.map(l => ({ kood: l.kood, teenus: SG.q[l.kood.toLowerCase()].teenus, mood: SG.q[l.kood.toLowerCase()].mood, materjal: SG.q[l.kood.toLowerCase()].materjal, kogus: l.kogus, hind: num(SG.q[l.kood.toLowerCase()].hind) }))
+    const items = lines.map(l => ({ kood: l.kood, variant: l.variant, teenus: SG.q[l.key].teenus, mood: SG.q[l.key].mood, materjal: SG.q[l.key].materjal, kogus: l.kogus, hind: num(SG.q[l.key].hind) }))
       .concat(SG.extras.filter(x => num(x.kogus) > 0 && x.teenus).map(x => ({ kood: '', teenus: x.teenus, mood: x.mood, materjal: x.materjal, kogus: num(x.kogus), hind: num(x.hind) })));
     if (!items.length) { toast('Pakkumises pole ridu.'); return; }
     const b = $('q_dl'); b.disabled = true;

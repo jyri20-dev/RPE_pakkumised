@@ -37,6 +37,13 @@ assert.strictEqual(sg.rows.find(r => r.code === '158').name, 'Teetööd');
 assert.ok(/kollane taust/i.test(sg.rows.find(r => r.code === '537bk').info));
 const xl = signsXlsx(sg.rows, { file: 'x.pdf' });
 assert.strictEqual(xl.slice(0, 2).toString(), 'PK');
+// Päris skeemid (AutoCAD LT, pööratud leht, legend 90°, lisatahvel 891b, kiirus 30 märgi sees)
+const real = n => { const r = countSigns(JSON.parse(fs.readFileSync(path.join(__dirname, 'skeem-' + n + '.json'), 'utf8'))); return Object.fromEntries(r.rows.map(x => [x.code + (x.variant ? '(' + x.variant + ')' : ''), x.count])); };
+assert.deepStrictEqual(real('20760'), { '158': 2, '162': 1, '163': 1, '422': 1, '684': 3, '686a': 2, '686b': 1 }, 'skeem 20760');
+assert.deepStrictEqual(real('20761'), { '158': 1, '331': 1, '351(30)': 1, '415': 1, '422': 2, '537ak': 2, '675': 2, '684': 3, '686b': 2, '891b': 1 }, 'skeem 20761');
+assert.deepStrictEqual(real('20762'), { '158': 3, '351(30)': 3, '421': 2, '422': 1, '537bk': 2, '684': 2, '686a': 4, '686b': 1 }, 'skeem 20762');
+const posts = n => { const r = countSigns(JSON.parse(fs.readFileSync(path.join(__dirname, 'skeem-' + n + '.json'), 'utf8'))); return [r.posts, r.signsOnPosts]; };
+assert.deepStrictEqual(posts('20760'), [3, 5], 'postid 20760'); assert.deepStrictEqual(posts('20761'), [8, 11], 'postid 20761'); assert.deepStrictEqual(posts('20762'), [7, 11], 'postid 20762');
 // Sünteetilised skeemid (test/pdf/cases.py): plokid (XObject), legend, virnastatud tähised, ühikud
 const { pdfText } = require('../lib/pdf');
 const cnt = f => { const runs = []; pdfText(fs.readFileSync(path.join(__dirname, 'pdf', f)), 300, runs); return Object.fromEntries(countSigns(runs).rows.map(r => [r.code, r.count])); };

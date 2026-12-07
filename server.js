@@ -248,6 +248,14 @@ async function api(req, res, parts) {
   // Ainult admin: hinnakirja, põhja, pordi ja tehisaru muutmine, varukoopia, serveri logi
   if (!isAdmin && ((parts[0] === 'hinnakiri' && method !== 'GET') || (parts[0] === 'mall' && method !== 'GET') || (parts[0] === 'port' && method !== 'GET') || parts[0] === 'ai-test' || parts[0] === 'varukoopia' || (parts[0] === 'logi' && parts[1] === 'server'))) return adminOnly();
   // Märkide hinnapakkumine RPE Exceli põhjal
+  // Märgikataloogi täiendamine: kasutaja antud nimi tundmatule tähisele jääb meelde
+  if (parts[0] === 'margid' && parts[1] === 'kataloog' && method === 'PUT') {
+    const b = await readBody(req); const kood = String(b.kood || '').trim().toLowerCase(), nimi = String(b.nimi || '').trim().slice(0, 120);
+    if (!signs.isCode(kood) || !nimi) return send(res, 400, { error: 'Vigane tähis või nimi' });
+    const f = path.join(DATA_DIR, 'margikataloog.json'); const list = readJSON(f, []).filter(x => String(x.kood).toLowerCase() !== kood);
+    list.push({ kood, nimi, info: String(b.info || '').slice(0, 300) }); writeJSON(f, list);
+    signs.setUserFile(f); return send(res, 200, { ok: true });
+  }
   if (parts[0] === 'margid' && parts[1] === 'hinnad' && method === 'GET') {
     const st = readJSON(SETTINGS_FILE, {});
     const y = new Date().getFullYear(); const last = String(st.margi_nr || '');
@@ -258,7 +266,7 @@ async function api(req, res, parts) {
     const b = await readBody(req);
     const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
     const items = (Array.isArray(b.items) ? b.items : []).filter(i => i && typeof i === 'object').slice(0, 500).map(i => ({
-      kood: String(i.kood || '').slice(0, 20), teenus: String(i.teenus || '').slice(0, 200), mood: String(i.mood || '').slice(0, 30), materjal: String(i.materjal || '').slice(0, 30),
+      kood: String(i.kood || '').slice(0, 20), variant: String(i.variant || '').slice(0, 10), teenus: String(i.teenus || '').slice(0, 200), mood: String(i.mood || '').slice(0, 30), materjal: String(i.materjal || '').slice(0, 30),
       kogus: Math.max(0, num(i.kogus)), hind: Math.max(0, Math.round(num(i.hind) * 100) / 100) })).filter(i => i.kogus > 0 && (i.kood || i.teenus));
     if (!items.length) return send(res, 400, { error: 'Pakkumises pole ühtegi rida (kogus > 0).' });
     const m = b.meta && typeof b.meta === 'object' ? b.meta : {};
@@ -266,7 +274,7 @@ async function api(req, res, parts) {
     let out; try { out = buildQuote(quoteTemplate(), items, meta); } catch (e) { return send(res, 500, { error: 'Exceli põhja täitmine ebaõnnestus: ' + e.message }); }
     // Jäta hinnad ja number meelde
     const mem = readJSON(MARGI_HINNAD, { koodid: {}, lisad: null });
-    for (const i of items) if (i.kood) mem.koodid[i.kood.toLowerCase()] = { teenus: i.teenus, mood: i.mood, materjal: i.materjal, hind: i.hind };
+    for (const i of items) if (i.kood) mem.koodid[(i.kood + (i.variant ? '|' + i.variant : '')).toLowerCase()] = { teenus: i.teenus, mood: i.mood, materjal: i.materjal, hind: i.hind };
     if (Array.isArray(b.lisad)) mem.lisad = b.lisad.slice(0, 50).map(l => ({ teenus: String(l.teenus || '').slice(0, 200), mood: String(l.mood || '').slice(0, 30), materjal: String(l.materjal || '').slice(0, 30), hind: num(l.hind) }));
     writeJSON(MARGI_HINNAD, mem);
     if (/^\d+$/.test(meta.nr)) { const st = readJSON(SETTINGS_FILE, {}); st.margi_nr = meta.nr; writeJSON(SETTINGS_FILE, st); }
@@ -314,7 +322,7 @@ async function api(req, res, parts) {
     try { text = pdfText(buf, 300, runs); } catch (e) { return send(res, 400, { error: 'PDF-i lugemine ebaõnnestus: ' + e.message }); }
     if (!runs.length) return send(res, 200, { rows: [], total: 0, note: 'PDF-ist ei leitud tekstikihti (skaneeritud joonist ei saa lugeda). Vajalik on vektor-PDF, kus märgi tähised on tekstina.' });
     const r = signs.countSigns(runs);
-    return send(res, 200, { rows: r.rows, total: r.total, legend: r.legendLabels, other: r.otherSizeLabels, check: r.check.slice(0, 200), pages: r.pages, kataloog: signs.catalogList() });
+    return send(res, 200, { rows: r.rows, total: r.total, legend: r.legendLabels, other: r.otherSizeLabels, check: r.check.slice(0, 200), pildid: (r.unlabeledImages || []).length, postid: r.posts || 0, postidelMarke: r.signsOnPosts || 0, pages: r.pages, kataloog: signs.catalogList() });
   }
   if (parts[0] === 'parsi' && method === 'POST') {
     const b = await readBody(req);
