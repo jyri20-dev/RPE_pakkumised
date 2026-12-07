@@ -50,18 +50,27 @@ function fakeNet(places, routeKm, opt) {
     if (opt.fail) throw Object.assign(new Error('getaddrinfo ENOTFOUND nominatim.openstreetmap.org'), { name: 'TypeError' });
     const u = new URL(url);
     if (u.hostname === 'nominatim.openstreetmap.org') { const p = places[u.searchParams.get('q')]; return { ok: true, json: async () => p ? [{ lat: String(p[0]), lon: String(p[1]), display_name: u.searchParams.get('q') + ', Eesti' }] : [] }; }
-    if (u.hostname === 'router.project-osrm.org') { if (opt.noRoute) return { ok: false, status: 503, json: async () => ({}) }; return { ok: true, json: async () => ({ code: 'Ok', routes: [{ distance: routeKm * 1000, duration: routeKm * 40 }] }) }; }
+    if (u.pathname.endsWith('/bridges/MapServer/0/query')) {
+      assert.strictEqual(u.searchParams.get('outSR'), '4326');
+      const feature = (name, x, y) => ({ attributes: { road_nr: 24180, bridge_name: name }, geometry: { x, y } });
+      return { ok: true, json: async () => ({ features: opt.bridge ? [feature('Koodre sild', 25.3, 58.2), feature('Kulli sild', 25.2819064, 58.1663554)] : [] }) };
+    }
+    if (u.pathname.endsWith('/routing/NAServer/Route/solve')) {
+      if (opt.noRoute) return { ok: false, status: 503, json: async () => ({}) };
+      return { ok: true, json: async () => ({ routes: { features: [{ attributes: { StopCount: 2, Total_length: routeKm * 1000, Total_time: 146 } }] } }) };
+    }
     throw new Error('võõras aadress ' + url);
   };
   let clock = 1e12; const waits = [];
   return { fetch, calls, now: () => clock, sleep: async ms => { waits.push(ms); clock += ms; }, waits };
 }
 const PL = { 'Ranna tee 13, Tabasalu': [59.4296, 24.548], Veelikse: [58.06, 25.70], 'Vana-Kariste': [58.10, 25.80], Suigu: [58.40, 24.60], Tootsi: [58.55, 24.82] };
-t('geo: Kulli – tee otsad, objekt tee km järgi, OSRM, vahemälu ja 1 päring/s', async () => {
+t('geo: Kulli – ligikaudsed tee otsad, Tark Tee, vahemälu ja 1 päring/s', async () => {
   const dir = tmp(); const n = fakeNet(PL, 204.6);
   const G = geo.makeGeo({ dataDir: dir, version: '9.9.9', fetch: n.fetch, now: n.now, sleep: n.sleep });
   const r = await G.distance({ nm: KULLI, km: '7,193' }, 'Ranna tee 13, Tabasalu');
-  assert.strictEqual(r.km, 205); assert.ok(/^OSRM, Veelikse → Vana-Kariste km 7,193$/.test(r.kuidas), r.kuidas);
+  assert.strictEqual(r.km, 205); assert.ok(/^Tark Tee · kiireim marsruut, Veelikse → Vana-Kariste km 7,193$/.test(r.kuidas), r.kuidas);
+  assert.strictEqual(r.hinnang, true);
   assert.ok(r.lat > 58.06 && r.lat < 58.1 && r.lon > 25.7 && r.lon < 25.8, 'objekt otste vahel');
   assert.ok(r.osm_link.startsWith('https://www.openstreetmap.org/directions?'));
   assert.strictEqual(n.calls.filter(u => u.includes('nominatim')).length, 3, 'baas + kaks otsa');
@@ -71,8 +80,19 @@ t('geo: Kulli – tee otsad, objekt tee km järgi, OSRM, vahemälu ja 1 päring/
   const r2 = await G.distance({ nm: KULLI }, 'Ranna tee 13, Tabasalu');
   assert.strictEqual(n.calls.length, before, 'teine kord vahemälust'); assert.strictEqual(r2.km, 205, 'tee km objekti nimest');
   // uus objekt samas kaustas: vahemälu failist
-  const G2 = geo.makeGeo({ dataDir: dir, fetch: async () => { throw new Error('ei tohi võrku minna'); } });
+  const G2 = geo.makeGeo({ dataDir: dir, now: n.now, fetch: async () => { throw new Error('ei tohi võrku minna'); } });
   assert.strictEqual((await G2.distance({ nm: KULLI }, 'Ranna tee 13, Tabasalu')).km, 205);
+});
+t('geo: Kulli silla registripunkt ja ametlik marsruut', async () => {
+  const n = fakeNet(PL, 194.45, { bridge: true });
+  const G = geo.makeGeo({ fetch: n.fetch, now: n.now, sleep: n.sleep });
+  const r = await G.distance({ nm: KULLI }, '59.424551, 24.543118');
+  assert.deepStrictEqual([r.lat, r.lon, r.km, r.hinnang], [58.166355, 25.281906, 194, false]);
+  assert.strictEqual(r.allikas, 'Transpordiamet · Tark Tee');
+  assert.deepStrictEqual(n.calls.map(x => new URL(x).hostname), ['tarktee.transpordiamet.ee', 'tarktee.transpordiamet.ee']);
+  const query = new URL(n.calls[1]).searchParams;
+  assert.strictEqual(query.get('stops'), '24.543118,59.424551;25.2819064,58.1663554');
+  assert.strictEqual(query.get('ignoreInvalidLocations'), 'false');
 });
 t('geo: Uru – „Suigu-Tootsi“ osadena; koordinaatidega baas', async () => {
   const n = fakeNet(PL, 120);

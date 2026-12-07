@@ -190,8 +190,8 @@
     const late = it.filter(o => o.d < 0).length;
     const w = d => d < 0 ? `möödas ${-d} p` : d === 0 ? 'täna' : d === 1 ? 'homme' : `${d} p pärast`;
     // Üks rida pakkumise kohta: märk (sama stiil nagu nimekirja tähtaja veerus), number + objekt, kuupäev – kitsal ekraanil murdub
-    return `<div class="note dlban${late ? ' dlate' : ''}" role="status"><b class="dlh">${late ? `${late} pakkumise tähtaeg on möödas` : ''}${late && it.length > late ? ', ' : ''}${it.length > late ? `${it.length - late} pakkumise tähtaeg ${days ? `${days} päeva jooksul` : 'täna'}` : ''}:</b>
-      <ul class="dll">${it.slice(0, 6).map(o => `<li class="dli"><span class="${o.d < 0 ? 'dlwarn' : 'dlsoon'}">${w(o.d)}</span> <a href="#/p/${E(o.id)}"><span class="dln">${E(o.nr)}</span> ${E(String(o.nm || 'Nimetu').slice(0, 60))}</a> <span class="dld">${E(fmtD(o.dl))}</span></li>`).join('')}${it.length > 6 ? `<li class="dli dlmore">… ja veel ${it.length - 6}</li>` : ''}</ul></div>`;
+    return `<details class="note dlban${late ? ' dlate' : ''}"><summary>${late ? `${late} pakkumise tähtaeg on möödas` : ''}${late && it.length > late ? ', ' : ''}${it.length > late ? `${it.length - late} pakkumise tähtaeg ${days ? `${days} päeva jooksul` : 'täna'}` : ''}</summary>
+      <ul class="dll">${it.slice(0, 6).map(o => `<li class="dli"><span class="${o.d < 0 ? 'dlwarn' : 'dlsoon'}">${w(o.d)}</span> <a href="#/p/${E(o.id)}"><span class="dln">${E(o.nr)}</span> ${E(String(o.nm || 'Nimetu').slice(0, 60))}</a> <span class="dld">${E(fmtD(o.dl))}</span></li>`).join('')}${it.length > 6 ? `<li class="dli dlmore">… ja veel ${it.length - 6}</li>` : ''}</ul></details>`;
   }
 
   // ---------- „Uus päringust“: .eml → tekst + manused, .msg → selgitus ----------

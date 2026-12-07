@@ -187,6 +187,21 @@ t('M: mergeAi puhastab ja liidab', () => {
   assert.strictEqual(o.rent.length, 2); assert.strictEqual(o.lisa[0].pid, 'reg'); assert.strictEqual(o.et, 1); assert.strictEqual(o.variandid[0].la, 'Eesõigusmärgid');
   assert.ok(/\nA$/.test(o.ee) && /\nB$/.test(o.ei)); assert.ok(/Liiklussagedus ca 120/.test(o.markus));
 });
+t('O: sulgemine – foorid ja kululoendi ridade topelt lisateenused eemaldatakse, töömaa märgid ülejäänud ajaks', () => {
+  const o = { la: 'Sulgemine ja ümbersõit', ku: 5, sulg: 4, rent: [{ pid: 'tok', q: 12, m: 4 }, { pid: 'foor', q: 1, m: 4 }, { pid: 'ptah', q: 4, m: 4, nm: 'Püsttähised' }, { pid: 'mark', q: 20, m: 6 }],
+    lisa: [{ pid: 'ptp', q: 23, nm: 'Kollased tähispostid (70500a, 70501b)' }, { pid: 'reg', q: 8, nm: 'Reguleerija' }],
+    kl_rows: [{ on: true, art: '70501b', nm: 'Tähispost – kollane, muldesse' }, RC.row70901()] };
+  const notes = RC.tidyOffer(o, prices);
+  assert.ok(!o.rent.some(r => r.pid === 'foor'), 'foor eemaldatud');
+  assert.strictEqual(o.rent.find(r => r.pid === 'ptah').m, 1, 'püsttähised ainult avatud perioodil');
+  assert.strictEqual(o.rent.find(r => r.pid === 'mark').m, 5, 'rent ei ületa ehituse kestust');
+  assert.deepStrictEqual(o.lisa.map(l => l.pid), ['reg'], 'tähispostid on kululoendis, mitte lisateenus');
+  assert.ok(notes.length >= 2 && notes.some(n => /foorid/.test(n)));
+  // kululoendi rida saab hinnakirja hinna ka hiljem (p puudub)
+  const pr = prices.map(p => p.id === 'ptp' ? Object.assign({}, p, { p: 18, vt: 'tähispost' }) : p);
+  const r = RC.calc({ kl_rows: [{ on: true, art: '70501b', nm: 'Tähispost – kollane, muldesse', q: 21, u: 'tk', p: 0 }] }, pr);
+  assert.strictEqual(r.rows[0].s, 378);
+});
 t('N: buildContent saadab kõik failid tehisarule (PDF, pilt, tekst) ja ütleb, mis jäi välja', () => {
   const png = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG\r\n\x1a\n'), Buffer.alloc(100)]);
   const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type /Page>>endobj\n%%EOF');
@@ -195,9 +210,39 @@ t('N: buildContent saadab kõik failid tehisarule (PDF, pilt, tekst) ja ütleb, 
     { name: 'eritingimused.docx', aiBuf: Buffer.from('PK'), doc: { text: 'Sulgemine 4 kuud' } }, { name: 'joonis.dwg', aiBuf: Buffer.from('AC1032') }] });
   const how = Object.fromEntries(r.files.map(f => [f.nimi, f.kuidas]));
   assert.deepStrictEqual(how, { 'skeem.pdf': 'PDF dokumendina', 'foto.PNG': 'pildina', 'suur.jpg': 'ei saadetud', 'eritingimused.docx': 'tekstina', 'joonis.dwg': 'ei saadetud' });
-  assert.ok(/DWG-joonist ei saa lugeda/.test(r.files[4].pohjus) && /3.75 MB/.test(r.files[2].pohjus));
+  assert.ok(/DXF- või PDF-koopia/.test(r.files[4].pohjus) && /3.75 MB/.test(r.files[2].pohjus));
   assert.strictEqual(r.content.filter(c => c.type === 'document').length, 1); assert.strictEqual(r.content.filter(c => c.type === 'image')[0].source.media_type, 'image/png');
   assert.ok(r.content.some(c => c.type === 'text' && /LISATEENUSTE ID-D.*"reg"/.test(c.text)));
 });
 
+t('Dokumendi märginõuded, lugemata joonis ja rendikoguste kontroll jäävad mustandile', () => {
+  const { analyseDoc } = require('../lib/parse');
+  const doc = analyseDoc('3.8 Liikluskorraldus\nProjektiga tuleb paigaldada kaks tekstilist liiklusmärki 641. Kile RA2 ja materjal alumiinium.\nTähispostid koguses 21tk. Töövõtja peab tagama jalakäijate ülepääsu kogu ehituse vältel.');
+  assert.strictEqual(doc.margid[0].code, '641');
+  assert.strictEqual(doc.margid[0].count, 2);
+  assert.match(doc.margid[0].spec, /RA2/);
+  assert.strictEqual(doc.tahisposte, 21);
+  const c = RC.buildOffer({ nm: 'Näidisobjekt', ku: 5, sulg: 4, la: 'Sulgemine ja ümbersõit' }, [
+    { name: 'Seletuskiri.pdf', kind: 'doc', doc },
+    { name: 'Asendiplaan.dwg', kind: 'muu', note: 'Salvesta DXF-ina.' }
+  ], 'Näidispäring', { prices, set: seed.settings });
+  assert.match(c.allikas.dokumendid[0].faktid.join(' '), /kogu ehituse vältel/);
+  assert.strictEqual(c.allikas.dokumendid[1].info, 'Salvesta DXF-ina.');
+  assert.ok(RC.warnings(c, RC.calc(c, prices), prices).some(w => w.k === 'skeem'));
+  c.margidKontrollitud = true;
+  assert.ok(!RC.warnings(c, RC.calc(c, prices), prices).some(w => w.k === 'skeem'));
+});
+t('Saatmise kontroll leiab puuduva kataloogihinna ja nulliga üle kirjutatud rendihinna', () => {
+  const c = Object.assign(RC.blankOffer(), {
+    km: 10,
+    rent: [{ pid: 'mark', q: 4, m: 2, nm: 'Töömaa märgid', hind: 0 }],
+    allikas: { rendiallikas: 'margiloend' }
+  });
+  const partial = prices.filter(p => p.id !== 'too');
+  const checks = RC.draftChecks(c, RC.calc(c, partial), partial);
+  assert.match(checks.find(w => w.k === 'price').t, /Töötund.*Töömaa märgid/);
+  assert.ok(checks.some(w => w.k === 'skeem'));
+  c.kl_rows[0].on = false;
+  assert.ok(!RC.draftChecks(c, RC.calc(c, partial), partial).some(w => w.k === 'price' || w.k === 'skeem'));
+});
 console.log(`Pakkumise testid OK (${n})`);

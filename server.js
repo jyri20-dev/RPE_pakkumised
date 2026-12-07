@@ -24,6 +24,9 @@ const { countBlocks, decodeText } = require('./lib/blocks');
 const cad = require('./lib/cad');
 const worktime = require('./lib/worktime');
 const { writeXlsx, colName } = require('./lib/xlsxw');
+const { offerExcel } = require('./lib/offer-excel');
+const { offerPdf } = require('./lib/offer-pdf');
+const RCalc = require('./public/calc.js');
 const TT_DIR = path.join(DATA_DIR, 'tooajad');
 const TT_ALIAS = path.join(DATA_DIR, 'tootajad.json');
 const MALL_DIR = path.join(DATA_DIR, 'mallid');
@@ -40,6 +43,8 @@ const learn = require('./lib/learn').makeLearn(DATA_DIR);
 const backup = require('./lib/backup');
 const { makeIndex } = require('./lib/index');
 const { makeAutomation } = require('./lib/automaatika');
+const { makeOutlook } = require('./lib/outlook');
+const { mailToInput } = require('./lib/intake');
 const FILES_DIR = path.join(DATA_DIR, 'failid');
 const { makeW1 } = require('./lib/w1api');
 const { maskSecrets } = require('./lib/links');
@@ -188,7 +193,7 @@ function serveStatic(req, res, urlPath) {
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Ei leitud', 'text/plain');
     // Uuenduse järel peab brauser laadima uue app.js/app.css (versioon aadressis)
-    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
+    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid|outlook)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
     res.end(data);
   });
@@ -276,6 +281,8 @@ async function api(req, res, parts) {
   if (['kaugus', 'kliendid', 'statistika'].includes(P0) && !can('pakkumised')) return noRight();
   // Taustatööde ja e-posti päringute teed (lib/automaatika.js)
   { const r = await auto.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
+  // Outlook (Microsoft 365) postkastist päringu valimine (lib/outlook.js)
+  { const r = await outlook.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
   { const r = await lingid.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
 
   if (parts[0] === 'mina' && method === 'PUT') {
@@ -473,7 +480,11 @@ async function api(req, res, parts) {
     signs.setUserFile(path.join(DATA_DIR, 'margikataloog.json'));
     const mapping = readJSON(path.join(DATA_DIR, 'plokid.json'), {});
     const nm = String(b.name || '');
-    if (cad.isDwg(buf, nm)) { const i = cad.dwgInfo(buf); return send(res, 200, { error: `DWG-fail (${i.versioon}). ${i.juhis}`, dwg: true, versioon: i.versioon, juhis: i.juhis, eelvaade: i.eelvaade || null }); }
+    if (cad.isDwg(buf, nm)) {
+      // DWG loetakse otse; kui ei õnnestu (2007 vorming, kahjustatud või krüpteeritud fail), eelvaade ja selge põhjus
+      try { const r = cad.countDwg(buf, nm, mapping); delete r.tekstid; return send(res, 200, Object.assign(r, { kataloog: signs.catalogList() })); }
+      catch (e) { const i = cad.dwgInfo(buf); const why = e instanceof cad.DwgError ? e.message : 'DWG-faili ei õnnestunud lugeda (' + e.message + ').'; return send(res, 200, { error: `DWG-fail (${i.versioon}): ${why}`, dwg: true, versioon: i.versioon, juhis: e instanceof cad.DwgError && e.code === 'version' ? why : why + ' ' + i.juhis, eelvaade: i.eelvaade || null }); }
+    }
     if (cad.isDxf(buf, nm)) { try { const r = cad.countDxf(buf, nm, mapping); delete r.tekstid; return send(res, 200, Object.assign(r, { kataloog: signs.catalogList() })); } catch (e) { return send(res, 400, { error: 'DXF-i lugemine ebaõnnestus: ' + e.message }); } }
     try { const r = countBlocks(buf, nm, mapping); return send(res, 200, Object.assign(r, { kataloog: signs.catalogList(), allikas: 'plokid' })); }
     catch (e) { return send(res, 400, { error: e.message }); }
@@ -573,19 +584,36 @@ async function api(req, res, parts) {
     const groups = step('E-kirja lahtilugemine', () => analyse(text, { ownDomain: st.domeen || 'rpe.ee' })) || [{ rh: '', found: ['E-kirja lugemine ebaõnnestus'], sentences: [], links: [], la: 'Töömaa tähistus' }];
     const files = [];
     // Sisendfailid; ZIP-manused (nt riigihanke dokumentide pakk) pakitakse lahti ja iga sobiv fail loetakse eraldi
-    const READABLE = /\.(xlsx|xlsm|docx|pdf|txt|md|csv|dxf|png|jpe?g|webp)$/i;
+    const READABLE = /\.(xlsx|xlsm|docx|pdf|txt|md|csv|dxf|dwg|png|jpe?g|webp)$/i;
     const inputs = [];
-    for (const f of (Array.isArray(b.files) ? b.files : []).slice(0, 20)) {
-      if (!f || typeof f !== 'object') continue;
-      const name = String(f.name || 'fail'); const buf = Buffer.from(String(f.data || ''), 'base64');
-      if (path.extname(name).toLowerCase() === '.zip') {
-        let list = null;
-        step('ZIP: ' + name, () => { list = [...readZip(buf, n => READABLE.test(n) && !/(^|\/)(__MACOSX|\.)/.test(n))].filter(([n, d]) => d.length); return true; });
-        if (list && list.length) { for (const [n, d] of list.slice(0, 30)) inputs.push({ name: name.replace(/\.zip$/i, '') + '/' + n.split('/').pop(), buf: d }); continue; }
-        files.push({ name, kind: 'muu', bytes: buf.length, note: list ? 'ZIP-ist ei leitud loetavaid faile (xlsx, docx, pdf, txt).' : 'ZIP-faili ei saanud lahti pakkida.' });
-        continue;
+    const maxInputBytes = 120e6;
+    let inputBytes = 0;
+    const addInput = (name, buf, depth = 0) => {
+      if (inputs.length >= 40 || inputBytes + buf.length > maxInputBytes) {
+        files.push({ name, kind: 'muu', bytes: buf.length, note: 'Manuste arvu või lahtipakitud mahu piir täis. Lisa oluline fail eraldi.' });
+        return;
       }
+      if (/\.zip$/i.test(name) && depth < 2) {
+        const list = step('ZIP: ' + name, () => readZip(buf, n => {
+          const base = n.split('/').pop();
+          return !/(^|\/)__MACOSX\//.test(n) && !base.startsWith('.') && (READABLE.test(base) || (depth === 0 && /\.zip$/i.test(base)));
+        }));
+        if (list?.size) {
+          inputBytes += buf.length;
+          for (const [n, data] of list) {
+            addInput(name.replace(/\.zip$/i, '') + '/' + n.split('/').pop(), data, depth + 1);
+            if (inputs.length >= 40 || inputBytes >= maxInputBytes) break;
+          }
+          return;
+        }
+        files.push({ name, kind: 'muu', bytes: buf.length, note: list ? 'ZIP-ist ei leitud loetavaid dokumente.' : 'ZIP-faili ei saanud lahti pakkida.' });
+        return;
+      }
+      inputBytes += buf.length;
       inputs.push({ name, buf });
+    };
+    for (const f of (Array.isArray(b.files) ? b.files : []).slice(0, 20)) {
+      if (f && typeof f === 'object') addInput(String(f.name || 'fail'), Buffer.from(String(f.data || ''), 'base64'));
     }
     // Kirja linkidest allalaaditud failid (b.lingid = töö id või 'auto'): sama lugemine mis manustel, sama fail ainult üks kord
     const LJ = b.lingid ? await lingid.forParse(String(b.lingid), { wait: b.lingidOota, text, audit: A }) : null;
@@ -610,14 +638,27 @@ async function api(req, res, parts) {
         } else if (ext === '.docx' && ole) r.note = 'Wordi fail on parooliga kaitstud või vanas .doc vormingus – salvesta .docx-ina.';
         else if (ext === '.docx') Object.assign(r, { kind: 'doc', doc: analyseDoc(docxText(buf)) });
         else if (ext === '.pdf') {
-          const t = pdfText(buf);
-          if (t.replace(/\s/g, '').length < 50) r.note = /\/Encrypt\b/.test(buf.slice(-4096).toString('latin1')) || /\/Encrypt\b/.test(buf.toString('latin1', 0, Math.min(buf.length, 2e6))) ? 'PDF on krüpteeritud (parooliga kaitstud) – teksti ei saa lugeda. Tehisaru saab selle siiski läbi lugeda, kui see on sisse lülitatud.' : 'PDF-ist ei saanud teksti (tõenäoliselt skaneeritud pilt).';
+          const drawing = /asendiplaan|märgiskeem|liikluskorralduse[-_ ]?skeem|ümbersõidu[-_ ]?skeem/i.test(name);
+          const runs = drawing ? [] : null;
+          const t = pdfText(buf, 300, runs);
+          if (runs?.length) r.skeem = signs.countSigns(runs).rows.slice(0, 100).map(row => ({ code: row.code, count: row.count, variant: row.variant }));
+          if (t.replace(/\s/g, '').length < 50) r.note = /\/Encrypt\b/.test(buf.slice(-4096).toString('latin1')) || /\/Encrypt\b/.test(buf.toString('latin1', 0, Math.min(buf.length, 2e6))) ? 'PDF on krüpteeritud (parooliga kaitstud) – teksti ei saa lugeda. Ava õige parooliga ja salvesta paroolita koopia.' : 'PDF-ist ei saanud teksti (tõenäoliselt skaneeritud pilt).';
           else Object.assign(r, { kind: 'doc', doc: analyseDoc(t) });
           r.pdfBase64 = buf.length < 25e6 ? buf.toString('base64') : null;
         } else if (['.txt', '.eml', '.md', '.csv'].includes(ext)) Object.assign(r, { kind: 'doc', doc: analyseDoc(decodeText(buf)) });
         else if (IMAGE_EXT.includes(ext)) Object.assign(r, { kind: 'pilt', note: st.ai_key && st.ai_on && b.ai !== false ? (buf.length > MAX_AI_IMAGE ? `Pilt on liiga suur tehisarule (${(buf.length / 1e6).toFixed(1)} MB, lubatud kuni ${MAX_AI_IMAGE / 1e6} MB) – vähenda pilti või salvesta PDF-ina.` : 'Pilt – loeb tehisaru.') : 'Pilti loeb ainult tehisaru (lülita see sisse: Seaded → Tehisaru).' });
-        else if (ext === '.dxf') { const t = cad.dxfText(buf); Object.assign(r, { kind: 'doc', doc: analyseDoc(t), note: `AutoCADi DXF: loetud ${t.split('\n').length} teksti joonisest (märgid loe Märgiloendis).` }); r.aiText = t; }
-        else r.note = ext === '.dwg' ? 'DWG-joonist ei saa lugeda – salvesta AutoCADist DXF- või PDF-ina ja lisa see.' : ext === '.xls' ? 'Vana Exceli vorming (.xls) – ava Excelis ja salvesta .xlsx-ina, siis loen kollased read.' : ext === '.doc' ? 'Vana Wordi vorming (.doc) – salvesta .docx-ina.' : 'Seda failitüüpi ei loe.';
+        else if (ext === '.dxf' || ext === '.dwg') {
+          try {
+            const count = ext === '.dwg' ? cad.countDwg : cad.countDxf;
+            const drawing = count(buf, name, readJSON(path.join(DATA_DIR, 'plokid.json'), {}));
+            const marks = drawing.rows.slice(0, 100).map(row => ({ code: row.code, count: row.count, variant: row.variant }));
+            Object.assign(r, { kind: 'doc', doc: analyseDoc(drawing.tekstid), skeem: marks,
+              note: ext.slice(1).toUpperCase() + ' loeti. Tuvastatud tähiseid ' + drawing.total + ' tk. Kontrolli skeemi liiki ja koguseid enne märkide lisamist rendipakkumisse.' });
+          } catch (e) {
+            r.note = ext.slice(1).toUpperCase() + ': ' + e.message + ' Salvesta AutoCADis DXF- või PDF-koopia ja lisa see.';
+          }
+        }
+        else r.note = ext === '.xls' ? 'Vana Exceli vorming (.xls) – ava Excelis ja salvesta .xlsx-ina, siis loen kollased read.' : ext === '.doc' ? 'Vana Wordi vorming (.doc) – salvesta .docx-ina.' : 'Seda failitüüpi ei loe.';
         if (r.doc && r.kind === 'doc' && !r.note) r.note = `Loetud ${r.doc.text.length} märki teksti${r.doc.lk ? ', leitud liikluskorralduse peatükk' : ''}.`;
         return true;
       });
@@ -625,7 +666,31 @@ async function api(req, res, parts) {
       files.push(r);
     }
     if (String(b.extra || '').trim()) files.push({ name: 'Kleebitud tekst', kind: 'doc', doc: analyseDoc(String(b.extra)) });
-    if (LJ) { lingid.noteParsed(LJ, files); const t = Date.now(); try { await lingid.applyToGroups(groups, LJ, { geo: W1.geo, baas: st.baas || SEED.settings.baas }); etapid.push({ etapp: 'Kirja lingid', ok: true, ms: Date.now() - t }); } catch (e) { etapid.push({ etapp: 'Kirja lingid', ok: false, ms: Date.now() - t, viga: e.message }); } }
+    if (LJ) { lingid.noteParsed(LJ, files); const t = Date.now(); try { await lingid.applyToGroups(groups, LJ, { geo: b.kaugusTaustal ? null : W1.geo, baas: st.baas || SEED.settings.baas }); etapid.push({ etapp: 'Kirja lingid', ok: true, ms: Date.now() - t }); } catch (e) { etapid.push({ etapp: 'Kirja lingid', ok: false, ms: Date.now() - t, viga: e.message }); } }
+
+    const attachDocuments = () => {
+      groups.forEach(g => { g.sentences = g.sentences || []; g.links = g.links || []; g.found = g.found || []; });
+      for (const r of files) {
+        const hay = (r.name + ' ' + (r.kl ? r.kl.title : '') + ' ' + (r.doc ? r.doc.text.slice(0, 5000) : '')).toLowerCase();
+        r.guess = 0;
+        groups.forEach((g, i) => {
+          const keys = [g.rh, ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s*\(\d+\))/g) || []), ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s+sil)/g) || [])].filter(Boolean);
+          if (keys.some(k => hay.includes(String(k).toLowerCase()))) r.guess = i;
+        });
+      }
+      // Dokumentidest leitud info täiendab e-kirja (kui tehisaru seda juba ei andnud)
+      groups.forEach((g, i) => {
+        const docs = files.filter(f => f.guess === i && f.doc).map(f => f.doc);
+        if (!g.sulg) { const d = docs.find(x => x.sulg); if (d) g.sulg = d.sulg; }
+        if (!g.ymbersoit_km) { const d = docs.find(x => x.ymbersoit_km); if (d) g.ymbersoit_km = d.ymbersoit_km; }
+        if (!g.ai && (!g.la || g.la === 'Töömaa tähistus')) { const d = docs.find(x => x.la); if (d) g.la = d.la; }
+        if (!g.nm) { const d = docs.find(x => x.nm); if (d) g.nm = d.nm; }
+        if (!Array.isArray(g.etapid)) { const d = docs.find(x => Array.isArray(x.etapid) && x.etapid.length); if (d) g.etapid = d.etapid; }
+        if (g.sulg) g.found = g.found.filter(f => !/sulgemise/.test(f));
+      });
+    };
+    // Dokumendist loetud väärtused on ka tehisaru võrdluse lähtekohaks.
+    attachDocuments();
 
     // Tehisaru
     let aiInfo = { kasutatud: false };
@@ -637,26 +702,7 @@ async function api(req, res, parts) {
     }
     for (const f of files) { delete f.pdfBase64; delete f.aiBuf; }
 
-    // Fail → pakkumine
-    groups.forEach(g => { g.sentences = g.sentences || []; g.links = g.links || []; g.found = g.found || []; });
-    for (const r of files) {
-      const hay = (r.name + ' ' + (r.kl ? r.kl.title : '') + ' ' + (r.doc ? r.doc.text.slice(0, 5000) : '')).toLowerCase();
-      r.guess = 0;
-      groups.forEach((g, i) => {
-        const keys = [g.rh, ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s*\(\d+\))/g) || []), ...((g.nm || '').match(/[A-ZÕÄÖÜ][a-zõäöüšž]{3,}(?=\s+sil)/g) || [])].filter(Boolean);
-        if (keys.some(k => hay.includes(String(k).toLowerCase()))) r.guess = i;
-      });
-    }
-    // Dokumentidest leitud info täiendab e-kirja (kui tehisaru seda juba ei andnud)
-    groups.forEach((g, i) => {
-      const docs = files.filter(f => f.guess === i && f.doc).map(f => f.doc);
-      if (!g.sulg) { const d = docs.find(x => x.sulg); if (d) g.sulg = d.sulg; }
-      if (!g.ymbersoit_km) { const d = docs.find(x => x.ymbersoit_km); if (d) g.ymbersoit_km = d.ymbersoit_km; }
-      if (!g.ai && (!g.la || g.la === 'Töömaa tähistus')) { const d = docs.find(x => x.la); if (d) g.la = d.la; }
-      if (!g.nm) { const d = docs.find(x => x.nm); if (d) g.nm = d.nm; }
-      if (!Array.isArray(g.etapid)) { const d = docs.find(x => Array.isArray(x.etapid) && x.etapid.length); if (d) g.etapid = d.etapid; }
-      if (g.sulg) g.found = g.found.filter(f => !/sulgemise/.test(f));
-    });
+    attachDocuments();
     groups.forEach((g, i) => {
       g.kysimused = step('Küsimused ' + (g.rh || i + 1), () => {
         const rule = questions(g, files.filter(f => f.guess === i));
@@ -794,7 +840,7 @@ async function api(req, res, parts) {
   // Märgiloend → pakkumine: loendatud märgid rendivahenditeks, postid/alused lisateenusteks (uus või olemasolev pakkumine)
   if (parts[0] === 'pakkumised' && parts[2] === 'margid' && method === 'POST') {
     if (!can('margid')) return noRight();
-    const b = await readBody(req); const prices = readJSON(PRICES_FILE, []); const RCalc = require('./public/calc.js');
+    const b = await readBody(req); const prices = readJSON(PRICES_FILE, []);
     const isNew = parts[1] === 'uus'; let o, f;
     if (isNew) {
       const m = b.meta && typeof b.meta === 'object' ? b.meta : {}; const now = new Date().toISOString(); const nid = crypto.randomBytes(6).toString('hex');
@@ -807,9 +853,10 @@ async function api(req, res, parts) {
       o = readJSON(f, null); if (!o) return send(res, 500, { error: 'Pakkumise faili ei saa lugeda' });
     }
     // saadetud/võidetud/kaotatud pakkumine arvutatakse saatmise hetke hindadega (nagu redaktor), kui kasutaja pole valinud praegust hinnakirja
-    const calcPrices = o.snap && Array.isArray(o.snap.hinnad) && !o.snapLive && ['saadetud', 'voidetud', 'kaotatud'].includes(o.staatus) ? o.snap.hinnad : prices;
+    const calcPrices = RCalc.savedPrices(o, prices);
     let r; try { r = require('./lib/margid-pakkumisse').addSignsToOffer(o, b, calcPrices); } catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.message }); }
     if (!r.rent && !r.lisa) return send(res, 400, { error: 'Lisatavaid märke pole (vali märgid, mille kogus on üle 0).' });
+    if (r.rent) { o.allikas = Object.assign({}, o.allikas, { rendiallikas: 'margiloend' }); o.margidKontrollitud = false; }
     try { const cr = RCalc.calc(o, calcPrices); o.summa = cr.tot; (o.kl_rows || []).forEach((x, i) => { if (cr.rows[i]) x.pp = cr.rows[i].pp; }); } catch (e) { /* summa arvutatakse redaktoris */ }
     o.updated = new Date().toISOString(); o.muutja = me.nimi;
     writeJSON(f, o); idx.put(o);
@@ -835,14 +882,32 @@ async function api(req, res, parts) {
       if (!validId(id)) return send(res, 400, { error: 'Vigane id' });
       const f = offerFile(id);
       if (!fs.existsSync(f)) return send(res, 404, { error: 'Pakkumist ei leitud' });
-      if (method === 'GET' && parts[2] === 'kululoend') {
-        const o = readJSON(f, {});
-        if (!o.xlsx || !/^[a-f0-9]{16}$/.test(o.xlsx.fileId)) return send(res, 404, { error: 'Sellel pakkumisel pole kliendi kululoendit' });
-        const buf = fs.readFileSync(path.join(FILES_DIR, o.xlsx.fileId + '.xlsx'));
-        const items = (o.kl_rows || []).filter(r => Number.isInteger(+r.xr) && +r.xr > 0 && +r.xr < 1e6).map(r => r.on ? { xr: +r.xr, p: +r.pp || 0, q: +r.q || 0 } : { xr: +r.xr, text: 'ei paku' });
-        const out = fillKululoend(buf, o.xlsx.info, items);
-        { const fn = String(o.nr || 'pakkumine') + '_kululoend.xlsx'; res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`); }
-        return send(res, 200, out, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      if (method === 'GET' && ['kululoend', 'excel', 'pdf'].includes(parts[2])) {
+        const o = readJSON(f, {}), prices = RCalc.savedPrices(o, readJSON(PRICES_FILE, []));
+        const result = RCalc.calc(o, prices), draft = RCalc.draftChecks(o, result, prices).length > 0;
+        const fmt = parts[2], audit = { excel: 'Pakkumine Excelina', pdf: 'Pakkumine PDF-ina' };
+        const excelType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        const prefix = draft ? 'MUSTAND_' : '';
+        const attachment = (fn, out, type) => {
+          res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`);
+          return send(res, 200, out, type);
+        };
+        if (fmt === 'kululoend') {
+          if (!o.xlsx || !/^[a-f0-9]{16}$/.test(o.xlsx.fileId)) return send(res, 404, { error: 'Sellel pakkumisel pole kliendi kululoendit' });
+          const workbook = path.join(FILES_DIR, o.xlsx.fileId + '.xlsx');
+          if (!fs.existsSync(workbook)) return send(res, 404, { error: 'Kliendi kululoendi algfail puudub.' });
+          const items = result.rows.filter(r => Number.isInteger(+r.xr) && +r.xr > 0 && +r.xr < 1e6)
+            .map(r => r.on ? draft && !r.pp ? { xr: +r.xr, text: 'hind puudu' } : { xr: +r.xr, p: r.pp, q: +r.q || 0 } : { xr: +r.xr, text: 'ei paku' });
+          return attachment(prefix + String(o.nr || 'pakkumine') + '_kululoend.xlsx', fillKululoend(fs.readFileSync(workbook), o.xlsx.info, items), excelType);
+        }
+        const read = new URL(req.url, 'http://x').searchParams.get('read') === 'lahti' ? 'lahti' : 'kl';
+        const st = readJSON(SETTINGS_FILE, {}), render = fmt === 'pdf' ? offerPdf : offerExcel;
+        let out;
+        try { out = render(quoteTemplate(), o, prices, { read, km: st.km, set: st, draft }); }
+        catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.code === 400 ? e.message : (fmt === 'pdf' ? 'PDF-i' : 'Exceli') + ' koostamine ebaõnnestus: ' + e.message }); }
+        const name = ('Hinnapakkumine_' + (o.nr || '') + (o.nm ? '_' + o.nm : '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 80);
+        A(audit[fmt], `${o.nr || ''} ${read === 'lahti' ? 'lahti kirjutatud' : 'kululoendi read'}`);
+        return attachment(prefix + name + (fmt === 'pdf' ? '.pdf' : '.xlsx'), out, fmt === 'pdf' ? 'application/pdf' : excelType);
       }
       if (method === 'GET') return send(res, 200, readJSON(f, {}));
       if (method === 'PUT') {
@@ -895,6 +960,7 @@ function apiCall(method, p, body, user) {
     api(req, res, p.split('/').filter(Boolean)).catch(e => resolve({ status: e.code || 500, data: { error: e.message } }));
   });
 }
+const outlook = makeOutlook({ dataDir: DATA_DIR, mailToInput });
 const auto = makeAutomation({ dataDir: DATA_DIR, version: APP_VERSION, pakett: PAKETT, readJSON, writeJSON, settingsFile: SETTINGS_FILE, pricesFile: PRICES_FILE, users, index: idx, audit, sendMail, smtpCfg,
   call: (m, p, b) => apiCall(m, p, b, { id: 'epost', nimi: 'E-post', email: '', roll: 'admin', aktiivne: true }) });
 

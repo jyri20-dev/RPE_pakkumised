@@ -25,12 +25,12 @@
   })();
 
   // ---------- „Uus päringust“ ----------
-  let JOB = null, ctxI = null, pollT = null, lastText = '', creating = null, openSet = new Set(), afterParse = null, km = {};
+  let JOB = null, ctxI = null, pollT = null, lastText = '', creating = null, openSet = new Set(), afterParse = null;
   function linkRow(l, opt = {}) {
     const [st, cls] = OLEK[l.olek] || [l.olek, ''];
     const files = (l.failid || []).filter(f => !f.genereeritud);
     const got = files.filter(f => f.olek === 'olemas' && f.valitud && !f.pakitud).length;
-    const geo = l.asukoht && l.asukoht.lat !== undefined ? `<div class="ll-geo">Objekti asukoht: <b>${E(ll(l.asukoht.lat, l.asukoht.lon))}</b> (${E(l.tyyp)}${l.asukoht.nimi ? ' – ' + E(l.asukoht.nimi) : ''}) · <a href="https://www.openstreetmap.org/?mlat=${E(l.asukoht.lat)}&mlon=${E(l.asukoht.lon)}#map=14/${E(l.asukoht.lat)}/${E(l.asukoht.lon)}" target="_blank" rel="noopener noreferrer">kaart ↗</a> <span data-km="${E(l.asukoht.lat)},${E(l.asukoht.lon)}">${km[l.asukoht.lat + ',' + l.asukoht.lon] || ''}</span></div>` : '';
+    const geo = l.asukoht && l.asukoht.lat !== undefined ? `<div class="ll-geo">${['vaate kese', 'lehe kaart'].includes(l.asukoht.kuidas) ? 'Kaardi vaate kese' : 'Asukoht kaardilingilt'} · <b>${E(ll(l.asukoht.lat, l.asukoht.lon))}</b>${l.asukoht.nimi ? ' · ' + E(l.asukoht.nimi) : ''}</div>` : '';
     const rhr = l.info ? `<div class="ll-geo">RH ${E(l.info.viitenumber)}: ${E(l.info.nimi)} · hankija ${E(l.info.hankija)}${l.info.tahtpaev ? ' · pakkumuste tähtaeg ' + E(fmtD(l.info.tahtpaev)) : ''}${l.info.maksumus ? ' · eeldatav maksumus ' + E(Math.round(l.info.maksumus).toLocaleString('et-EE')) + ' €' : ''}</div>` : '';
     const pw = !opt.readonly && l.olek === 'parool' ? `<div class="ll-pw"><input data-llu="${l.i}" placeholder="Kasutaja (kui vaja)" autocomplete="off" aria-label="Kasutaja"><input data-llp="${l.i}" type="password" placeholder="Parool kirjast" autocomplete="new-password" aria-label="Parool"><button type="button" class="sm2" data-llpw="${l.i}">Proovi uuesti</button></div>` : '';
     const retry = !opt.readonly && ['viga', 'vahele'].includes(l.olek) ? ` <button type="button" class="link2" data-llre="${l.i}">${l.olek === 'vahele' ? 'Laadi siiski' : 'Proovi uuesti'}</button>` : '';
@@ -52,16 +52,7 @@
     const n = JOB.lingid.length, busy = JOB.pooleli;
     document.getElementById('ll_sum').textContent = `${n} ${n === 1 ? 'link' : 'linki'}${busy ? ' – laen taustal alla…' : JOB.allalaaditud ? ` – ${JOB.allalaaditud} faili analüüsiks (${mb(JOB.baite)})` : ''}`;
     document.getElementById('ll_list').innerHTML = JOB.lingid.map(l => linkRow(l, { job: JOB.job })).join('');
-    for (const el of document.querySelectorAll('#ll_list [data-km]')) if (!el.textContent) distance(el);
     if (afterParse) afterParse();
-  }
-  async function distance(el) {
-    const k = el.dataset.km; if (km[k] !== undefined) { el.innerHTML = km[k]; return; }
-    km[k] = '≈ … km';
-    const [lat, lon] = k.split(',');
-    try { const r = await ctxI.api(`kaugus?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&koht=${encodeURIComponent('Google Maps link')}`); km[k] = r.km ? `<b>≈ ${E(r.km)} km</b> baasist${r.hoiatus ? ' (umbkaudne)' : ''}` : `– kaugust ei saanud: ${E(r.viga || '')}`; }
-    catch (e) { km[k] = ''; }
-    document.querySelectorAll(`[data-km="${CSS.escape(k)}"]`).forEach(x => { x.innerHTML = km[k]; });
   }
   function poll() {
     clearTimeout(pollT);
@@ -73,6 +64,7 @@
     }, 1500);
   }
   async function detect(text) {
+    if (text === lastText && creating) { await creating; return JOB; }
     if (text === lastText && JOB) return JOB;
     lastText = text;
     if (!HAS_URL.test(text)) { JOB = null; render(); return null; }
@@ -82,7 +74,8 @@
     return JOB;
   }
   function importInit(ctx) {
-    ctxI = ctx; JOB = null; lastText = ''; openSet = new Set(); afterParse = null;
+    clearTimeout(pollT);
+    ctxI = ctx; JOB = null; lastText = ''; creating = null; openSet = new Set(); afterParse = null;
     const go = document.querySelector('.imgo'); const txt = document.getElementById('im_txt');
     if (!go || !txt) return;
     go.insertAdjacentHTML('beforebegin', `<div class="card" id="ll_card" hidden><h2><span class="stepn">🔗</span>Lingid kirjas <span class="opt" id="ll_sum"></span></h2>
@@ -109,12 +102,10 @@
     card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.llp !== undefined) { e.preventDefault(); card.querySelector(`[data-llpw="${e.target.dataset.llp}"]`).click(); } });
     if (txt.value) detect(txt.value);
   }
-  // „Loe päring lahti“: töö olemas (või luuakse); server ootab allalaadimisi kuni ~60 s ja jätkab siis olemasolevaga
-  async function beforeParse(text, stEl) {
+  async function beforeParse(text, detailed) {
     const j = await detect(text);
     if (!j || !j.job) return {};
-    if (j.pooleli && stEl) { const upd = () => { if (JOB && JOB.pooleli && stEl.isConnected && stEl.textContent) stEl.textContent = `Laen lingitud dokumente (${JOB.lingid.reduce((n, l) => n + (l.failid || []).filter(f => f.olek === 'olemas' && f.valitud && !f.genereeritud).length, 0)} faili valmis) ja analüüsin… kuni 1 min`; }; upd(); const t = setInterval(() => { if (!JOB || !JOB.pooleli || !stEl.isConnected) clearInterval(t); else upd(); }, 1000); }
-    return { lingid: j.job, lingidOota: 60000 };
+    return { lingid: j.job, lingidOota: detailed ? 60000 : 1000 };
   }
   // Tulemuse kohal: kas kõik lingitud failid jõudsid analüüsi
   function resultHtml(IMP) {
@@ -130,7 +121,7 @@
       const el = document.getElementById('ll_rerun'); if (!el || !IMP.lingid || !JOB || JOB.job !== IMP.lingid.job) return;
       const now = JOB.lingid.flatMap(l => l.failid || []).filter(f => f.olek === 'olemas' && f.valitud && !f.genereeritud).map(f => f.id).sort().join();
       const was = IMP.lingid.lingid.flatMap(l => l.failid || []).filter(f => f.olek === 'olemas' && f.valitud && !f.genereeritud).map(f => f.id).sort().join();
-      el.innerHTML = !JOB.pooleli && now !== was ? ' <button type="button" class="pri sm2" id="ll_rr">Analüüsi uuesti koos lingitud failidega</button>' : '';
+      el.innerHTML = !JOB.pooleli && (now !== was || IMP.lingid.pooleli) ? ' <button type="button" class="pri sm2" id="ll_rr">Analüüsi uuesti koos lingitud failidega</button>' : '';
       const b = document.getElementById('ll_rr'); if (b) b.onclick = rerun;
     };
     afterParse = upd; upd();
@@ -140,14 +131,15 @@
   // ---------- pakkumine: lingitud dokumendid ----------
   async function editorCard(ctx, getC, onChange) {
     const C = getC(); if (!C || !C.lingid || !C.lingid.lingid || !C.lingid.lingid.length) return;
-    const host = document.getElementById('ed_ver') || document.querySelector('.side .acts'); if (!host) return;
-    host.insertAdjacentHTML('afterend', '<div class="card noprint vcard" id="ed_ll"></div>');
+    const host = document.getElementById('ed_ver'); if (!host) return;
+    host.insertAdjacentHTML('afterend', '<div class="card noprint vcard" id="ed_ll" data-tab="info"></div>');
     const id = C.id;
+    let folded = false;
     const draw = (msg) => {
       const C = getC(); const el = document.getElementById('ed_ll'); if (!el || !C || C.id !== id) return;
       const L = C.lingid; const fl = L.failid || [];
-      el.innerHTML = `<h3 class="acth chead"><button type="button" class="cfold" aria-label="Ava või sulge lingitud dokumendid"></button>Lingitud dokumendid${fl.length ? ` <span class="opt">${fl.length} faili</span>` : ''}</h3><div class="cbody">
-        ${L.asukoht && L.asukoht.lat !== undefined ? `<p class="hint" style="margin:0 0 6px">Objekti asukoht: ${E(ll(L.asukoht.lat, L.asukoht.lon))} (Google Maps link) · <a href="https://www.openstreetmap.org/?mlat=${E(L.asukoht.lat)}&mlon=${E(L.asukoht.lon)}#map=14/${E(L.asukoht.lat)}/${E(L.asukoht.lon)}" target="_blank" rel="noopener noreferrer">kaart ↗</a></p>` : ''}
+      el.innerHTML = `<h3 class="acth chead"><button type="button" class="cfold" aria-label="Lingitud dokumendid" aria-expanded="${!folded}" aria-controls="ed_ll_body"></button>Lingitud dokumendid${fl.length ? ` <span class="opt">${fl.length} faili</span>` : ''}</h3><div class="cbody" id="ed_ll_body">
+        ${L.asukoht && L.asukoht.lat !== undefined ? `<p class="hint" style="margin:0 0 6px">Asukoht kirja kaardilingilt ${E(ll(L.asukoht.lat, L.asukoht.lon))} · <a href="https://www.openstreetmap.org/?mlat=${E(L.asukoht.lat)}&mlon=${E(L.asukoht.lon)}#map=14/${E(L.asukoht.lat)}/${E(L.asukoht.lon)}" target="_blank" rel="noopener noreferrer">kaart ↗</a></p>` : ''}
         ${L.rhr ? `<p class="hint" style="margin:0 0 6px">RH ${E(L.rhr.viitenumber)} · ${E(L.rhr.hankija)}${L.rhr.tahtaeg ? ' · tähtaeg ' + E(fmtD(L.rhr.tahtaeg)) : ''}</p>` : ''}
         <ul class="vlist">${L.lingid.map(l => `<li><div><b><a href="${E(l.url)}" target="_blank" rel="noopener noreferrer">${E(l.label || l.tyyp)}</a></b><small>${E(l.tyyp)}${l.teade ? ' · ' + E(l.teade) : ''}</small></div></li>`).join('')}</ul>
         ${fl.length ? `<ul class="vlist">${fl.map(f => `<li data-fid="${E(f.id)}"><div><a href="#" data-llopen="${E(f.id)}">${E(f.name)}</a><small>${E(f.link || '')}${f.size ? ' · ' + mb(f.size) : ''}${f.kululoend ? ' · kliendi kululoend (alles)' : f.fileId ? ' · alles hoitud' : ' · ajutine'}${f.aegunud ? ' · <b>kustutatud (allalaadimine aegus) – laadi uuesti lingilt</b>' : ''}</small></div>${f.fileId || f.aegunud ? '' : `<span class="vbtn"><button type="button" class="sm2" data-llkeep="${E(f.id)}" title="Kopeeri fail pakkumise juurde (ei kustu)">Jäta alles</button></span>`}</li>`).join('')}</ul>` : '<p class="hint">Faile ei laaditud.</p>'}
@@ -158,7 +150,12 @@
     el.addEventListener('click', async e => {
       const a = e.target.closest('[data-llopen]'), k = e.target.closest('[data-llkeep]'), again = e.target.closest('#ll_again');
       const C = getC(); if (!C || C.id !== id) return;
-      if (a) {
+      const fold = e.target.closest('.cfold');
+      if (fold) {
+        folded = !folded;
+        el.classList.toggle('fold', folded);
+        fold.setAttribute('aria-expanded', String(!folded));
+      } else if (a) {
         e.preventDefault();
         const f = C.lingid.failid.find(x => x.id === a.dataset.llopen);
         const r = await fetch(`/api/pakkumised/${encodeURIComponent(id)}/lingifailid/${encodeURIComponent(f.id)}`, { credentials: 'same-origin' });
