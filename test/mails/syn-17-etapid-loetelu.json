@@ -1,0 +1,37 @@
+{
+ "groups": [
+  {
+   "rh": "319120",
+   "kl": "Tref AS",
+   "ki": "Margus Lepik",
+   "email": "margus.lepik@tref.ee",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-15",
+   "ku": 3,
+   "sulg": 1.2,
+   "etapid": [
+    {
+     "nimi": "I etapp",
+     "kestus_kuud": 0.69,
+     "sulgemine": true
+    },
+    {
+     "nimi": "II etapp",
+     "kestus_kuud": 1.38,
+     "sulgemine": false
+    },
+    {
+     "nimi": "III etapp",
+     "kestus_kuud": 0.46,
+     "sulgemine": true
+    }
+   ],
+   "kysimused": [
+    "algus",
+    "foor",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

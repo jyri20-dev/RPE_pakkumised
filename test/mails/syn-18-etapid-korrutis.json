@@ -1,0 +1,43 @@
+{
+ "groups": [
+  {
+   "rh": null,
+   "kl": "Verston Ehitus OÜ",
+   "ki": "Anu Saar",
+   "email": "anu.saar@verston.ee",
+   "tel": "+372 5566 1234",
+   "tl": "Rakvere Vallavalitsus",
+   "dl": "2026-12-17",
+   "ku": 2,
+   "sulg": 1.8,
+   "la": "Sulgemine ja ümbersõit",
+   "etapid": [
+    {
+     "nimi": "I etapp",
+     "kestus_kuud": 0.46,
+     "sulgemine": true
+    },
+    {
+     "nimi": "II etapp",
+     "kestus_kuud": 0.46,
+     "sulgemine": true
+    },
+    {
+     "nimi": "III etapp",
+     "kestus_kuud": 0.46,
+     "sulgemine": true
+    },
+    {
+     "nimi": "IV etapp",
+     "kestus_kuud": 0.46,
+     "sulgemine": true
+    }
+   ],
+   "kysimused": [
+    "algus",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

@@ -39,7 +39,8 @@
     const tripH = kk > 0 ? 2 * km / kk : 0; // edasi-tagasi sõiduaeg ühel käigul
     const travelH = tripH * (crewTrips * br + visits * hb);
     const workH = (num(c.ph) + num(c.dh) + et * eth) * br + visits * hh * hb;
-    const labour = (travelH + workH) * to;
+    const tk = c.tk === undefined || c.tk === null || c.tk === '' ? 1 : (num(c.tk) || 1); // öötöö lisa (variant „Öine töö“)
+    const labour = (travelH + workH) * to * tk;
     const once = (c.lkp ? pp('lkp') : 0) + (c.koo ? pp('koo') : 0) + num(c.it) * pp('info');
     const lisa = (Array.isArray(c.lisa) ? c.lisa : []).reduce((s, x) => s + num(x.q) * pp(x.pid), 0);
     const sub = rent + transport + labour + once + lisa;
@@ -66,6 +67,27 @@
     const a = Object.assign({}, c, { rent: c.alt.rent });
     if (c.alt.hk !== undefined && c.alt.hk !== '') a.hk = c.alt.hk;
     return calc(a, prices);
+  }
+
+  // ---------- variandid ----------
+  // c.variandid = [{ nimi, la, on, rent, hk?, lisa?, ph?, dh?, et?, oolisa? }] – iga variant on sama pakkumine (kululoend, projekt,
+  // sõidud) teiste vahendite / lahendusega. Väli puudub → põhipakkumise väärtus. Vana c.alt → üks variant (migrate).
+  const VAR_NUM = ['hk', 'hh', 'ph', 'dh', 'br', 'hb', 'et', 'eth', 'it', 'mk'];
+  const variantsOf = c => Array.isArray(c.variandid) ? c.variandid : (c.alt && Array.isArray(c.alt.rent) ? [{ nimi: c.alt.la, la: c.alt.la, on: c.alt.on !== false, rent: c.alt.rent, hk: c.alt.hk }] : []);
+  function variantOffer(c, v) {
+    const a = Object.assign({}, c, { la: v.la || c.la, rent: Array.isArray(v.rent) ? v.rent : c.rent });
+    for (const k of VAR_NUM) if (v[k] !== undefined && v[k] !== null && v[k] !== '') a[k] = v[k];
+    if (Array.isArray(v.lisa)) a.lisa = v.lisa;
+    if (num(v.oolisa)) a.tk = 1 + num(v.oolisa) / 100;
+    return a;
+  }
+  const calcVariant = (c, v, prices) => calc(variantOffer(c, v), prices);
+  // Vana pakkumine (c.alt) → c.variandid; summa ei muutu (põhipakkumise arvutus alt-ist ei sõltu)
+  function migrate(c) {
+    if (!c || typeof c !== 'object') return c;
+    if (!Array.isArray(c.variandid)) c.variandid = c.alt && Array.isArray(c.alt.rent) ? variantsOf(c).map(v => Object.assign({}, v, { rent: v.rent.map(x => Object.assign({}, x)) })) : [];
+    c.alt = null;
+    return c;
   }
 
   // ---------- vaikimisi vahendid lahenduse järgi ----------
@@ -122,6 +144,34 @@
     return d;
   }
 
+  // Soovitatavad variandid. on = kaaskirja (foorid ↔ eesõigusmärgid ja tehisaru alternatiiv kohe; reguleerijad ja öötöö soovitusena)
+  const REG_DAY_H = 8, REG_N = 2;
+  function suggestVariants(o, x) {
+    x = x || {};
+    const g = x.g || {}, ai = x.ai, prices = x.prices || [], allText = x.allText || '';
+    const opt = { ymb: x.ymb, jala: x.jala };
+    const out = [];
+    const add = v => { if (out.length < 4 && !out.some(y => y.la === v.la && !!num(y.oolisa) === !!num(v.oolisa))) out.push(v); };
+    const forLa = (la, on, why, rent) => { const d = defaultsFor(la, { km: o.km, sulg: o.sulg, ku: o.ku }); return { nimi: la, la, on, pohjendus: why || '', rent: rent || suggestRent(la, o.ku, o.sulg, prices, opt), hk: d.hk, ph: d.ph, dh: d.dh }; };
+    const pair = ['Ajutised foorid', 'Eesõigusmärgid'];
+    if (ai && ai.alternatiiv && LA.includes(ai.alternatiiv.la) && ai.alternatiiv.la !== o.la) {
+      const v = forLa(ai.alternatiiv.la, true, ai.alternatiiv.pohjendus, Array.isArray(ai.alternatiiv.vahendid) && ai.alternatiiv.vahendid.length ? ai.alternatiiv.vahendid.map(v => Object.assign({}, v)) : null);
+      add(v);
+    }
+    const both = /foor/i.test(allText) && /eesõigus/i.test(allText) || (g.found || []).some(f => /kahte varianti/.test(f));
+    if (both && pair.includes(o.la)) add(forLa(pair[1 - pair.indexOf(o.la)], true, 'Klient mainib nii foore kui eesõigusmärke'));
+    const regMention = !!g.reguleerijad || /reguleerija/i.test(allText) && !/reguleerija\w*\s+(?:ei|pole)\b|(?:ei|pole)[^.\n]{0,20}reguleerija/i.test(allText);
+    if (regMention && (pair.includes(o.la) || o.la === 'Töömaa tähistus') && has(prices, 'reg')) {
+      const v = forLa('Liiklusreguleerijad', false, `Hinnanguliselt ${REG_N} reguleerijat × ${REG_DAY_H} h tööpäeval`);
+      const days = Math.max(1, Math.round((num(o.ku) || 1) * 21));
+      v.lisa = [...(o.lisa || []).filter(l => l.pid !== 'reg').map(l => Object.assign({}, l)), { pid: 'reg', q: REG_N * REG_DAY_H * days, nm: `Liiklusreguleerijad ${REG_N} × ${REG_DAY_H} h × ${days} tööpäeva` }];
+      add(v);
+    }
+    if (o.la === 'Liiklusreguleerijad') add(forLa('Ajutised foorid', false, 'Pikemal tööl on foorid tavaliselt soodsamad kui reguleerijad'));
+    if (g.oo) add({ nimi: 'Öine töö', la: o.la, on: false, oolisa: 50, pohjendus: 'Päringus on mainitud öötööd – paigaldus, ümberseadistused ja demontaaž öösel (öölisa)' });
+    return out;
+  }
+
   // ---------- kululoendi read ----------
   const row70901 = () => ({ on: true, art: '70901', nm: 'Ajutine liikluskorraldus (s.h. infotahvlid ja liikluskorraldusprojekt)', q: 1, u: 'kogusumma', p: 0, auto: true });
   // Püsivad põrkepiirded (EN 1317) paigaldab tavaliselt spetsialiseeritud alltöövõtja – vaikimisi „ei paku“
@@ -131,6 +181,101 @@
   function matchPrice(row, prices) {
     const u = unitKey(row.u);
     return (prices || []).find(p => p.vt && p.k !== 'kuu' && !p.fix && unitKey(p.k) === u && (() => { try { return new RegExp(p.vt, 'i').test(row.nm); } catch (e) { return false; } })()) || null;
+  }
+
+  // ---------- õppimine kasutaja parandustest ----------
+  // o.soovitus = buildOfferi esialgne soovitus (enne kohandusi); saatmisel võrreldakse lõplikuga (lib/learn.js → opitud.json).
+  // Server annab reeglid (sama parandus ≥ 2 korda ja enamikul juhtudel); applyLearned rakendab need ja jätab tagasivõtmise info.
+  const LEARN_NUM = { hk: 'Hooldusi kuus', hb: 'Inimesi hoolduskäigul', hh: 'Töötunde hoolduse kohta', ph: 'Paigaldus, töötunde', dh: 'Demontaaž, töötunde' };
+  const klKey = s => String(s || '').toLowerCase().replace(/(?<![0-9a-zõäöüšž])(oü|as|aktsiaselts|osaühing|mtü)(?![0-9a-zõäöüšž])/g, ' ').replace(/[^0-9a-zõäöüšž]+/g, ' ').trim();
+  const klRowKey = r => String((r && r.nm) || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60);
+  const sumBy = rows => { const m = {}; for (const r of Array.isArray(rows) ? rows : []) if (r && r.pid) m[r.pid] = Math.round(((m[r.pid] || 0) + num(r.q)) * 100) / 100; return m; };
+  const cloneJ = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  function suggestionOf(o) {
+    const s = { la: o.la, kl: o.kl || '', rent: sumBy(o.rent), lisa: sumBy(o.lisa), kl_on: {} };
+    for (const k of Object.keys(LEARN_NUM)) s[k] = num(o[k]);
+    for (const r of o.kl_rows || []) if (!r.auto && klRowKey(r) && !(klRowKey(r) in s.kl_on)) s.kl_on[klRowKey(r)] = !!r.on;
+    return s;
+  }
+  // Soovitus vs lõplik pakkumine: kõik võrreldavad väljad (ka muutmata – enamuse arvestamiseks)
+  function diffSuggestion(sug, o) {
+    if (!sug || !o) return [];
+    const out = [{ f: 'la', from: sug.la, to: o.la }];
+    for (const k of Object.keys(LEARN_NUM)) if (sug[k] !== undefined) out.push({ f: k, from: num(sug[k]), to: num(o[k]) });
+    for (const [f, cur] of [['rent', sumBy(o.rent)], ['lisa', sumBy(o.lisa)]]) {
+      const a = sug[f] || {};
+      for (const pid of [...new Set([...Object.keys(a), ...Object.keys(cur)])]) out.push({ f, pid, from: num(a[pid]), to: num(cur[pid]) });
+    }
+    for (const [key, on] of Object.entries(sug.kl_on || {})) {
+      const r = (o.kl_rows || []).find(x => !x.auto && klRowKey(x) === key);
+      if (r) out.push({ f: 'kl', key, nm: String(r.nm || '').slice(0, 120), from: !!on, to: !!r.on });
+    }
+    return out;
+  }
+  const ruleKey = r => [r.f, r.pid || '', r.key || '', JSON.stringify(r.from)].join('|');
+  // learned = { reeglid: [{ la, kl ('' = kõik kliendid), f, pid?, key?, nm?, from, to, n, kokku }] }; aux = { ymb, jala, aiRent, aiLisa }
+  function applyLearned(o, learned, prices, aux) {
+    aux = aux || {};
+    const all = (learned && Array.isArray(learned.reeglid) ? learned.reeglid : []).filter(r => r && r.la === o.la && (r.kl === '' || r.kl === klKey(o.kl)));
+    // kliendi reegel enne üldist
+    const rules = []; const seen = new Set();
+    for (const r of all.slice().sort((a, b) => (b.kl ? 1 : 0) - (a.kl ? 1 : 0))) { const k = ruleKey(r); if (!seen.has(k)) { seen.add(k); rules.push(r); } }
+    const ch = [];
+    const who = r => `${r.n} korda${r.kl ? ' sellel kliendil' : ''}`;
+    const laR = rules.find(r => r.f === 'la' && r.from === o.la && LA.includes(r.to) && r.to !== o.la);
+    if (laR) {
+      const prev = cloneJ({ la: o.la, rent: o.rent, lisa: o.lisa, variandid: o.variandid, ph: o.ph, dh: o.dh, hk: o.hk, hh: o.hh, eth: o.eth });
+      const old = o.la; o.la = laR.to;
+      const d = defaultsFor(o.la, { km: o.km, sulg: o.sulg, ku: o.ku });
+      for (const k of ['ph', 'dh', 'hk', 'hh', 'eth']) o[k] = d[k];
+      if (!aux.aiRent) o.rent = suggestRent(o.la, o.ku, o.sulg, prices, { ymb: aux.ymb, jala: aux.jala });
+      if (!aux.aiLisa) o.lisa = suggestLisa(o.la, prices);
+      for (const v of o.variandid || []) if (v.la === o.la && !num(v.oolisa)) Object.assign(v, { nimi: old, la: old, rent: cloneJ(prev.rent), hk: prev.hk, ph: prev.ph, dh: prev.dh });
+      ch.push({ f: 'la', from: old, to: o.la, t: `Lahendus: ${old} → ${o.la} (${who(laR)})`, prev });
+    }
+    for (const r of rules) {
+      if (r.f in LEARN_NUM) {
+        if (num(o[r.f]) !== num(r.from) || num(r.to) === num(r.from) || num(r.to) < 0) continue;
+        o[r.f] = num(r.to); ch.push({ f: r.f, from: num(r.from), to: num(r.to), t: `${LEARN_NUM[r.f]}: ${fmtN(r.from)} → ${fmtN(r.to)} (${who(r)})` });
+      } else if (r.f === 'rent' || r.f === 'lisa') {
+        const list = Array.isArray(o[r.f]) ? o[r.f] : (o[r.f] = []);
+        const cur = sumBy(list)[r.pid] || 0, to = Math.max(0, num(r.to));
+        if (num(cur) !== num(r.from) || to === num(r.from) || (r.f === 'rent' && !has(prices, r.pid))) continue;
+        const prev = cloneJ(list.filter(x => x.pid === r.pid)); const at = list.findIndex(x => x.pid === r.pid);
+        const rest = list.filter(x => x.pid !== r.pid);
+        let rows = [];
+        if (to > 0 && prev.length && cur > 0) {
+          rows = prev.map(x => Object.assign({}, x, { q: Math.round(num(x.q) * to / cur) }));
+          const diff = to - rows.reduce((s2, x) => s2 + x.q, 0); const big = rows.reduce((b, x, i) => (x.q > rows[b].q ? i : b), 0); rows[big].q = Math.max(0, rows[big].q + diff);
+          rows = rows.filter(x => x.q > 0);
+        } else if (to > 0) rows = [r.f === 'rent' ? { pid: r.pid, q: to, m: num(o.ku) || 1, nm: `${priceOf(prices, r.pid).nm} (varasemate pakkumiste põhjal)` } : { pid: r.pid, q: to, nm: `${priceOf(prices, r.pid).nm} (varasemate pakkumiste põhjal)` }];
+        rest.splice(at < 0 ? rest.length : Math.min(at, rest.length), 0, ...rows); o[r.f] = rest;
+        const nm = priceOf(prices, r.pid).nm || r.pid;
+        ch.push({ f: r.f, pid: r.pid, from: num(r.from), to, prev, t: `${r.f === 'rent' ? 'Rent' : 'Lisateenus'} „${nm}“: ${to === 0 ? 'eemaldatud' : num(r.from) === 0 ? 'lisatud ' + fmtN(to) : fmtN(r.from) + ' → ' + fmtN(to)} (${who(r)})` });
+      } else if (r.f === 'kl') {
+        const rows = (o.kl_rows || []).filter(x => !x.auto && klRowKey(x) === r.key && !!x.on === !!r.from);
+        if (!rows.length || !!r.to === !!r.from) continue;
+        rows.forEach(x => { x.on = !!r.to; });
+        ch.push({ f: 'kl', key: r.key, from: !!r.from, to: !!r.to, t: `Kululoendi rida „${rows[0].nm}“: ${r.to ? 'pakun' : 'ei paku'} (${who(r)})` });
+      }
+    }
+    return ch;
+  }
+  // Võta kohandus tagasi (i = indeks; undefined = kõik, tagurpidi järjekorras). Lahenduse tagasivõtmine taastab kõik.
+  function undoLearned(o, i) {
+    const list = Array.isArray(o.kohandused) ? o.kohandused : [];
+    if (i === undefined || (list[i] && list[i].f === 'la')) { for (let k = list.length - 1; k >= 0; k--) undoOne(o, list[k]); o.kohandused = []; return o; }
+    const k = list[i]; if (!k) return o;
+    undoOne(o, k); list.splice(i, 1); return o;
+  }
+  function undoOne(o, k) {
+    if (k.f === 'la') { Object.assign(o, cloneJ(k.prev)); return; }
+    if (k.f in LEARN_NUM) { o[k.f] = k.from; return; }
+    if (k.f === 'rent' || k.f === 'lisa') {
+      const list = Array.isArray(o[k.f]) ? o[k.f] : []; const at = list.findIndex(x => x.pid === k.pid);
+      const rest = list.filter(x => x.pid !== k.pid); rest.splice(at < 0 ? rest.length : Math.min(at, rest.length), 0, ...cloneJ(k.prev || [])); o[k.f] = rest; return;
+    }
+    if (k.f === 'kl') (o.kl_rows || []).forEach(x => { if (!x.auto && klRowKey(x) === k.key) x.on = !!k.from; });
   }
 
   function blankOffer(set) {
@@ -148,7 +293,16 @@
     if (num(g.kaugus)) o.km = num(g.kaugus); // g.km on tee kilomeeter (nt 7,193), mitte kaugus baasist
     const docs = files.filter(f => f.doc).map(f => f.doc);
     const ai = g.ai || null;
-    const sulg = num(g.sulg) || num((docs.find(d => d.sulg) || {}).sulg);
+    // Etapiviisiline sulgemine: suletud etappide kogukestus = sulgemise vahendite rendiaeg, iga etapivahetus = ümberseadistus
+    const etapid = (Array.isArray(g.etapid) && g.etapid.length ? g.etapid : (docs.find(d => Array.isArray(d.etapid) && d.etapid.length) || {}).etapid) || null;
+    const etKnown = etapid && etapid.every(e => num(e.kestus_kuud) > 0);
+    const closedSum = etapid ? etapid.filter(e => e.sulgemine).reduce((s, e) => s + num(e.kestus_kuud), 0) : 0;
+    const closedTotal = etapid && etapid.some(e => e.sulgemine) && etapid.filter(e => e.sulgemine).every(e => num(e.kestus_kuud) > 0) ? Math.round(closedSum * 10) / 10 : 0;
+    if (etapid) {
+      o.etapid = etapid.map(e => Object.assign({ nimi: String(e.nimi || ''), kestus_kuud: num(e.kestus_kuud) || null, sulgemine: !!e.sulgemine }, e.kestus ? { kestus: String(e.kestus) } : {}));
+      if (!num(g.ku) && etKnown) o.ku = Math.max(0.5, Math.ceil(etapid.reduce((s, e) => s + num(e.kestus_kuud), 0) * 2 - 1e-9) / 2);
+    }
+    const sulg = closedTotal || num(g.sulg) || num((docs.find(d => d.sulg) || {}).sulg);
     const ymb = num(g.ymbersoit_km) || num((docs.find(d => d.ymbersoit_km) || {}).ymbersoit_km);
     o.la = g.la && g.la !== 'Töömaa tähistus' ? g.la : ((docs.find(d => d.la) || {}).la || g.la || 'Töömaa tähistus');
     if (!o.nm) o.nm = (docs.find(d => d.nm) || {}).nm || '';
@@ -163,6 +317,7 @@
 
     Object.assign(o, defaultsFor(o.la, { km: o.km, sulg: o.sulg, ku: o.ku }));
     if (ai && num(ai.etapid) > 0) o.et = Math.min(10, Math.round(num(ai.etapid)));
+    if (etapid && etapid.length > 1) o.et = Math.min(10, Math.max(num(o.et), etapid.length - 1));
     if (ai && ai.infotahvlid !== undefined && ai.infotahvlid !== null && num(ai.infotahvlid) >= 0 && num(ai.infotahvlid) <= 10) o.it = Math.round(num(ai.infotahvlid));
 
     const xl = files.find(f => f.kind === 'kululoend' && f.kl && Array.isArray(f.kl.rows));
@@ -186,14 +341,12 @@
     const rentOk = v => Array.isArray(v) && v.length;
     o.rent = ai && rentOk(ai.vahendid) ? ai.vahendid.map(v => Object.assign({}, v)) : suggestRent(o.la, o.ku, o.sulg, prices, { ymb, jala });
     o.lisa = ai && rentOk(ai.lisateenused) ? ai.lisateenused.map(v => Object.assign({}, v)) : suggestLisa(o.la, prices);
-    // Klient pakub ise kahte lahendust (foorid või eesõigusmärgid) → alternatiiv kaaskirja
-    const both = /foor/i.test(allText) && /eesõigus/i.test(allText) || (g.found || []).some(f => /kahte varianti/.test(f));
-    if (ai && ai.alternatiiv && LA.includes(ai.alternatiiv.la) && ai.alternatiiv.la !== o.la) {
-      o.alt = { on: true, la: ai.alternatiiv.la, rent: rentOk(ai.alternatiiv.vahendid) ? ai.alternatiiv.vahendid.map(v => Object.assign({}, v)) : suggestRent(ai.alternatiiv.la, o.ku, o.sulg, prices, { ymb, jala }), hk: defaultsFor(ai.alternatiiv.la, { km: o.km }).hk };
-    } else if (both && (o.la === 'Ajutised foorid' || o.la === 'Eesõigusmärgid')) {
-      const la2 = o.la === 'Ajutised foorid' ? 'Eesõigusmärgid' : 'Ajutised foorid';
-      o.alt = { on: true, la: la2, rent: suggestRent(la2, o.ku, o.sulg, prices, { ymb, jala }), hk: defaultsFor(la2, { km: o.km }).hk };
-    }
+    // Variandid: foorid ↔ eesõigusmärgid ↔ reguleerijad, päevane ↔ öine töö (kaaskirjas võrdlustabel)
+    o.variandid = suggestVariants(o, { g, ai, allText, prices, ymb, jala });
+
+    // Esialgne soovitus (õppimiseks) ja varasemate pakkumiste parandused (ctx.learned, vt applyLearned)
+    o.soovitus = suggestionOf(o);
+    if (ctx.learned) { const ch = applyLearned(o, ctx.learned, prices, { ymb, jala, aiRent: !!(ai && rentOk(ai.vahendid)), aiLisa: !!(ai && rentOk(ai.lisateenused)) }); if (ch.length) o.kohandused = ch; }
 
     const closure = o.la === 'Sulgemine ja ümbersõit';
     o.ee = [
@@ -219,6 +372,8 @@
       ...(ai && num(ai.liiklussagedus) ? [`Liiklussagedus ca ${num(ai.liiklussagedus)} autot/ööp`] : []),
       ...(g.found || []).filter(f => /^Ei leidnud|kaalu/.test(f)).filter(f => !(sulg && /sulgemise/.test(f))),
       ...(offNotes.length ? [`Read ${offNotes.join(', ')} (püsivad põrkepiirded) on vaikimisi „ei paku“ – lülita sisse, kui pakud.`] : []),
+      ...(o.kohandused ? ['Kohandatud varasemate pakkumiste põhjal: ' + o.kohandused.map(k => k.t).join('; ')] : []),
+      ...(o.etapid ? [`Etapid: ${o.etapid.map(e => `${e.nimi}${e.kestus ? ' ' + e.kestus : ''}${e.sulgemine ? ' (suletud)' : ''}`).join(', ')}`] : []),
       ...sent.map(s => '• ' + s), ...(g.links || []).map(l => 'Link: ' + l),
       ai && ai.vahendid && ai.vahendid.length ? 'Vahendid soovitas tehisaru – kontrolli kogused üle.' : 'Vahendite kogused on tüüpskeemi järgi soovituslikud – kontrolli üle.',
       num(o.km) ? '' : 'Sisesta kaugus baasist – transport ja sõiduaeg sõltuvad sellest.'].filter(Boolean).join('\n');
@@ -268,8 +423,19 @@
       num(c.it) && num(priceOf(prices, 'info').p) ? `ehitusobjekti infotahvlid 595a (${esc(fmtN(c.it))} tk)` : '',
       ...lisaTxt
     ].filter(Boolean) : [];
-    const ar = c.alt && c.alt.on ? calcAlt(c, prices) : null;
-    const altRow = ar && ar.rows.find(x => x.auto && x.on);
+    const vars = variantsOf(c).filter(v => v && v.on);
+    const varRows = vars.map(v => ({ v, o: variantOffer(c, v), r: calcVariant(c, v, prices) }));
+    const descOf = (o, v) => {
+      const e = equipmentSummary(o.rent, prices);
+      return esc(solutionText(o, o.la) + (num(v && v.oolisa) ? `; paigaldus, ümberseadistused ja demontaaž öösel (öölisa ${fmtN(v.oolisa)}%)` : '')) + (e ? `<br><small>${esc(e)}</small>` : '');
+    };
+    const varTable = varRows.length ? `<p><b>Variandid (hinnad km-ta):</b></p>
+<table style="border-collapse:collapse"><tr><th>Variant</th><th>Mis sisaldub</th><th>Pakkumine kokku</th><th>Pikendus kuus</th></tr>
+<tr><td>Põhilahendus: ${esc(c.la)}</td><td>${descOf(c)}</td><td style="text-align:right;white-space:nowrap">${eur(r.tot)}</td><td style="text-align:right;white-space:nowrap">${r.ext > 0 ? eur(r.ext) : '—'}</td></tr>
+${varRows.map((x, i) => `<tr><td>Variant ${i + 1}: ${esc(x.v.nimi || x.o.la)}</td><td>${descOf(x.o, x.v)}</td><td style="text-align:right;white-space:nowrap">${eur(x.r.tot)}</td><td style="text-align:right;white-space:nowrap">${x.r.ext > 0 ? eur(x.r.ext) : '—'}</td></tr>`).join('')}</table>
+${varRows.some(x => x.o.la === 'Eesõigusmärgid') && c.la !== 'Eesõigusmärgid' ? '<p>Eesõigusmärgid on lubatud lühikesel kitsendusel väikese liiklussageduse ja hea nähtavuse korral (Transpordiameti juhend KT 025 J30, tabel 5); lõplik lahendus selgub kooskõlastamisel.</p>' : ''}` : '';
+    const st = Array.isArray(c.etapid) ? c.etapid.filter(e => e && (e.nimi || num(e.kestus_kuud))) : [];
+    const stTxt = st.length ? `<p>Tööd toimuvad ${st.length} etapis: ${st.map(e => esc(`${e.nimi || ''}${e.kestus ? ' – ' + e.kestus : num(e.kestus_kuud) ? ' – ' + fmtN(e.kestus_kuud) + (num(e.kestus_kuud) === 1 ? ' kuu' : ' kuud') : ''}${e.sulgemine ? ', liiklus suletud ja ümbersõidul' : ', liiklus avatud'}`)).join('; ')}.${r.et ? ` Iga etapivahetusega kaasneb liikluskorralduse ümberseadistus (arvestatud ${r.et} ${r.et === 1 ? 'kord' : 'korda'}).` : ''}</p>` : '';
     const ee = [...lines(c.ee).map(esc),
       r.ext > 0 ? `Rendi pikendamine ${eur(r.ext)} iga järgneva kuu eest (km-ta)` : '',
       r.callout > 0 && num(c.km) ? `Lisakäik väljakutsel (nt kolmandate isikute kahjustatud vahendite taastamine) ${eur(r.callout)} (km-ta)` : ''].filter(Boolean);
@@ -277,13 +443,13 @@
     return `<p>Tere${c.ki ? ' ' + esc(String(c.ki).split(' ')[0]) : ''}!</p>
 <p>Täname hinnapäringu eest. ${esc(set.firma || 'RPE Liikluskorraldus OÜ')} esitab hinnapakkumise ${c.rh ? 'riigihanke ' + esc(c.rh) + ' ' : ''}${c.nm ? '„' + esc(c.nm) + '“ ' : ''}ajutise liikluskorralduse töödele${c.tl ? ' (tellija ' + esc(c.tl) + ')' : ''}.</p>
 <p>Pakkumises on arvestatud lahendus: ${esc(solutionText(c))}.</p>
-<p style="font-size:13px;color:#555">Pakkumise nr ${esc(c.nr || '')}, ${fmtDate(d0)}</p>
+${stTxt}<p style="font-size:13px;color:#555">Pakkumise nr ${esc(c.nr || '')}, ${fmtDate(d0)}</p>
 <table style="border-collapse:collapse"><tr><th>Art</th><th>Nimetus</th><th>Maht</th><th>Ühik</th><th>Ühikhind</th><th>Maksumus</th></tr>${rows}
 <tr><td colspan="5"><b>Kokku (km-ta)</b></td><td style="text-align:right;white-space:nowrap"><b>${eur(r.tot)}</b></td></tr>
 <tr><td colspan="5">Käibemaks ${esc(vat)}%</td><td style="text-align:right;white-space:nowrap">${eur(r.tot * vat / 100)}</td></tr>
 <tr><td colspan="5"><b>Kokku koos km-ga</b></td><td style="text-align:right;white-space:nowrap"><b>${eur(r.tot * (1 + vat / 100))}</b></td></tr></table>
 ${inc.length ? `<p><b>Rida ${esc(autoRow.art)} sisaldab:</b></p><ul>${inc.map(s => `<li>${s}</li>`).join('')}</ul>` : ''}
-${altRow ? `<p><b>Alternatiiv:</b> ${esc(solutionText(c, c.alt.la))} – rea ${esc(altRow.art)} hind ${eur(altRow.s)} (km-ta)${ar.ext > 0 ? `, pikendus ${eur(ar.ext)} kuus` : ''}.${c.alt.la === 'Eesõigusmärgid' ? ' Eesõigusmärgid on lubatud lühikesel kitsendusel väikese liiklussageduse ja hea nähtavuse korral (Transpordiameti juhend KT 025 J30, tabel 5); lõplik lahendus selgub kooskõlastamisel.' : ''}</p>` : ''}
+${varTable}
 <p><b>Eeldused:</b></p><ul>${ee.map(s => `<li>${s}</li>`).join('')}</ul>
 ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
 <p>Hinnad on eurodes ja käibemaksuta, kui pole märgitud teisiti. Pakkumine kehtib ${esc(valid)} päeva${d0 ? ` (kuni ${fmtDate(addDays(d0, valid))})` : ''}.${tr ? ' Hinnapakkumise tingimused: ' + tr : ''}</p>
@@ -312,6 +478,6 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
     return w;
   }
 
-  const api = { num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings };
+  const api = { num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RPECalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

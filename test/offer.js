@@ -147,10 +147,10 @@ t('J: Uru (318356) – foorid 3 kuud + alternatiiv eesõigusmärgid, 140 km', ()
   assert.deepStrictEqual(o.kl_rows.map(x => x.art), ['70901'], 'kululoend kuulub Kullile');
   // käsitsi: rent 3708; 14 × 280 km × 0,9 = 3528; (4×16 + 32) h × 40 = 3840; 860 → 11 936
   near(r.rent, 3708, 'rent'); near(r.transport, 3528, 'transport'); near(r.labour, 3840, 'töö'); near(r.lk, 11936, '70901'); near(r.ext, 3044, 'pikendus');
-  assert.ok(o.alt && o.alt.on && o.alt.la === 'Eesõigusmärgid' && o.alt.hk === 2);
-  near(RC.calcAlt(o, prices2).lk, 6074, 'alternatiiv'); // rent 558 + 8×280×0,9 + (4×10 + 26)×40 + 860
+  const v = o.variandid[0]; assert.ok(o.variandid.length === 1 && v.on && v.la === 'Eesõigusmärgid' && v.hk === 2 && !o.alt);
+  near(RC.calcVariant(o, v, prices2).lk, 5914, 'variant'); // rent 558 + 8×280×0,9 + (4×10 + (5+3)×2 + 6)×40 + 860
   assert.ok(L.includes('vahelduv ühesuunaline liiklus ühel sõidurajal, juhitud ajutiste valgusfooridega; ehituse kestus kuni 3 kuud'));
-  assert.ok(L.includes('Alternatiiv: vahelduv ühesuunaline liiklus ühel sõidurajal, reguleeritud eesõigusmärkidega') && L.includes('rea 70901 hind 6074,00 € (km-ta)'));
+  assert.ok(L.includes('Variant 1: Eesõigusmärgid\tvahelduv ühesuunaline liiklus ühel sõidurajal, reguleeritud eesõigusmärkidega') && L.includes('\t5914,00 €\t'), 'variantide tabel');
   assert.ok(L.includes('Ehituse ja rendi kestus kuni 3 kuud') && !/kuni 5 kuud/.test(L));
   assert.ok(L.includes('Ajutise möödasõidutee / rajatise ehitab ja hooldab peatöövõtja'));
   assert.ok(L.includes('Kokku (km-ta)\t11 936,00 €') && L.includes('Kokku koos km-ga\t14 800,64 €'));
@@ -184,7 +184,7 @@ t('M: mergeAi puhastab ja liidab', () => {
   assert.deepStrictEqual(a.kululoend_read.map(x => [x.art, x.pakume]), [['70901', true], ['70401', false]]);
   // tehisaru tulemus pakkumisse
   const o = RC.buildOffer(g, [], '', ctx);
-  assert.strictEqual(o.rent.length, 2); assert.strictEqual(o.lisa[0].pid, 'reg'); assert.strictEqual(o.et, 1); assert.strictEqual(o.alt.la, 'Eesõigusmärgid');
+  assert.strictEqual(o.rent.length, 2); assert.strictEqual(o.lisa[0].pid, 'reg'); assert.strictEqual(o.et, 1); assert.strictEqual(o.variandid[0].la, 'Eesõigusmärgid');
   assert.ok(/\nA$/.test(o.ee) && /\nB$/.test(o.ei)); assert.ok(/Liiklussagedus ca 120/.test(o.markus));
 });
 t('N: buildContent saadab kõik failid tehisarule (PDF, pilt, tekst) ja ütleb, mis jäi välja', () => {

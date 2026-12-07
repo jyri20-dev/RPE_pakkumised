@@ -746,3 +746,89 @@ button.link.tt-clr{color:var(--head);text-decoration:underline;min-height:42px}
 }
 .mg-q>.row:first-child>h2{display:flex;align-items:center;gap:8px;margin:0 0 4px}
 @media(max-width:600px){.mg-q>.row:first-child>h2{flex-basis:100%}}
+/* ---- kaugus kaardilt, kliendid, statistika, versioonid, nimekirja järjestus ---- */
+:root{--stc-m:light-dark(#b9ab9b,#7d6d5d);--stc-s:light-dark(#e48d05,#faa21c);--stc-v:light-dark(#2e7d3c,#6fd38b);--stc-k:light-dark(#c0341d,#ff7a62);--stc-r:light-dark(#8a5a1f,#e0a458)}
+button.sm2{min-height:30px;padding:2px 10px;font-size:13px;border-radius:8px}
+button.sm2.armed{background:var(--red);border-color:var(--red);color:light-dark(#fff,#2a0d05)}
+.geo{display:inline;font-size:12.5px;font-weight:500;color:var(--mut);margin-top:4px;line-height:1.35;letter-spacing:0}
+.geo.bad{color:var(--red)}
+p.geoline{display:block;margin:8px 0 0;font-size:13px}p.geoline .geo{font-size:inherit}
+.clhint{display:block;margin-top:4px}
+.geo a{font-weight:600}
+.clinfo{margin:8px 0 0}
+/* nimekiri */
+.thsort{background:none;border:0;padding:0;min-height:auto;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;display:inline-flex;gap:4px;box-shadow:none}
+.thsort:hover{background:none;color:var(--head)}
+th.n .thsort{justify-content:flex-end;width:100%}
+.sarr{opacity:.45;font-size:10px}
+th.sorted{color:var(--head)}th.sorted .sarr{opacity:1;color:light-dark(#c77600,var(--or))}
+tr.lrow-late td{background:light-dark(#fdeee9,#36170f)}tr.lrow-late td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+.dlwarn,.dlsoon{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:1px}
+.dlwarn{background:var(--red);color:light-dark(#fff,#2a0d05)}
+.dlsoon{background:var(--soft);color:light-dark(#8a4f00,#ffc56b);border:1px solid light-dark(#f6d49b,#5a3d14)}
+.kpi.kon{border-color:var(--or);box-shadow:0 0 0 2px rgb(250 162 28/.45),var(--sh)}
+.kpi u{color:var(--head)}
+.soonbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px}.soonbar[hidden]{display:none}
+.soonbar .link{margin-left:auto}
+/* hinnakiri */
+#t_pr tr.grp td .grpadd{float:right;margin-top:-26px}
+#t_pr small.vt{display:block;margin:3px 0 0;font-size:12px}
+/* versioonid */
+.snapn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px}
+.snapn span{flex:1 1 320px}
+.snapn.warnn{border-left-color:var(--red)}
+p.snapn{display:block}
+.vcard{padding:14px 16px}
+.vlist{list-style:none;margin:0;padding:0}
+.vlist li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.vlist li>div{flex:1 1 auto;min-width:0}.vlist small{display:block;color:var(--mut);font-size:12.5px}
+.vbtn{display:flex;gap:4px;flex:none}
+.dlg.dlg-wide{width:min(940px,calc(100vw - 24px))}
+.dlg .dbody{overflow:auto}
+.vpaper{max-width:none;margin-top:12px;font-size:14px}
+.vkpis{margin-bottom:6px}.vkpis .kpi,.stkpi .kpi,div.kpi{cursor:default}
+/* kliendid */
+.duplist{list-style:none;margin:0;padding:0}
+.duplist li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.duplist li span{flex:1 1 280px}
+.clk{margin:0;padding-left:18px;font-size:14px}
+/* statistika */
+.stfilt{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px}
+.stfilt label{min-width:150px}
+.schart{width:100%;min-width:520px;height:auto;display:block;margin:6px 0 4px}
+.schart .sgrid{stroke:var(--line);stroke-width:1}
+.schart .sbase{stroke:var(--mut);stroke-width:1}
+.schart .sax{fill:var(--mut);font-size:11px}
+.schart .shit{fill:transparent}.schart .shit:hover{fill:rgb(250 162 28/.08)}
+.slegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink)}
+.slegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.stg{align-items:start}.stg>.card{margin-bottom:18px}
+.hbars{display:grid;gap:8px}
+.hbar{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(80px,2fr) auto;gap:10px;align-items:center;font-size:14px}
+.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-t{height:12px;background:var(--soft2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.hb-t i{display:block;height:100%;background:var(--stc-v);border-radius:999px}
+.hb-v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:84px}.hb-v small{color:var(--mut)}
+@media(max-width:760px){.stg{grid-template-columns:1fr}}
+@media(max-width:600px){.list.stack tr.lrow-late{background:light-dark(#fdeee9,#36170f);box-shadow:inset 3px 0 0 var(--red)}.list.stack tr.lrow-late td{background:none;box-shadow:none}}
+/* Märgiloend: tehisaru read ja DWG eelvaade; Tööajad: allikas, paging */
+.mg-tb tr.mg-ai td{background:light-dark(#eef4fd,#142033)}
+.mg-tb tr.mg-ai td:first-child{box-shadow:4px 0 0 light-dark(#3b6fc4,#7fa8ec) inset}
+.mg-aic{display:inline-block;margin-inline-start:6px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;min-height:0;border:1px solid light-dark(#b9cdee,#2c4366);background:light-dark(#eef4fd,#142033);color:light-dark(#2b5aa8,#a9c6f5);white-space:nowrap}
+button.mg-aic{cursor:pointer}
+.note.mg-ainote{border-left-color:light-dark(#3b6fc4,#7fa8ec);margin-bottom:10px}
+.mg-pv{margin:12px 0;display:inline-block;max-width:100%}
+.mg-pv img{display:block;max-width:min(100%,520px);height:auto;border:1px solid var(--line);border-radius:10px;background:#fff;image-rendering:pixelated}
+.tt-srcb{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+.tt-more{margin-top:12px;justify-content:center}
+@media(max-width:600px){
+  .mg-tb tr.mg-ai{background:light-dark(#eef4fd,#142033);box-shadow:4px 0 0 light-dark(#3b6fc4,#7fa8ec) inset;padding-inline:10px}
+  .mg-tb tr.mg-ai td{background:none}.mg-tb tr.mg-ai td:first-child{box-shadow:none}
+  .tt-more button{flex:1}
+}
+
+/* e-postist saabunud pakkumine, kuupäevaväli (pp.kk.aaaa), tähtaegade bänner */
+.b-epost{background:light-dark(#e3eefc,#132a45);color:light-dark(#1d4f91,#9cc4ff);margin-left:6px;vertical-align:1px}
+input.dbad{border-color:var(--red)!important;box-shadow:0 0 0 1px var(--red)}
+.dlban{margin:0 0 14px;font-size:14px;line-height:1.6}.dlban b{margin-right:4px}.dlban a{color:inherit;font-weight:600}.dli{white-space:nowrap}
+.dlban.dlate{border-left-color:var(--red);background:light-dark(#fdf0ec,#2e140c);border-color:light-dark(#f3c7bb,#5a2418)}

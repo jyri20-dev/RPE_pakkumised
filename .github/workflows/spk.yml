@@ -13,16 +13,37 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      - name: Süntaksikontroll
+        run: for f in server.js lib/*.js public/*.js; do node --check "$f"; done
+      # Kõik test/*.js failid; abimoodulid (nimi algab „_“ või failis on rida „// abimoodul“) jäetakse vahele
       - name: Testid
-        run: node test/run.js && node test/users.js && node test/office.js && node test/parse.js && node test/offer.js
+        run: |
+          set -e
+          for f in test/*.js; do
+            case "$(basename "$f")" in _*) continue ;; esac
+            if grep -q '^// *abimoodul' "$f"; then continue; fi
+            echo "::group::$f"
+            node "$f"
+            echo "::endgroup::"
+          done
+      - name: Sildi ja package.json versiooni kontroll
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME#v}" != "$PKG" ]; then echo "::warning::Silt $GITHUB_REF_NAME ei vasta package.json versioonile $PKG (uuenduste kontroll võrdleb silti paigaldatud versiooniga)"; fi
       - name: Ehita SPK
         run: sh build-spk.sh
       - uses: actions/upload-artifact@v4
         with:
           name: RPEPakkumised-spk
           path: dist/*.spk
+      # v* silt (nt git tag v0.13.0 && git push origin v0.13.0) → GitHubi Release koos .spk-failiga.
+      # NAS-i „Uuenduste kontroll“ loeb siit viimase versiooni (privaatse repo puhul tokeniga).
       - name: Release (ainult v* sildi korral)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.spk
+          name: RPE Pakkumised ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true

@@ -470,5 +470,248 @@
    "H4": 3750,
    "F4": 4300
   }
+ },
+ "v11_cond_expr.xlsx": {
+  "sheet": "Kululoend",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 3,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kogusumma",
+    "q": 1
+   },
+   {
+    "xr": 4,
+    "art": "70902",
+    "nm": "Ajutised liiklusmärgid",
+    "u": "tk",
+    "q": 14
+   },
+   {
+    "xr": 6,
+    "art": "70500",
+    "nm": "Tähispost",
+    "u": "tk",
+    "q": 23
+   }
+  ],
+  "fill": [
+   {
+    "xr": 3,
+    "p": 2500
+   },
+   {
+    "xr": 4,
+    "p": 12
+   },
+   {
+    "xr": 6,
+    "p": 20
+   }
+  ],
+  "expect": {
+   "E3": 2500,
+   "F3": 2500,
+   "F4": 168,
+   "F6": 460,
+   "E5": null
+  }
+ },
+ "v12_cond_blanks.xlsx": {
+  "sheet": "Hinnad",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 3,
+    "art": "7.1",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kompl",
+    "q": 1
+   },
+   {
+    "xr": 4,
+    "art": "7.2",
+    "nm": "Liiklusreguleerija",
+    "u": "h",
+    "q": 40
+   }
+  ],
+  "fill": [
+   {
+    "xr": 3,
+    "p": 3000
+   },
+   {
+    "xr": 4,
+    "p": 32
+   }
+  ],
+  "expect": {
+   "F3": 3000,
+   "F4": 1280,
+   "F2": 5000
+  }
+ },
+ "v13_two_qty_bidder.xlsx": {
+  "sheet": "KL",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "E",
+   "p": "F",
+   "s": "G"
+  },
+  "rows": [
+   {
+    "xr": 2,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kompl",
+    "q": 1
+   },
+   {
+    "xr": 3,
+    "art": "70902",
+    "nm": "Ajutised märgid",
+    "u": "tk",
+    "q": 24
+   },
+   {
+    "xr": 4,
+    "art": "70903",
+    "nm": "Vilkurid",
+    "u": "tk",
+    "q": 8
+   }
+  ],
+  "fill": [
+   {
+    "xr": 2,
+    "p": 1800
+   },
+   {
+    "xr": 3,
+    "p": 10
+   }
+  ],
+  "expect": {
+   "F2": 1800,
+   "G2": 1800,
+   "G3": 240
+  }
+ },
+ "v14_two_qty_ambig.xlsx": {
+  "sheet": "KL",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "F",
+   "s": "G"
+  },
+  "rows": [
+   {
+    "xr": 2,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kompl",
+    "q": 1
+   },
+   {
+    "xr": 3,
+    "art": "70902",
+    "nm": "Tõkkepiirded",
+    "u": "tk",
+    "q": 12
+   }
+  ],
+  "fill": [
+   {
+    "xr": 2,
+    "p": 900
+   },
+   {
+    "xr": 3,
+    "p": 7
+   }
+  ],
+  "expect": {
+   "G2": 900,
+   "G3": 84
+  }
+ },
+ "v15_yellow_no_code.xlsx": {
+  "sheet": "Kululoend",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 3,
+    "art": "",
+    "nm": "Liikluskorraldusprojekti koostamine ja kooskõlastamine",
+    "u": "",
+    "q": 1,
+    "sec": "LIIKLUSKORRALDUS"
+   },
+   {
+    "xr": 4,
+    "art": "",
+    "nm": "Ajutise liikluskorralduse vahendid ja hooldus",
+    "u": "",
+    "q": 1,
+    "sec": "LIIKLUSKORRALDUS"
+   },
+   {
+    "xr": 5,
+    "art": "70902",
+    "nm": "Ajutised märgid",
+    "u": "tk",
+    "q": 6,
+    "sec": "LIIKLUSKORRALDUS"
+   }
+  ],
+  "fill": [
+   {
+    "xr": 3,
+    "p": 600
+   },
+   {
+    "xr": 4,
+    "p": 2400
+   },
+   {
+    "xr": 5,
+    "p": 9
+   }
+  ],
+  "expect": {
+   "E3": 600,
+   "F4": 2400,
+   "F5": 54
+  }
  }
 }

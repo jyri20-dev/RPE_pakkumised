@@ -3,7 +3,7 @@
 // Juhtumid: test/mails/*.json (e-kiri, valikuliselt koos manustega = "combo") ja test/docs/*.json (manuse tekst).
 // Iga välja kohta: TP (õige), FP (leitud vale/üleliigne väärtus), FN (puudu või vale) → täpsus, saagis, F1.
 // Väljad, mida JSON-is pole, jäetakse hindamata; null / false = väärtust ei tohi olla.
-// Käivita: node test/parse.js [-v] [--update]
+// Käivita: node test/parse.js [-v] [--update]   (RPE_FEEDBACK_DIR=kaust – lisaks kasutajate tagasiside juhtumid)
 //   -v        näita kõiki erinevusi
 //   --update  salvesta praegune tulemus test/parse-score.json (regressioonide piir)
 // Väljumiskood ≠ 0, kui mõne välja TP väheneb või FP kasvab võrreldes parse-score.json-iga.
@@ -22,7 +22,10 @@ const SCORE_FILE = path.join(__dirname, 'parse-score.json');
 const normS = v => String(v).normalize('NFC').toLowerCase().replace(/[„“"”'’‘«»]/g, '').replace(/\s*[–—-]\s*/g, '-').replace(/\s+/g, ' ').replace(/[.,;]$/, '').trim();
 const normTel = v => String(v).replace(/\D/g, '').replace(/^372/, '');
 const empty = v => v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && !v.length) || (typeof v === 'number' && !v);
+// Objektide massiiv (nt etapid [{ nimi, kestus_kuud, sulgemine }]): sama pikkus ja iga element kuldstandardi võtmete järgi sama
+const sameObj = (a, b) => Object.entries(b).every(([k, v]) => v === null ? (a[k] === null || a[k] === undefined) : same(k, a[k], v));
 function same(k, a, b) {
+  if (Array.isArray(b) && b.some(x => x && typeof x === 'object')) return Array.isArray(a) && a.length === b.length && b.every((x, i) => a[i] && typeof a[i] === 'object' && sameObj(a[i], x));
   if (Array.isArray(b)) { const A = [].concat(a || []).map(x => normS(x)).sort(), B = b.map(x => normS(x)).sort(); return A.join('|') === B.join('|'); }
   if (typeof b === 'number') return Math.abs(parseFloat(String(a).replace(',', '.')) - b) < 0.051;
   if (typeof b === 'boolean') return !!a === b;
@@ -57,18 +60,33 @@ function questionIds(g, files) {
 
 // --- juhtumid ---
 const cases = [];
+const addCase = (d, f, name, extra) => {
+  const c = Object.assign(JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')), extra || {});
+  c.name = name;
+  if (ONLY.length && !ONLY.some(o => c.name.includes(o))) return;
+  c.path = path.join(d, c.file || f.replace(/\.json$/, '.txt'));
+  c.kind = c.kind || 'mail';
+  if (c.docs) c.docPaths = c.docs.map(x => path.join(d, x));
+  cases.push(c);
+};
 for (const dir of ['mails', 'docs', 'private']) { // private = päris kliendikirjad/dokumendid ainult kohalikult (repo on avalik)
   const d = path.join(__dirname, dir);
   if (!fs.existsSync(d)) continue;
-  for (const f of fs.readdirSync(d).filter(x => x.endsWith('.json')).sort()) {
-    const c = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
-    c.name = dir + '/' + f.replace(/\.json$/, '');
-    if (ONLY.length && !ONLY.some(o => c.name.includes(o))) continue;
-    c.path = path.join(d, c.file || f.replace(/\.json$/, '.txt'));
-    c.kind = c.kind || 'mail';
-    if (c.docs) c.docPaths = c.docs.map(x => path.join(d, x));
-    cases.push(c);
-  }
+  for (const f of fs.readdirSync(d).filter(x => x.endsWith('.json')).sort()) addCase(d, f, dir + '/' + f.replace(/\.json$/, ''));
+}
+// Kasutajate tagasiside („See päring loeti valesti“, Seaded → Logid → Tagasiside → zip): RPE_FEEDBACK_DIR=kaust
+// Kaustas on alamkaustad <aeg>/case.json + case.txt (või otse *.json). Hinnatakse eraldi („tagasiside.“ eesliide), regressiooni piiri ei mõjuta.
+const FEEDBACK_DIR = process.env.RPE_FEEDBACK_DIR;
+if (FEEDBACK_DIR) {
+  if (!fs.existsSync(FEEDBACK_DIR)) { console.error('RPE_FEEDBACK_DIR kausta ei ole: ' + FEEDBACK_DIR); process.exit(2); }
+  const walk = (d, rel, depth) => {
+    for (const f of fs.readdirSync(d).sort()) {
+      const fp = path.join(d, f);
+      if (fs.statSync(fp).isDirectory()) { if (depth < 3) walk(fp, rel ? rel + '/' + f : f, depth + 1); }
+      else if (f.endsWith('.json')) addCase(d, f, 'tagasiside/' + (rel ? rel + '/' : '') + f.replace(/\.json$/, ''), { feedback: true });
+    }
+  };
+  walk(path.resolve(FEEDBACK_DIR), '', 0);
 }
 
 const stats = {}; // field → {tp, fp, fn}
@@ -102,19 +120,19 @@ for (const c of cases) {
   let groups;
   try { groups = parse.analyse(text, { now: NOW(c) }); } catch (e) { console.error(c.name, e); groups = []; }
   const files = (c.docPaths || []).map(p => ({ name: path.basename(p), kind: 'doc', doc: parse.analyseDoc(fs.readFileSync(p, 'utf8')) }));
-  if (c.kind === 'combo') {
-    groups = groups.filter(g => g.rh === c.rh);
+  if (c.kind === 'combo' || c.merge_docs) {
+    if (c.kind === 'combo') groups = groups.filter(g => g.rh === c.rh);
     // sama liitmine nagu server.js /api/parsi
     for (const g of groups) {
-      const docs = files.map(f => f.doc);
+      const docs = files.filter((f, j) => !c.doc_rh || !c.doc_rh[j] || c.doc_rh[j] === g.rh).map(f => f.doc); // doc_rh: tagasiside juhtumi manuse hange
       if (!g.sulg) { const d = docs.find(x => x.sulg); if (d) g.sulg = d.sulg; }
       if (!g.ymbersoit_km) { const d = docs.find(x => x.ymbersoit_km); if (d) g.ymbersoit_km = d.ymbersoit_km; }
       if (!g.la || g.la === 'Töömaa tähistus') { const d = docs.find(x => x.la); if (d) g.la = d.la; }
       if (!g.nm) { const d = docs.find(x => x.nm); if (d) g.nm = d.nm; }
     }
   }
-  for (const g of groups) g._q = questionIds(g, files);
-  const pre = c.kind === 'combo' ? 'combo.' : '';
+  for (const g of groups) g._q = questionIds(g, c.doc_rh ? files.filter((f, j) => !c.doc_rh[j] || c.doc_rh[j] === g.rh) : files);
+  const pre = (c.feedback ? 'tagasiside.' : '') + (c.kind === 'combo' ? 'combo.' : '');
   // grupid: rh järgi, ilma rh-ta järjekorras
   const used = new Set();
   const s = S(pre + 'grupid');
@@ -141,11 +159,13 @@ const P = T.tp / (T.tp + T.fp), R = T.tp / (T.tp + T.fn), F = 2 * T.tp / (2 * T.
 console.log(`${'KOKKU'.padEnd(20)} ${String(T.tp).padStart(4)}${String(T.fp).padStart(4)}${String(T.fn).padStart(4)}  ${pct(P)}  ${pct(R)}  ${pct(F)}   (${cases.length} juhtumit)`);
 if (VERBOSE || !fs.existsSync(SCORE_FILE)) { console.log('\nErinevused:'); for (const d of diffs) console.log('  ' + d); }
 
+if (UPDATE && FEEDBACK_DIR) { console.error('\n--update ei ole RPE_FEEDBACK_DIR-iga lubatud (tagasiside juhtumid ei kuulu piiri sisse) – lisa need enne test/mails kausta.'); process.exit(2); }
 if (UPDATE && !ONLY.length) { fs.writeFileSync(SCORE_FILE, JSON.stringify(stats, null, 1) + '\n'); console.log('\nSalvestatud ' + path.relative(process.cwd(), SCORE_FILE)); process.exit(0); }
 if (fs.existsSync(SCORE_FILE) && !ONLY.length) {
   const base = JSON.parse(fs.readFileSync(SCORE_FILE, 'utf8'));
   const bad = [];
   for (const [k, b] of Object.entries(base)) {
+    if (k.startsWith('tagasiside.')) continue;
     const s = stats[k] || { tp: 0, fp: 0, fn: 0 };
     if (s.tp < b.tp) bad.push(`${k}: õigeid ${s.tp} < ${b.tp}`);
     if (s.fp > b.fp) bad.push(`${k}: valesid ${s.fp} > ${b.fp}`);

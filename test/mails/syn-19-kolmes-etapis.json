@@ -1,0 +1,39 @@
+{
+ "groups": [
+  {
+   "rh": "319555",
+   "nm": "Pärnu maantee nr 4 km 112,5 Reiu silla remont",
+   "kl": "KMG Inseneriehituse AS",
+   "ki": "Peeter Kask",
+   "email": "peeter.kask@kmg.ee",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-18",
+   "ku": 4,
+   "sulg": null,
+   "la": "Ajutised foorid",
+   "etapid": [
+    {
+     "nimi": "I etapp",
+     "kestus_kuud": null,
+     "sulgemine": false
+    },
+    {
+     "nimi": "II etapp",
+     "kestus_kuud": null,
+     "sulgemine": false
+    },
+    {
+     "nimi": "III etapp",
+     "kestus_kuud": null,
+     "sulgemine": false
+    }
+   ],
+   "kysimused": [
+    "algus",
+    "foor",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

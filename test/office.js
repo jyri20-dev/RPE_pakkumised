@@ -68,6 +68,25 @@ for (const [file, exp] of Object.entries(EXP)) {
     });
   });
 }
+// Nõrgad kohad (gen_w2.py): tingimusvorming, mitu koguse veergu, kollane rida ilma koodi ja koguseta
+check('v11/v12: kollane tingimusvormingust (valem, tühi hinnalahter), punane reegel ei loe, märkus', () => {
+  const a = parsed['v11_cond_expr.xlsx'], b = parsed['v12_cond_blanks.xlsx'];
+  assert.ok(a && /3 rida on kollased tingimusvormingu/.test(a.note), a && a.note);
+  assert.ok(b && b.sheets[0].mode === 'hinnalahter' && /tingimusvormingu/.test(b.note));
+  const sh = readXlsx(fs.readFileSync(path.join(D, 'v11_cond_expr.xlsx')))[0];
+  assert.strictEqual(sh.cf.length, 1, 'ainult kollane reegel jäi alles');
+});
+check('v13/v14: mitu koguse veergu – pakkuja oma, tühja korral teine veerg; võrdsed → esimene + märkus', () => {
+  const a = parsed['v13_two_qty_bidder.xlsx'], b = parsed['v14_two_qty_ambig.xlsx'];
+  assert.deepStrictEqual(a.rows.map(r => [r.q, r.qc, !!r.qAlt]), [[1, 'E2', false], [24, 'E3', false], [8, 'D4', true]]);
+  assert.ok(/1 real oli kogus ainult teises koguse veerus/.test(a.note) && !/Mitu koguse veergu/.test(a.note), a.note);
+  assert.ok(/Mitu koguse veergu \(D „Kogus“, E „Maht“\) – kasutasin veergu D/.test(b.note), b.note);
+});
+check('v15: kollane rida ilma koodi/koguseta, aga hinnalahtriga ei ole peatüki pealkiri; kollane pealkiri jääb pealkirjaks', () => {
+  const k = parsed['v15_yellow_no_code.xlsx'];
+  assert.deepStrictEqual(k.rows.map(r => r.xr), [3, 4, 5]); assert.ok(k.rows.every(r => r.sec === 'LIIKLUSKORRALDUS'));
+  assert.ok(k.rows[0].qPuudu && k.rows[1].qPuudu);
+});
 check('RPE enda pakkumise põhi (hinnad täidetud, kollast pole) → null', () => {
   const f = path.join(__dirname, '..', 'templates', 'hinnapakkumine.xlsx');
   if (fs.existsSync(f)) assert.strictEqual(parseKululoend(fs.readFileSync(f)), null);

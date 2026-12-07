@@ -19,7 +19,9 @@ const prices = [
   { id: 'reg', nm: 'Liiklusreguleerija (töötund)', k: 'h', p: 0 },
   { id: 'tma', nm: 'TMA-haagis / nooltahvliga hoiatustõke koos juhiga (vahetus)', k: 'tk', p: 0 },
   { id: 'maj', nm: 'Majutus ja päevaraha (inimene/öö)', k: 'tk', p: 0 },
-  { id: 'ptp', nm: 'Tähispost (püsiv), tarne ja paigaldus', k: 'tk', p: 0, vt: 'tähispost' }
+  { id: 'ptp', nm: 'Tähispost (püsiv), tarne ja paigaldus', k: 'tk', p: 0, vt: 'tähispost' },
+  // püsimärgid tekstiga (nt kululoendi rida 70102 „Tekstiline juhatusmärk … m2“) – hind ruutmeetri kohta
+  { id: 'pmk', nm: 'Püsimärk tekstiga / juhatusmärk (valmistamine ja paigaldus)', k: 'm2', p: 0, vt: 'juhatusmärk|tekstiline|tekstiga|püsimärk|püsiv\\w* (liiklus)?märk|suunaviit|teeviit' }
 ];
 
 const settings = {

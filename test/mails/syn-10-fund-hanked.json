@@ -11,7 +11,30 @@
    "dl": "2026-12-16",
    "dl_kell": "12:00",
    "ku": 6,
+   "sulg": 2.8,
    "la": "Sulgemine ja ümbersõit",
+   "etapid": [
+    {
+     "nimi": "I etapp",
+     "kestus_kuud": 0.69,
+     "sulgemine": true
+    },
+    {
+     "nimi": "II etapp",
+     "kestus_kuud": 0.69,
+     "sulgemine": true
+    },
+    {
+     "nimi": "III etapp",
+     "kestus_kuud": 0.69,
+     "sulgemine": true
+    },
+    {
+     "nimi": "IV etapp",
+     "kestus_kuud": 0.69,
+     "sulgemine": true
+    }
+   ],
    "la_lisa": null,
    "tee": null,
    "km": null,
