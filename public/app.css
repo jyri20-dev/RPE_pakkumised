@@ -1284,3 +1284,7 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
   .subin a{white-space:nowrap;flex:none}
 }
 .edtabs button{width:100%}
+
+#ed_send .xlsq{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px 12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+#ed_send .xlsqr{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:0}
+#ed_send .xlsqr select{width:auto;min-width:0}

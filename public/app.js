@@ -1343,6 +1343,10 @@ async function editView(id, step = 'info') {
         <button class="pri" id="cpL">Kopeeri kaaskiri</button>
         <button id="mail">Kopeeri ja ava e-kiri</button><button id="prn" title="Prindi või salvesta PDF-ina">PDF / prindi</button><button id="ed_mark_sent" class="sendmark" hidden>Märgi saadetuks</button>
       </div>
+      <div class="xlsq">
+        <button type="button" id="xlsQ" title="RPE hinnapakkumise Exceli põhi täidetuna – lisa e-kirjale manusena">Laadi hinnapakkumine (Excel)</button>
+        <label class="xlsqr">Read<select id="xlsQr"><option value="kl">kululoendi read</option><option value="lahti">vahendid ja tööd eraldi</option></select></label>
+      </div>
     </section>
     <div class="paper" id="o_letter"></div>
     <div class="offer-next noprint" id="ed_next"><button type="button" id="ed_prev_btn" hidden></button><button type="button" class="pri" id="ed_next_btn"></button></div>
@@ -1449,6 +1453,19 @@ async function editView(id, step = 'info') {
       const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
       a.href = url; a.download = `${C.nr}_kululoend.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (e) { toast('Kululoendit ei saanud teha: ' + e.message); }
+  };
+  if ($('xlsQr')) { $('xlsQr').value = lsGet('rpe_xlsq_read', 'kl'); $('xlsQr').onchange = () => lsSet('rpe_xlsq_read', $('xlsQr').value); }
+  if ($('xlsQ')) $('xlsQ').onclick = async () => {
+    if (!await saveNow()) return;
+    const read = $('xlsQr').value === 'lahti' ? 'lahti' : 'kl';
+    try {
+      const r = await fetch('/api/pakkumised/' + C.id + '/excel?read=' + read, { credentials: 'same-origin' });
+      if (r.status === 401) { showLogin(); return; }
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Viga ' + r.status)); }
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = url; a.download = `Hinnapakkumine_${C.nr}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast('Hinnapakkumine on alla laaditud – lisa see e-kirjale manusena.');
+    } catch (e) { toast('Exceli hinnapakkumist ei saanud teha: ' + e.message); }
   };
   $('cpX').onclick = () => copyText(calc(C).rows.map(x => x.on ? String(Math.round(x.pp * 100) / 100).replace('.', ',') : '').join('\n'));
   $('csv').onclick = () => {

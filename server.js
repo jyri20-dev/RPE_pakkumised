@@ -24,6 +24,7 @@ const { countBlocks, decodeText } = require('./lib/blocks');
 const cad = require('./lib/cad');
 const worktime = require('./lib/worktime');
 const { writeXlsx, colName } = require('./lib/xlsxw');
+const { offerExcel } = require('./lib/offer-excel');
 const TT_DIR = path.join(DATA_DIR, 'tooajad');
 const TT_ALIAS = path.join(DATA_DIR, 'tootajad.json');
 const MALL_DIR = path.join(DATA_DIR, 'mallid');
@@ -842,6 +843,16 @@ async function api(req, res, parts) {
         const items = (o.kl_rows || []).filter(r => Number.isInteger(+r.xr) && +r.xr > 0 && +r.xr < 1e6).map(r => r.on ? { xr: +r.xr, p: +r.pp || 0, q: +r.q || 0 } : { xr: +r.xr, text: 'ei paku' });
         const out = fillKululoend(buf, o.xlsx.info, items);
         { const fn = String(o.nr || 'pakkumine') + '_kululoend.xlsx'; res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`); }
+        return send(res, 200, out, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      }
+      // Pakkumine RPE Exceli hinnapakkumise põhjal (?read=kl kululoendi read | lahti vahendid ja tööd eraldi)
+      if (method === 'GET' && parts[2] === 'excel') {
+        const o = readJSON(f, {}); const read = new URL(req.url, 'http://x').searchParams.get('read') === 'lahti' ? 'lahti' : 'kl';
+        let out; try { out = offerExcel(quoteTemplate(), o, readJSON(PRICES_FILE, []), { read, km: readJSON(SETTINGS_FILE, {}).km }); }
+        catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.code === 400 ? e.message : 'Exceli põhja täitmine ebaõnnestus: ' + e.message }); }
+        const fn = ('Hinnapakkumine_' + (o.nr || '') + (o.nm ? '_' + o.nm : '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 80) + '.xlsx';
+        A('Pakkumine Excelina', `${o.nr || ''} ${read === 'lahti' ? 'lahti kirjutatud' : 'kululoendi read'}`);
+        res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`);
         return send(res, 200, out, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       }
       if (method === 'GET') return send(res, 200, readJSON(f, {}));
