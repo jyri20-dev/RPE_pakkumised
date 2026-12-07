@@ -42,13 +42,14 @@ const { makeIndex } = require('./lib/index');
 const { makeAutomation } = require('./lib/automaatika');
 const FILES_DIR = path.join(DATA_DIR, 'failid');
 const { makeW1 } = require('./lib/w1api');
+const { maskSecrets } = require('./lib/links');
 
 for (const d of [DATA_DIR, OFFERS_DIR, TRASH_DIR, FILES_DIR]) fs.mkdirSync(d, { recursive: true });
 const log = makeLog(DATA_DIR);
 // Vanad üles laaditud kululoendid, mida ükski pakkumine ei kasuta, kustutatakse (üle 7 päeva)
 setTimeout(() => { try {
-  const used = new Set(fs.readdirSync(OFFERS_DIR).concat(fs.readdirSync(TRASH_DIR).map(f => '../kustutatud/' + f)).map(f => { const o = readJSON(path.join(OFFERS_DIR, f), null); return o && o.xlsx && o.xlsx.fileId; }).filter(Boolean));
-  for (const f of fs.readdirSync(FILES_DIR)) { const id = f.replace(/\.xlsx$/, ''); const st = fs.statSync(path.join(FILES_DIR, f)); if (!used.has(id) && Date.now() - st.mtimeMs > 7 * 864e5) fs.unlinkSync(path.join(FILES_DIR, f)); }
+  const used = new Set(fs.readdirSync(OFFERS_DIR).concat(fs.readdirSync(TRASH_DIR).map(f => '../kustutatud/' + f)).flatMap(f => { const o = readJSON(path.join(OFFERS_DIR, f), null); return o ? [o.xlsx && o.xlsx.fileId, ...lingid.keptIds(o)] : []; }).filter(Boolean));
+  for (const f of fs.readdirSync(FILES_DIR)) { const id = f.replace(/\.[^.]+$/, ''); const st = fs.statSync(path.join(FILES_DIR, f)); if (!used.has(id) && Date.now() - st.mtimeMs > 7 * 864e5) fs.unlinkSync(path.join(FILES_DIR, f)); }
 } catch (e) { console.error('Failide koristus:', e.message); } }, 5000);
 
 // ---------- failid ----------
@@ -68,6 +69,8 @@ if (!fs.existsSync(PRICES_FILE)) writeJSON(PRICES_FILE, SEED.prices);
 if (!fs.existsSync(SETTINGS_FILE)) writeJSON(SETTINGS_FILE, SEED.settings);
 // Kaugus baasist, kliendid, statistika, versioonid; uue versiooni hinnakirja read lisatakse olemasolevale
 const W1 = makeW1({ DATA_DIR, PRICES_FILE, SETTINGS_FILE, SEED, readJSON, writeJSON, listOffers: () => listOffers(), version: APP_VERSION });
+// E-kirja lingid (projektdokumentatsioon, hanke alusdokumendid, objekti asukoht) → ajutised allalaadimised (lib/lingid.js)
+const lingid = require('./lib/lingid').makeLingid({ dataDir: DATA_DIR, filesDir: FILES_DIR, readJSON, writeJSON, settingsFile: SETTINGS_FILE, offerFile: id => validId(id) ? offerFile(id) : null });
 W1.migrate();
 // Tööaegade reeglid ja Telegrami bot (long polling taustal; väljas, kuni admin selle seadetes sisse lülitab)
 const tooajad = require('./lib/tooajad').makeTooajad({ dataDir: DATA_DIR, ttDir: TT_DIR, readJSON, writeJSON, aliases: () => readJSON(TT_ALIAS, { aliases: {} }).aliases || {}, log: console });
@@ -185,7 +188,7 @@ function serveStatic(req, res, urlPath) {
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Ei leitud', 'text/plain');
     // Uuenduse järel peab brauser laadima uue app.js/app.css (versioon aadressis)
-    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
+    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
     res.end(data);
   });
@@ -273,6 +276,7 @@ async function api(req, res, parts) {
   if (['kaugus', 'kliendid', 'statistika'].includes(P0) && !can('pakkumised')) return noRight();
   // Taustatööde ja e-posti päringute teed (lib/automaatika.js)
   { const r = await auto.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
+  { const r = await lingid.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
 
   if (parts[0] === 'mina' && method === 'PUT') {
     const b = await readBody(req); const ch = {};
@@ -583,9 +587,13 @@ async function api(req, res, parts) {
       }
       inputs.push({ name, buf });
     }
-    for (const { name, buf } of inputs.slice(0, 40)) {
+    // Kirja linkidest allalaaditud failid (b.lingid = töö id või 'auto'): sama lugemine mis manustel, sama fail ainult üks kord
+    const LJ = b.lingid ? await lingid.forParse(String(b.lingid), { wait: b.lingidOota, text, audit: A }) : null;
+    if (LJ) { const seen = new Set(inputs.map(x => crypto.createHash('sha1').update(x.buf).digest('hex'))); for (const x of LJ.inputs) { const h = crypto.createHash('sha1').update(x.buf).digest('hex'); if (!seen.has(h)) { seen.add(h); inputs.push(x); } } }
+    for (const { name, buf, allikas } of inputs.slice(0, LJ ? 80 : 40)) {
       const ext = path.extname(name).toLowerCase();
       const r = { name, kind: 'muu', bytes: buf.length };
+      if (allikas) r.allikas = allikas;
       const ole = buf.length > 8 && buf.readUInt32BE(0) === 0xd0cf11e0; // vana .xls/.doc või parooliga kaitstud Office'i fail
       r.aiBuf = buf; // tehisarule: lib/ai.js pakib PDF-i, pildi ja teksti ise (ka siis, kui siin lugemine ebaõnnestub)
       const okStep = step('Fail: ' + name, () => {
@@ -617,6 +625,7 @@ async function api(req, res, parts) {
       files.push(r);
     }
     if (String(b.extra || '').trim()) files.push({ name: 'Kleebitud tekst', kind: 'doc', doc: analyseDoc(String(b.extra)) });
+    if (LJ) { lingid.noteParsed(LJ, files); const t = Date.now(); try { await lingid.applyToGroups(groups, LJ, { geo: W1.geo, baas: st.baas || SEED.settings.baas }); etapid.push({ etapp: 'Kirja lingid', ok: true, ms: Date.now() - t }); } catch (e) { etapid.push({ etapp: 'Kirja lingid', ok: false, ms: Date.now() - t, viga: e.message }); } }
 
     // Tehisaru
     let aiInfo = { kasutatud: false };
@@ -658,11 +667,11 @@ async function api(req, res, parts) {
     const kokkuvote = `${groups.length} päring(ut): ${groups.map(g => (g.rh ? 'RH ' + g.rh : 'nr puudub') + ' ' + String(g.nm || '').slice(0, 50)).join('; ')}`;
     const logId = log.write({
       kokkuvote, kestus_ms: Date.now() - t0, etapid, ai: aiInfo,
-      sisend: { kirja_pikkus: text.length, kiri: text.slice(0, 20000), failid: files.map(f => ({ nimi: f.name, liik: f.kind, baite: f.bytes, markus: [f.note || '', ...(aiInfo.failid || []).filter(x => x.nimi === f.name).map(x => `Tehisarule: ${x.kuidas}${x.pohjus ? ' – ' + x.pohjus : ''}`)].filter(Boolean).join(' · '), tekst: f.doc ? f.doc.text.slice(0, 6000) : undefined, read: f.kl ? f.kl.rows : undefined })) },
+      sisend: { kirja_pikkus: text.length, kiri: maskSecrets(text).slice(0, 20000), lingid: LJ ? LJ.summary.lingid.map(l => ({ link: l.label || l.tyyp, tyyp: l.tyyp, olek: l.olek, teade: l.teade, faile: l.failid.filter(f => f.olek === 'olemas' && f.valitud).length })) : undefined, failid: files.map(f => ({ nimi: f.name, liik: f.kind, baite: f.bytes, markus: [f.note || '', ...(aiInfo.failid || []).filter(x => x.nimi === f.name).map(x => `Tehisarule: ${x.kuidas}${x.pohjus ? ' – ' + x.pohjus : ''}`)].filter(Boolean).join(' · '), tekst: f.doc ? f.doc.text.slice(0, 6000) : undefined, read: f.kl ? f.kl.rows : undefined })) },
       tulemus: groups.map(g => ({ rh: g.rh, nm: g.nm, kl: g.kl, ki: g.ki, email: g.email, tl: g.tl, dl: g.dl, ku: g.ku, sulg: g.sulg, la: g.la, puudu: g.found.filter(f => /^Ei leidnud/.test(f)), kysimused: g.kysimused, ai: g.ai }))
     });
     A('Päring analüüsitud', String(logId));
-    return send(res, 200, { groups, files, logId, ai: { kasutatud: aiInfo.kasutatud, ok: aiInfo.ok, viga: aiInfo.viga, failid: aiInfo.failid } });
+    return send(res, 200, { groups, files, logId, ai: { kasutatud: aiInfo.kasutatud, ok: aiInfo.ok, viga: aiInfo.viga, failid: aiInfo.failid }, lingid: LJ ? LJ.summary : null, lingidPakkumisele: LJ ? lingid.forOffer(LJ.summary) : null });
   }
   // „See päring loeti valesti“: testjuhtum (kiri + manuste tekst + kasutaja parandatud väljad) → DATA_DIR/tagasiside/<aeg>/
   if (parts[0] === 'tagasiside') {
@@ -946,4 +955,7 @@ let server = http.createServer(handler);
 server.on('error', e => { console.error(new Date().toISOString(), `Porti ${currentPort} ei saa kasutada:`, e.message); process.exit(1); });
 if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) { console.error('Vigane port:', process.env.PORT); process.exit(1); }
 server.listen(PORT, () => console.log(`RPE Pakkumised töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));
+// Ajutiste allalaadimiste koristus (vanemad kui seadetes N päeva): käivitusel ja igal ööl
+auto.scheduler.add({ name: 'allalaadimised', daily: () => '03:41', catchUpH: 23, run: () => lingid.cleanup() });
+setTimeout(() => { try { const r = lingid.cleanup(); if (r.kustutatud) console.log(new Date().toISOString(), `Allalaadimised: kustutati ${r.kustutatud} vana töökausta`); } catch (e) { console.error('Allalaadimiste koristus:', e.message); } }, 6000).unref();
 if (process.env.RPE_AJASTAJA_MS !== '0') auto.start(+process.env.RPE_AJASTAJA_MS || 30000); // taustatööd: e-posti päringud, meeldetuletused, varukoopia, uuenduste kontroll (0 = väljas, testides)

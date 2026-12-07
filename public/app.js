@@ -1385,6 +1385,7 @@ async function importView() {
   dz.ondragleave = () => dz.classList.remove('over');
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (!e.dataTransfer.files.length) return; $('im_files').files = e.dataTransfer.files; $('im_files').dispatchEvent(new Event('change')); };
   RPEExt.emlHook($('im_files'), $('im_txt'), extCtx()); // salvestatud kiri (.eml) → tekst + manused
+  RPELingid.importInit(extCtx()); // kirja lingid → taustal allalaadimine (lingid.js)
   $('im_blank').onclick = async () => { const o = await api('pakkumised', { method: 'POST', body: blankOffer() }); location.hash = '#/p/' + o.id; };
   // Tehisaruga loeb tehisaru kõik manused ise (ka joonised ja pildid) – lisateksti kast on siis peidetud valikulise lingi taha
   const aiOn = () => !!($('im_ai') && $('im_ai').checked);
@@ -1406,7 +1407,7 @@ async function importView() {
     $('im_go').disabled = true;
     $('im_st').textContent = $('im_ai') && $('im_ai').checked ? 'Loen ja analüüsin tehisaruga (kuni 1–2 min)…' : 'Loen…';
     const files = await Promise.all(fl.map(f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f); })));
-    try { IMP = await api('parsi', { method: 'POST', body: { text, files, extra: $('im_extra').value, ai: !!($('im_ai') && $('im_ai').checked) } }); IMP.text = text; $('im_st').textContent = ''; drawImport(); $('im_res').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    try { const lp = await RPELingid.beforeParse(text, $('im_st')); IMP = await api('parsi', { method: 'POST', body: Object.assign({ text, files, extra: $('im_extra').value, ai: !!($('im_ai') && $('im_ai').checked) }, lp) }); IMP.text = text; $('im_st').textContent = ''; drawImport(); $('im_res').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     catch (e) { $('im_st').textContent = ''; if (e.message !== 'login') toast('Viga: ' + e.message); }
     finally { const b = $('im_go'); if (b) b.disabled = false; }
   };
@@ -1429,6 +1430,7 @@ function drawImport() {
   $('im_res').innerHTML = `<h2 class="reshead">Leitud ${G.length === 1 ? '1 päring' : G.length + ' päringut'} – kontrolli andmed üle</h2>
   <p class="hint">${IMP.ai && IMP.ai.kasutatud ? (IMP.ai.ok ? 'Analüüsis tehisaru + reeglid.' : `<span style="color:var(--red)">Tehisaru analüüs ebaõnnestus: ${esc(IMP.ai.viga)}</span> – kasutati ainult reegleid.`) : 'Analüüsisid reeglid (tehisaru pole sisse lülitatud).'} <a href="#/logi/${esc(IMP.logId)}">Vaata analüüsi logi</a></p>
   ${IMP.ai && IMP.ai.kasutatud && (IMP.ai.failid || []).some(f => f.kuidas === 'ei saadetud' || f.pohjus) ? `<ul class="note warnn">${IMP.ai.failid.filter(f => f.kuidas === 'ei saadetud' || f.pohjus).map(f => `<li>${esc(f.nimi)}: ${f.kuidas === 'ei saadetud' ? 'tehisarule ei saadetud' : 'saadeti ' + esc(f.kuidas)} – ${esc(f.pohjus)}</li>`).join('')}</ul>` : ''}
+  ${RPELingid.resultHtml(IMP)}
   ${nConf ? `<p class="note" style="margin-bottom:14px">Reeglid ja tehisaru lugesid ${nConf === 1 ? 'ühe välja' : nConf + ' välja'} erinevalt – vali õige väärtus (vaikimisi on valitud tehisaru oma).</p>` : ''}
   ${G.map((g, i) => `<div class="card grp"><label class="ck grpck"><input type="checkbox" data-gon="${i}" checked><b>Loo pakkumine${g.rh ? ' – RH ' + esc(g.rh) : ''}</b></label>
     ${(g.found || []).filter(f => /^Ei leidnud|kaalu/.test(f)).length ? `<ul class="note warnn">${g.found.filter(f => /^Ei leidnud|kaalu/.test(f)).map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
@@ -1463,7 +1465,9 @@ function drawImport() {
     try {
       for (let i = 0; i < G.length; i++) {
         if (G[i].made || !document.querySelector(`[data-gon="${i}"]`).checked) continue;
-        const o = await api('pakkumised', { method: 'POST', body: withClient(buildOffer(G[i], IMP.files.filter(f => f.kind !== 'muu' && f.guess === i), IMP.text), G[i]) });
+        const body = withClient(buildOffer(G[i], IMP.files.filter(f => f.kind !== 'muu' && f.guess === i), IMP.text), G[i]);
+        if (RPELingid.forOffer(IMP)) body.lingid = RPELingid.forOffer(IMP); // lingitud dokumendid pakkumise juurde
+        const o = await api('pakkumised', { method: 'POST', body });
         G[i].made = o.id; made.push(o);
       }
     } catch (e) { btn.disabled = false; if (e.message !== 'login') toast('Pakkumise loomine ebaõnnestus: ' + e.message + (made.length ? ` (${made.length} on juba loodud)` : '')); return; }
@@ -1473,12 +1477,13 @@ function drawImport() {
     location.hash = made.length === 1 ? '#/p/' + made[0].id : '#/';
   };
   w1Import(G);
+  RPELingid.resultInit(IMP, () => $('im_go').click());
 }
 
 // ---------- kaugus baasist (OpenStreetMap) ----------
 const fmtKm = n => String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 async function geoLookup(g) {
-  const qs = new URLSearchParams({ nm: g.nm || '', aadress: g.aadress || '', teekm: g.teekm || '' });
+  const qs = new URLSearchParams(g.lat !== undefined && g.lon !== undefined ? { lat: g.lat, lon: g.lon, koht: 'Google Maps link' } : { nm: g.nm || '', aadress: g.aadress || '', teekm: g.teekm || '' });
   try { return await api('kaugus?' + qs); } catch (e) { if (e.message === 'login') throw e; return { viga: e.message }; }
 }
 // „≈205 km (OSRM, Veelikse) – kontrolli · kaart“
@@ -1502,6 +1507,8 @@ async function w1Import(G) {
       if (kl && !kl.parentNode.querySelector('.clhint')) kl.insertAdjacentHTML('afterend', `<span class="geo clhint">Kliendibaasis: <a href="#/kliendid/${esc(c.id)}">${esc(c.nimi)}</a>${got.length ? ' – täideti ' + esc(got.join(', ')) : ''}</span>`);
     }).catch(() => {});
     const inp = document.querySelector(`[data-g="${i}"][data-k="kaugus"]`);
+    // kirja Google Mapsi lingist (server arvutas koordinaatidest) – eelistatud nime järgi otsimisele
+    if (inp && g.kaugus_info) { const box = document.createElement('p'); box.className = 'geo geoline'; box.innerHTML = (g.asukoht ? `Objekti asukoht: ${esc(String(g.asukoht.lat).replace('.', ','))}; ${esc(String(g.asukoht.lon).replace('.', ','))} (Google Maps link) · ` : '') + 'Kaugus baasist: ' + geoHtml(g.kaugus_info); inp.closest('.g').after(box); continue; }
     if (!inp || num(g.kaugus)) continue;
     const box = document.createElement('p'); box.className = 'geo geoline'; box.textContent = 'Kaugus baasist: arvutan kaardilt…'; inp.closest('.g').after(box);
     const r = await geoLookup({ nm: g.nm, aadress: g.aadress, teekm: g.km });
@@ -1582,6 +1589,7 @@ function w1Editor() {
   const head = app.querySelector('.edhead'); if (head) head.insertAdjacentHTML('afterend', '<div id="ed_snap" class="noprint"></div>');
   const acts = app.querySelector('.side .acts'); if (acts) acts.insertAdjacentHTML('afterend', '<div class="card noprint vcard" id="ed_ver"></div>');
   snapBanner(); loadVersions();
+  RPELingid.editorCard(extCtx(), () => C, () => scheduleSave()).catch(() => {}); // kirja linkidest laaditud dokumendid
   // saadetud pakkumine: võrdluseks värske hinnakiri (võis pärast lehe avamist muutuda)
   if (C.snap) { const id = C.id; api('hinnakiri').then(fresh => { if (!C || C.id !== id || !$('ed_snap')) return; if (PRICES_LIVE) PRICES_LIVE = fresh; else { PRICES = fresh; rentUI(); lisaUI(); varUI(); out(); } snapBanner(); }).catch(() => {}); }
   // kaugus
@@ -1590,7 +1598,8 @@ function w1Editor() {
     kmI.closest('.g').insertAdjacentHTML('afterend', '<p class="geo geoline" id="ed_geo">Kaugus baasist: <button type="button" class="link2" id="geo_go">arvuta kaardilt</button></p>');
     const run = async auto => {
       const id = C.id; $('ed_geo').innerHTML = 'Kaugus baasist: arvutan kaardilt…';
-      const r = await geoLookup({ nm: C.nm, aadress: C.aadress || '' });
+      const pt = C.lingid && C.lingid.asukoht && C.lingid.asukoht.lat !== undefined ? C.lingid.asukoht : null; // kirja kaardilink enne nime
+      const r = await geoLookup(pt ? { lat: pt.lat, lon: pt.lon } : { nm: C.nm, aadress: C.aadress || '' });
       if (!C || C.id !== id || !$('ed_geo')) return;
       $('ed_geo').innerHTML = 'Kaugus baasist: ' + geoHtml(r) + ` <button type="button" class="link2" id="geo_go">${r.km ? 'arvuta uuesti' : 'proovi uuesti'}</button>`;
       $('geo_go').onclick = () => run(false);
@@ -2054,7 +2063,7 @@ async function settingsView(part) {
     <p class="note" style="margin:0 0 14px"><b>NB! Paketi eemaldamisel kustutab DSM andmed</b> – lae enne varukoopia alla.</p>
     <div class="g2 bk"><div class="sub2"><b>Varunda</b><p class="hint">Laadi kogu andmekaust oma arvutisse.</p><a class="btn pri" href="/api/varukoopia">Laadi varukoopia alla</a></div>
     <div class="sub2"><b>Taasta</b><p class="hint">Kirjutab praegused andmed varukoopia omadega üle.</p><div class="row"><input type="file" id="bk_f" accept=".zip" style="max-width:300px"><button id="bk_go" class="dang">Taasta varukoopiast</button></div><span class="saved" id="bk_st" role="status"></span></div></div></div>
-  <div id="w4_sys"></div>`;
+  <div id="w4_sys"></div><div id="ll_sys"></div>`;
   else body = `<div class="card aistat ${SET.smtpOk ? 'ok' : 'none'}"><div class="aidot" aria-hidden="true"></div><div class="sp"><b>${SET.smtpOk ? 'E-posti saatmine on seadistatud' : 'E-post on seadistamata'}</b>
       <div class="hint" style="margin:0">${SET.smtpOk ? 'Kasutajate kutsed ja parooli taastamise lingid saadetakse e-postiga.' : 'Ilma selleta ei saa kasutajatele kutseid ega parooli taastamise linke saata – paroolid määrab siis admin ise.'}</div></div></div>
     <form class="card" id="mf"><h2>SMTP-server</h2>
@@ -2079,7 +2088,7 @@ async function settingsView(part) {
     const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
     try { const r = await api('varukoopia/taasta', { method: 'POST', body: { data } }); $('bk_st').textContent = `Taastatud ${r.faile} faili.`; toast('Varukoopia taastatud – lae leht uuesti.'); } catch (er) { $('bk_st').textContent = ''; throw er; }
   };
-    portCard(); RPEExt.settings('susteem', extCtx()).catch(() => {});
+    portCard(); RPEExt.settings('susteem', extCtx()).catch(() => {}); RPELingid.settings(extCtx()).catch(() => {});
   } else if (part === 'ai') {
     aiSetupInit();
   } else {
