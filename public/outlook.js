@@ -10,7 +10,7 @@
     return same ? d.toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit' }) : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}${d.getFullYear() !== t.getFullYear() ? '.' + d.getFullYear() : ''} ${d.toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit' })}`; };
   const isAdmin = () => X.me && X.me.roll === 'admin';
 
-  function importInit(ctx) {
+  function importInit(ctx, analyse) {
     X = ctx; clearInterval(POLL); POLL = null; LIST = []; FOLDERS = null;
     const head = document.querySelector('.request-import .phead'); const src = document.querySelector('.request-source');
     if (!head || !src) return;
@@ -18,7 +18,7 @@
     src.insertAdjacentHTML('beforebegin', '<section class="card olbox" id="ol_box" hidden aria-labelledby="ol_h"><div class="row olhead"><h2 id="ol_h" class="sp">Vali päring Outlookist</h2><button type="button" class="link2" id="ol_close">Sulge</button></div><div id="ol_body"></div></section>');
     el('ol_open').onclick = () => toggle(true);
     el('ol_close').onclick = () => toggle(false);
-    el('ol_box').addEventListener('click', onClick);
+    el('ol_box').addEventListener('click', e => onClick(e, analyse));
     el('ol_box').addEventListener('submit', onSubmit);
     el('ol_box').addEventListener('change', e => { if (e.target.id === 'ol_kaust') loadList(); });
   }
@@ -104,12 +104,12 @@
     try { LIST = await X.api(`outlook/kirjad?kaust=${encodeURIComponent(kaust)}&otsi=${encodeURIComponent(otsi)}`); }
     catch (e) { if (e.data && e.data.kind === 'notconnected') { ST.uhendatud = false; renderConnect(e.message); return; } box.innerHTML = `<p class="err">${E(e.message)}</p>`; return; }
     if (!LIST.length) { box.innerHTML = `<p class="hint">${otsi ? 'Otsingule vastavaid kirju ei leitud.' : 'Selles kaustas pole kirju.'}</p>`; return; }
-    box.innerHTML = '<ul class="olmsgs">' + LIST.map((m, i) => `<li><button type="button" class="olmsg${m.loetud ? '' : ' unread'}" data-oli="${i}">
+    box.innerHTML = '<p class="hint">Vali kiri, et lisada manused ja alustada analüüsi.</p><ul class="olmsgs">' + LIST.map((m, i) => `<li><button type="button" class="olmsg${m.loetud ? '' : ' unread'}" data-oli="${i}">
       <span class="olfrom">${E(m.saatja)}</span><span class="oldate">${E(fmt(m.aeg))}</span>
       <span class="olsubj">${m.manused ? '<span class="olatt" title="Manustega" aria-label="Manustega">📎</span>' : ''}${E(m.teema)}</span>
       <span class="olprev">${E(m.eelvaade)}</span></button></li>`).join('') + '</ul>';
   }
-  async function pick(i) {
+  async function pick(i, analyse) {
     const m = LIST[i]; if (!m || busy) return;
     busy = true;
     const btn = document.querySelector(`[data-oli="${i}"]`); if (btn) btn.classList.add('loading');
@@ -118,6 +118,7 @@
     try {
       const r = await X.api('outlook/kirjad/' + encodeURIComponent(m.id), { method: 'POST' });
       const txt = el('im_txt'), inp = el('im_files');
+      if (!txt || !inp || el('im_go')?.disabled) return;
       txt.value = r.text;
       try {
         const dt = new DataTransfer();
@@ -126,16 +127,16 @@
       } catch (e) { /* väga vana brauser – manused jäävad lisamata */ }
       txt.dispatchEvent(new Event('input', { bubbles: true }));
       toggle(false);
-      const go = el('im_go'); go.scrollIntoView({ block: 'center', behavior: 'smooth' }); go.focus({ preventScroll: true });
-      go.classList.add('pulse'); setTimeout(() => go.classList.remove('pulse'), 2400);
-      X.toast(`Kiri „${r.teema || m.teema}“ lisatud${r.files.length ? ` koos ${r.files.length} manusega` : ''}. Vajuta „Analüüsi päringut“.${r.notes && r.notes.length ? ' ' + r.notes.join(' ') : ''}`);
+      el('im_go').scrollIntoView({ block: 'center' });
+      if (r.notes?.length) X.toast(r.notes.join(' '));
+      await analyse(r);
     } catch (e) {
       if (e.data && e.data.kind === 'notconnected') { ST.uhendatud = false; renderConnect(e.message); } else X.toast('Kirja ei saanud lugeda: ' + e.message);
     } finally { busy = false; if (btn) btn.classList.remove('loading'); const l = el('ol_list'); if (l) l.removeAttribute('aria-busy'); }
   }
-  async function onClick(e) {
+  async function onClick(e, analyse) {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.oli !== undefined) return pick(+b.dataset.oli);
+    if (b.dataset.oli !== undefined) return pick(+b.dataset.oli, analyse);
     const a = b.dataset.ol; if (!a) return;
     if (a === 'login') return startLogin();
     if (a === 'setup') return renderSetup();

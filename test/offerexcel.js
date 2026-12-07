@@ -64,4 +64,7 @@ const { offerPdf } = require('../lib/offer-pdf');
 const pdf = offerPdf(tpl, o3, prices, { read: 'lahti', km: 24 });
 assert.ok(pdf.slice(0, 8).toString() === '%PDF-1.4' && /%%EOF\s*$/.test(pdf.slice(-10).toString()), 'PDF fail');
 assert.ok(pdf.includes('/DCTDecode') && pdf.includes('/Helvetica-Bold'), 'logo ja font');
-console.log('offerexcel: 22 kontrolli OK');
+const draftExcel = readZip(offerExcel(tpl, o3, prices, { read: 'kl', draft: true }));
+assert.match(draftExcel.get('xl/worksheets/sheet1.xml').toString('utf8'), /MUSTAND/);
+assert.ok(offerPdf(tpl, o3, prices, { draft: true }).includes('MUSTAND'), 'PDF näitab mustandimärget');
+console.log('offerexcel: 24 kontrolli OK');

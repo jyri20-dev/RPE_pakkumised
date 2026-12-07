@@ -19,6 +19,8 @@
   const hasOwn = r => r && r.hind !== undefined && r.hind !== null && r.hind !== '';
   const rowPrice = (r, prices) => hasOwn(r) ? num(r.hind) : num(priceOf(prices, r && r.pid).p);
   const has = (prices, id) => (prices || []).some(p => p.id === id);
+  const savedPrices = (c, prices) => Array.isArray(c.snap?.hinnad) && !c.snapLive
+    && ['saadetud', 'voidetud', 'kaotatud'].includes(c.staatus) ? c.snap.hinnad : prices;
 
   // ---------- arvutus ----------
   // Rea 70901 kogusumma = rent + transport + töö (sh sõiduaeg) + ühekordsed kulud + lisateenused + juurdehindlus.
@@ -449,6 +451,8 @@
     o.kuupaev = ctx.today || new Date().toISOString().slice(0, 10);
     o.allikas = { kiri: String(text || '').slice(0, 60000), failid: files.map(f => f.name), dokumendid: documentReview(files),
       rendiallikas: ai && rentOk(ai.vahendid) ? 'tehisaru' : 'tuupskeem' };
+    if (g.asukoht) o.asukoht = g.asukoht;
+    if (g.rhr) o.rhr = g.rhr;
     o.margidKontrollitud = false;
     o.soov = requestOf(text, o, ai);
     try { o.summa = calc(o, prices).tot; } catch (e) { /* hinnakiri laadimata */ }
@@ -555,11 +559,25 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
   // Hoiatused redaktorile (lihttekst; app.js lisab lingid)
   function warnings(c, r, prices) {
     const w = [];
-    const z = (prices || []).filter(p => !num(p.p) && (p.id === 'too' || (p.id === 'km' && num(c.km)) || (c.rent || []).some(x => x.pid === p.id && !hasOwn(x)) || (c.lisa || []).some(x => x.pid === p.id && !hasOwn(x)) || (p.id === 'lkp' && c.lkp) || (p.id === 'koo' && c.koo) || (p.id === 'info' && num(c.it))));
-    if (z.length) w.push({ k: 'price', t: `Hinnakirjas puudub hind: ${z.map(p => p.nm).join(', ')}.` });
-    const z0 = r.rows.filter(x => x.zero).map(x => x.art);
+    if (r.rows.some(x => x.on && x.auto)) {
+      const z = new Set();
+      const checkPrice = (row, label) => {
+        if (rowPrice(row, prices)) return;
+        const catalog = priceOf(prices, row.pid);
+        z.add(label || (!hasOwn(row) && catalog.nm !== '?' ? catalog.nm : row.nm || row.pid || 'Nimetu rida'));
+      };
+      if (r.workH || r.travelH) checkPrice({ pid: 'too' }, 'Töötund');
+      if (r.drive) checkPrice({ pid: 'km' }, 'Transport (km)');
+      if (c.lkp) checkPrice({ pid: 'lkp' }, 'Liikluskorralduse projekt');
+      if (c.koo) checkPrice({ pid: 'koo' }, 'Kooskõlastus');
+      if (num(c.it)) checkPrice({ pid: 'info' }, 'Infotahvel');
+      for (const x of c.rent || []) if (num(x.q) && num(x.m)) checkPrice(x);
+      for (const x of c.lisa || []) if (num(x.q)) checkPrice(x);
+      if (z.size) w.push({ k: 'price', t: `Sisesta hind ${[...z].join(', ')}.` });
+      if (c.allikas?.rendiallikas && !c.margidKontrollitud) w.push({ k: 'skeem', t: 'Kinnita ajutiste märkide ja muude vahendite kogused ning rendikestus skeemi või kontrollitud loendi järgi. Püsiv asendiplaan ja ümbersõidu kaart annavad lähteinfo.' });
+    }
+    const z0 = r.rows.filter(x => x.on && !x.pp).map(x => x.art || x.nm || 'nimetu rida');
     if (z0.length) w.push({ k: 'kl', t: `Kululoendi ridadel ${z0.join(', ')} on ühikhind 0 – sisesta hind või võta linnuke ära („ei paku“). Kaaskirjas on nende hind „—“.` });
-    if (c.allikas?.rendiallikas && !c.margidKontrollitud && (c.rent || []).length) w.push({ k: 'skeem', t: 'Kontrolli ajutiste märkide ja muude vahendite koguseid ning rendikestust skeemi või kinnitatud loendi järgi. Püsiv asendiplaan ja ümbersõidu marsruut üksi koguseid ei määra.' });
     if (!num(c.km)) w.push({ k: 'km', t: 'Kaugus baasist on 0 km – transport ja sõiduaeg jäävad arvestamata.' });
     if (!(c.rent || []).length && c.la !== 'Liikuv töökoht (TMA)') w.push({ k: 'rent', t: 'Rendivahendeid pole – rea 70901 hinnas on ainult töö ja ühekordsed kulud.' });
     const longM = (c.rent || []).filter(x => num(x.m) > num(c.ku) && num(c.ku) > 0);
@@ -573,6 +591,12 @@ ${lines(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lines(c.ei).map
     return w;
   }
 
-  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, documentReview, tidyOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings, requestOf };
+  function draftChecks(c, r, prices, issues = warnings(c, r, prices)) {
+    const blockers = issues.filter(w => ['price', 'kl', 'skeem'].includes(w.k));
+    if (r.tot <= 0) blockers.push({ k: 'total', t: 'Pakkumise summa peab olema üle 0 €.' });
+    return blockers;
+  }
+
+  const api = { rowPrice, hasOwn, num, r2, esc, eur, fmtN, fmtDate, addDays, LA, calc, calcAlt, calcVariant, variantOffer, variantsOf, suggestVariants, migrate, suggestionOf, diffSuggestion, applyLearned, undoLearned, klKey, klRowKey, suggestRent, suggestLisa, defaultsFor, row70901, blankOffer, buildOffer, documentReview, tidyOffer, matchPrice, letterHTML, letterText, solutionText, equipmentSummary, warnings, draftChecks, savedPrices, requestOf };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RPECalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -108,6 +108,10 @@ const P = id => PRICES.find(p => p.id === id) || { p: 0, nm: '?' };
 // ---------- arvutus ----------
 // Arvutus, vaikimisi vahendid ja kaaskiri on failis calc.js (ühine testidega)
 const RC = window.RPECalc;
+const procurementDeadline = value => {
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? String(value) : new Intl.DateTimeFormat('et-EE', { timeZone: 'Europe/Tallinn', dateStyle: 'medium', timeStyle: 'short' }).format(date);
+};
 function calc(c) { return RC.calc(c, PRICES); }
 
 // ---------- salvestamata muudatuste hoiatus ----------
@@ -154,7 +158,7 @@ async function routeOnce() {
   const where = [view, id, part].join('/');
   if (where !== lastWhere) { if (lastWhere !== null) window.scrollTo(0, 0); lastWhere = where; }
   try {
-    if (view === 'p' && id) return await editView(id, part === 'arvutus' ? 'calc' : 'info');
+    if (view === 'p' && id) return await editView(id, part === 'arvutus' ? 'calc' : part === 'kiri' ? 'kiri' : 'info');
     if (view === 'haldus') return await adminHome();
     if (view === 'pseaded') return await offerSettingsView();
     if (view === 'mall') return await mallView();
@@ -694,13 +698,13 @@ function helpView(open) {
   const sec = (id, title, body, show = true) => show ? `<details class="card" id="abi_${id}"${open === id ? ' open' : ''}><summary><h2>${title}</h2></summary><div class="abi">${body}</div></details>` : '';
   app.innerHTML = `<div class="wrap"><div class="phead"><h1>Abi</h1></div><p class="hint lead">Lühijuhendid programmi osade kohta. Klõpsa pealkirjal, et juhend avada.</p>
   ${sec('pakkumine', 'Pakkumise koostamine päringust', `<ol>
-    <li><b>Pakkumised → + Uus päringust</b>. Vajuta <b>Võta Outlookist</b>, vali kaust ja kiri – tekst ja manused lisatakse ise. Või kleebi e-kirja tekst (kogu kirjavahetus, ka edasisaadetud osa) ja lisa manused: kululoend (.xlsx), eritingimused (.docx), seletuskiri ja joonised (.pdf).</li>
-    <li>Programm leiab RH numbri(d), tähtaja, kliendi, tööde kestuse, teed ja kollased read kululoendis. Mitu hanget ühes kirjas → igaühest eraldi pakkumine.</li>
-    <li>Kontrolli analüüsi (punased märkused ja <b>küsimused kliendile</b>), vajuta <b>Koosta pakkumine</b>. Kaaskiri ja täidetud kliendi kululoend tulevad pakkumise lehelt.</li>
-    <li>Ava <b>Mis failidest leiti</b>. Vaata üle kululoendi read, märkide nõuded ja failid, mille lugemiseks on vaja teist vormingut.</li></ol>
+    <li>Ava <b>Pakkumised → + Uus päringust → Võta Outlookist</b> ja vali kiri. Rakendus alustab analüüsi kohe. Võid ka kleepida kirja teksti või lohistada salvestatud .eml-faili ja vajutada <b>Analüüsi päringut</b>.</li>
+    <li>Kontrolli kliendi tähtaega, kululoendit ja tööde kestust. Kui lingitud failid on laaditud, saad analüüsi nendega korrata. Jaotises <b>Mis failidest leiti</b> on loetud andmed koos failinimedega.</li>
+    <li>Vali <b>Loo mustand ja ava kontroll</b>. Kontrolli ühikhindu ja kinnita ajutiste märkide kogused. Kaardilt pakutud sõidukauguse saad lisada jaotises <b>Arvuta hind</b> pärast ligipääsu kontrolli.</li>
+    <li>Vaates <b>Vaata ja saada</b> laadi alla hinnapakkumise PDF ja kliendi kululoend ning lisa need e-kirjale. Kui lähteinfo puudub, saad samast vaatest kopeerida küsimused kliendile või alla laadida mustandi.</li></ol>
     <h3>Kuidas saada ajutiste märkide kogused?</h3>
     <p>Kasuta ehitusaegse liikluskorralduse skeemi või kinnitatud märkide loendit. AutoCADis salvesta joonis <b>SAVEAS → DXF</b> või ekspordi plokkide nimed ja kogused käsuga <b>DATAEXTRACTION</b>. Märgiloendis laadi fail üles, kontrolli koguseid ja vali <b>Lisa märgid rendipakkumisse</b>.</p>
-    <p>Tekstikihiga PDF-i saad lugeda ilma tehisaruta. Skaneeringu või pildi jaoks lülita tehisaru sisse lehel <b>Seaded → Tehisaru</b> ning kontrolli loetud tähised skeemilt üle. Kui DWG lugemine ebaõnnestub, lisa DXF- või PDF-koopia.</p>
+    <p>Rakendus loeb toetatud DWG-d, tekstipõhist DXF-i ja tekstikihiga PDF-i kohapeal. AutoCAD 2007 DWG puhul salvesta DXF või uuem DWG. Skaneeringu või pildi puhul saad lubada tehisaru lehel <b>Seaded → Tehisaru</b> ja valida analüüsis <b>Kasuta tehisaru</b>. Kontrolli kogused ning kihid originaali järgi.</p>
 
     <h3>Outlooki ühendus (Microsoft 365)</h3>
     <p>Admin registreerib ühe korra Microsoft Entra ID-s rakenduse (juhend avaneb, kui vajutad esimest korda <b>Võta Outlookist</b>) ja sisestab selle ID-d. Iga kasutaja logib seejärel ühe korra oma Microsofti kontoga sisse: programm näitab koodi, see sisestatakse lehel microsoft.com/devicelogin. Igaüks näeb ainult oma postkasti. Programm ainult loeb kirju – midagi ei saadeta, muudeta ega kustutata. Ühenduse saab katkestada samas aknas („Katkesta ühendus“).</p>`, can('pakkumised'))}
@@ -1288,9 +1292,7 @@ function documentReviewUI(review) {
 }
 
 function confirmOfferOutput(message) {
-  const result = calc(C);
-  const warnings = RC.warnings(C, result, PRICES).filter(w => ['price', 'kl', 'skeem'].includes(w.k)).map(w => w.t);
-  if (!(result.tot > 0)) warnings.unshift('Pakkumise summa on 0 €.');
+  const warnings = RC.draftChecks(C, calc(C), PRICES).map(w => w.t);
   return !warnings.length || confirm(warnings.join('\n\n') + '\n\n' + message);
 }
 
@@ -1320,6 +1322,7 @@ async function editView(id, step = 'info') {
       <label class="offer-object">Objekti nimetus<input data-f="nm" value="${esc(C.nm)}"></label>
       <label class="offer-object">Mida klient minult soovib (lühidalt) <span class="tip" tabindex="0" role="note" title="Läheb Exceli ja PDF-i hinnapakkumise kokkuvõttesse. Ainult sinu töö ulatus – mitte kogu ehitusobjekt." aria-label="Läheb Exceli ja PDF-i hinnapakkumise kokkuvõttesse.">?</span><textarea data-f="soov" rows="3" placeholder="${esc(RC.requestOf(C.allikas && C.allikas.kiri, C))}">${esc(C.soov || '')}</textarea></label>
       <div class="g">${inp('rh', 'Hanke nr')}${inp('kl', 'Klient / peatöövõtja')}${inp('ki', 'Kontaktisik')}${inp('email', 'Kontakti e-post', 'email')}${inp('dl', 'Pakkumise tähtaeg' + (['mustand', 'saadetud'].includes(C.staatus) && C.dl && C.dl < today() ? ' <span class="dlwarn">möödas</span>' : ''), 'date')}${inp('tl', 'Tellija')}</div>
+      ${C.rhr?.tahtaeg ? `<p class="hint">Riigihanke tähtaeg registris ${esc(procurementDeadline(C.rhr.tahtaeg))}</p>` : ''}
       <label style="margin-top:12px">Märkused (kirja ei lähe)<textarea data-f="markus" rows="${Math.min(10, 2 + String(C.markus || '').split('\n').length)}">${esc(C.markus)}</textarea></label>
       ${C.epost ? `<p class="hint" style="margin:10px 0 0">E-postiga: ${esc(C.epost.saatja)}${C.epost.aeg ? ', ' + esc(fmtDate(C.epost.aeg)) : ''} – „${esc(C.epost.teema)}“ ${C.epost.fail ? `· <a href="/api/epost/kiri/${esc(C.epost.fail)}">algne kiri (.eml)</a>` : ''}</p>` : ''}
       ${documentReviewUI(C.allikas?.dokumendid)}
@@ -1339,7 +1342,7 @@ async function editView(id, step = 'info') {
       <div class="scroll"><table class="stack erows" id="t_rent"><thead><tr><th>Vahend</th><th class="n">Kogus</th><th class="n">Kuud</th><th class="n">€/kuu</th><th class="n">Summa</th><th></th></tr></thead><tbody></tbody></table></div>
       <div class="row" style="margin-top:10px"><button id="addRent">+ Lisa vahend</button><button id="sugg">Asenda vahendid soovitatud loendiga</button></div>
       ${C.allikas?.rendiallikas ? `<div class="offer-sign-review">
-        <p class="hint">Esialgsed kogused pärinevad ${C.allikas.rendiallikas === 'tehisaru' ? 'tehisaru soovitusest' : 'tüüpskeemist'}. Täpsusta kogused ja rendikuud kinnitatud ajutise skeemi järgi. Pärast märkide lisamist eemalda samade märkide varasemad hinnangulised read.</p>
+        <p class="hint">Koguste allikas on ${C.allikas.rendiallikas === 'tehisaru' ? 'tehisaru soovitus' : C.allikas.rendiallikas === 'margiloend' ? 'märgiloend' : 'tüüpskeem'}. Kontrolli koguseid ja rendikuid kinnitatud ajutise skeemi järgi. Pärast märkide lisamist eemalda samade märkide varasemad hinnangulised read.</p>
         <label class="ck"><input type="checkbox" data-f="margidKontrollitud"${C.margidKontrollitud ? ' checked' : ''}> Kontrollisin märkide ja vahendite kogused ning rendikuud</label>
         ${can('margid') ? '<a href="#/margid">Loe ajutine skeem märgiloendis</a>' : ''}
       </div>` : ''}
@@ -1372,19 +1375,24 @@ async function editView(id, step = 'info') {
     <section class="card noprint" data-ek="ktxt" data-tab="kiri"><h2>Kaaskirja tekstid <span class="csum">eeldused ja välistused</span></h2><div class="g">
       <label>Eeldused (üks rida = üks punkt)<textarea data-f="ee" rows="5">${esc(C.ee)}</textarea></label>
       <label>Pakkumine ei sisalda<textarea data-f="ei" rows="5">${esc(C.ei)}</textarea></label></div></section>
-    <div class="noprint" id="ed_send_checks" data-tab="kiri"></div>
-    <section class="card noprint" id="ed_send"><h2>Saada kliendile</h2>
-      <p class="hint">Saada kaaskiri oma e-posti rakenduses. <span id="ed_sent_hint">Pärast saatmist märgi pakkumine siin saadetuks.</span></p>
-      <div class="row">
-        <button class="pri" id="cpL">Kopeeri kaaskiri</button>
-        <button id="mail">Kopeeri ja ava e-kiri</button><button id="prn" title="Prindi või salvesta PDF-ina">PDF / prindi</button><button id="ed_mark_sent" class="sendmark" hidden>Märgi saadetuks</button>
+    <section class="card noprint offer-delivery" id="ed_send">
+      <h2 id="ed_ready" aria-live="polite"></h2>
+      <p class="hint" id="ed_ready_hint"></p>
+      <div class="row delivery-actions">
+        <button class="pri" id="mail">Ava e-kiri</button>
+        <button type="button" class="pri" id="ed_copy_questions" hidden>Kopeeri küsimused kliendile</button>
+        <button type="button" id="pdfQ">Hinnapakkumine (.pdf)</button>
+        ${C.xlsx ? '<button type="button" id="ed_client_xlsx">Kliendi kululoend (.xlsx)</button>' : ''}
       </div>
-      <div class="xlsq">
-        <span class="xlsqh">Hinnapakkumine failina</span>
-        <button type="button" id="xlsQ" data-fmt="excel" title="RPE hinnapakkumise Exceli põhi täidetuna – lisa e-kirjale manusena">Laadi Excel</button>
-        <button type="button" id="pdfQ" data-fmt="pdf" title="Sama hinnapakkumine PDF-ina, ülal lühikokkuvõte">Laadi PDF</button>
-        <label class="xlsqr">Read<select id="xlsQr"><option value="kl">kululoendi read</option><option value="lahti">vahendid ja tööd eraldi</option></select></label>
-      </div>
+      <div class="noprint" id="ed_send_checks"></div>
+      <details class="upload-guide delivery-options"><summary>Muud vormingud ja toimingud</summary>
+        <div class="row">
+          <button type="button" id="xlsQ">RPE hinnapakkumine (.xlsx)</button>
+          <label class="xlsqr">Read<select id="xlsQr"><option value="kl">kululoendi read</option><option value="lahti">vahendid ja tööd eraldi</option></select></label>
+          <button type="button" id="cpL">Kopeeri kaaskiri</button><button type="button" id="prn">Prindi kaaskiri</button>
+        </div>
+      </details>
+      <div class="row" id="ed_sent_hint"><button type="button" id="ed_mark_sent" class="sendmark">Märgi saadetuks</button><small class="hint">Pärast e-kirja saatmist.</small></div>
     </section>
     <div class="paper" id="o_letter"></div>
     <div class="offer-next noprint" id="ed_next"><button type="button" id="ed_prev_btn" hidden></button><button type="button" class="pri" id="ed_next_btn"></button></div>
@@ -1415,6 +1423,11 @@ async function editView(id, step = 'info') {
 
   app.oninput = e => {
     const t = e.target, d = t.dataset;
+    if (d.f === 'staatus' && t.value === 'saadetud' && C.staatus !== 'saadetud' && RC.draftChecks(C, calc(C), PRICES).length) {
+      t.value = C.staatus;
+      edTab('kiri', true);
+      return;
+    }
     if (d.f) { C[d.f] = t.type === 'checkbox' ? t.checked : NUMF.includes(d.f) ? num(t.value) : RPEUI.val(t); if (d.f === 'staatus') { t.className = 'stsel st-' + t.value; snapUI(); } }
     else if (d.ri !== undefined) { if (d.k === 'hind') { const v = t.value.trim(); if (v === '') delete C.rent[d.ri].hind; else C.rent[d.ri].hind = num(v.replace(',', '.')); t.classList.toggle('own', v !== ''); t.classList.toggle('zero', !num(v.replace(',', '.')) && !num(P(C.rent[d.ri].pid).p)); } else C.rent[d.ri][d.k] = d.k === 'q' || d.k === 'm' ? num(t.value) : t.value; if (d.k === 'pid') rentUI(); }
     else if (d.ki !== undefined) { C.kl_rows[d.ki][d.k] = t.type === 'checkbox' ? t.checked : (d.k === 'q' || d.k === 'p') ? num(t.value) : t.value; }
@@ -1478,14 +1491,14 @@ async function editView(id, step = 'info') {
     if (!qs.length) { toast('Küsimusi pole.'); return; }
     copyText(`Tere${C.ki ? ' ' + String(C.ki).split(' ')[0] : ''}!\n\nTäname hinnapäringu eest${C.rh ? ' (RH ' + C.rh + ')' : ''}. Pakkumise koostamiseks palun täpsustage:\n\n${qs.map((x, i) => (i + 1) + '. ' + x).join('\n')}\n\n${SET.allkiri || ''}`);
   };
+  $('ed_copy_questions').onclick = $('cpQ').onclick;
   $('prn').onclick = () => { if (confirmOfferOutput('Kas prindid mustandi kontrollimiseks?')) window.print(); };
   $('mail').onclick = () => {
-    if (!confirmOfferOutput('Kas avad e-kirja mustandi kontrollimiseks?')) return;
     const subj = `RPE Liikluskorraldus OÜ hinnapakkumine – ${C.rh ? 'RH ' + C.rh + ' ' : ''}${C.nm}`.slice(0, 200);
     const copied = copyEl($('o_letter'));
     if (copied) learnRec();
     location.href = `mailto:${encodeURIComponent(C.email || '')}?subject=${encodeURIComponent(subj)}`;
-    if (copied) toast('Kleebi kaaskiri avanenud e-kirja ja saada see sealt.');
+    if (copied) toast('Kleebi kaaskiri avanenud e-kirja ja lisa allalaaditud failid.');
   };
   if ($('xls')) $('xls').onclick = async () => {
     if (!confirmOfferOutput('Kas laadid kululoendi alla kontrollimiseks?')) return;
@@ -1495,9 +1508,10 @@ async function editView(id, step = 'info') {
       if (r.status === 401) { showLogin(); return; }
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Viga ' + r.status)); }
       const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
-      a.href = url; a.download = `${C.nr}_kululoend.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      a.href = url; a.download = `${r.headers.get('Content-Disposition')?.includes('MUSTAND_') ? 'MUSTAND_' : ''}${C.nr}_kululoend.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (e) { toast('Kululoendit ei saanud teha: ' + e.message); }
   };
+  if ($('ed_client_xlsx')) $('ed_client_xlsx').onclick = $('xls').onclick;
   if ($('xlsQr')) { $('xlsQr').value = lsGet('rpe_xlsq_read', 'kl'); $('xlsQr').onchange = () => lsSet('rpe_xlsq_read', $('xlsQr').value); }
   const quoteDl = async fmt => {
     if (!await saveNow()) return;
@@ -1508,8 +1522,9 @@ async function editView(id, step = 'info') {
       if (r.status === 401) { showLogin(); return; }
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Viga ' + r.status)); }
       const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
-      a.href = url; a.download = `Hinnapakkumine_${C.nr}.${fmt === 'pdf' ? 'pdf' : 'xlsx'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-      toast('Hinnapakkumine on alla laaditud – lisa see e-kirjale manusena.');
+      const draft = r.headers.get('Content-Disposition')?.includes('MUSTAND_');
+      a.href = url; a.download = `${draft ? 'MUSTAND_' : ''}Hinnapakkumine_${C.nr}.${fmt === 'pdf' ? 'pdf' : 'xlsx'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast(draft ? 'Mustand on alla laaditud.' : 'Hinnapakkumine on alla laaditud. Lisa see e-kirjale manusena.');
     } catch (e) { toast((fmt === 'pdf' ? 'PDF-i' : 'Exceli') + ' hinnapakkumist ei saanud teha: ' + e.message); }
   };
   if ($('xlsQ')) $('xlsQ').onclick = () => quoteDl('excel');
@@ -1599,7 +1614,7 @@ const ED_TABS = [
   ['info', 'Andmed', 'Sisesta või kontrolli objekti, kliendi ja tähtaja andmeid.'],
   ['calc', 'Arvuta hind', 'Määra töö kestus, vahendid ja töömaht. Nende põhjal arvutatakse ajutise liikluskorralduse hind.'],
   ['kulud', 'Kululoend', 'Vali read, mida pakud, ja kontrolli nende hindu.'],
-  ['kiri', 'Vaata ja saada', 'Vaata kaaskiri üle ning kopeeri see e-kirja või salvesta PDF-ina.']
+  ['kiri', 'Vaata ja saada', 'Siit saad pakkumise failid ja kliendile mõeldud kirja.']
 ];
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privaatne režiim */ } };
@@ -1637,6 +1652,7 @@ function edTab(key, focus = false) {
   const idx = ED_TABS.findIndex(([tab]) => tab === key);
   const ed = app.querySelector('.ed');
   ed.dataset.tab = key;
+  app.querySelector('.offer-editor').dataset.step = key;
   $('ed_intro').textContent = ED_TABS[idx][2];
   $('ed_tabs').querySelectorAll('button').forEach(b => {
     const active = b.dataset.step === key;
@@ -1669,6 +1685,7 @@ function edLayout(step) {
   $('ed_ver').dataset.tab = 'info';
   $('ed_export').dataset.tab = 'kulud';
   $('ed_send').dataset.tab = 'kiri';
+  main.prepend($('ed_send'));
   $('o_letter').dataset.tab = 'kiri';
   ed.insertAdjacentHTML('beforebegin', `<nav class="edtabs noprint" id="ed_tabs" aria-label="Pakkumise koostamine">
     ${ED_TABS.map(([k, title], i) => `<button type="button" data-step="${k}"><span class="offer-step" aria-hidden="true">${i + 1}</span>${title}</button>`).join('')}
@@ -1828,6 +1845,18 @@ function out() {
   const parts = [['Vahendite rent', r.rent], ['Töö ja sõiduaeg', r.labour], ['Transport', r.transport], ['Projekt, kooskõlastus, tahvlid', r.once], ...(r.lisa ? [['Lisateenused', r.lisa]] : []), ['Juurdehindlus', r.mk], ['Ajutise liikluskorralduse hind', r.lk]];
   $('o_brk').innerHTML = '<dl>' + parts.map(([label, amount]) => `<div><dt>${label}</dt><dd>${eur(amount)}</dd></div>`).join('') + '</dl>';
   const W = RC.warnings(C, r, PRICES);
+  const draft = RC.draftChecks(C, r, PRICES, W).length > 0;
+  const questions = String(C.kysimused || '').trim();
+  $('ed_send').classList.toggle('needs-review', draft);
+  $('ed_ready').textContent = draft ? 'Pakkumine vajab kontrolli' : 'Failid ja e-kiri';
+  $('ed_ready_hint').textContent = draft
+    ? 'Vaata allolevaid kontrolle. Praegu saad alla laadida mustandi või kopeerida küsimused kliendile.'
+    : `Laadi failid alla ja lisa need e-kirjale. ${C.email ? 'Saaja ' + C.email : 'Lisa e-kirja saaja.'}`;
+  $('ed_copy_questions').hidden = !questions;
+  $('mail').hidden = draft;
+  $('ed_mark_sent').disabled = draft;
+  $('pdfQ').textContent = draft ? 'Hinnapakkumise mustand (.pdf)' : 'Hinnapakkumine (.pdf)';
+  if ($('ed_client_xlsx')) $('ed_client_xlsx').textContent = draft ? 'Kliendi kululoendi mustand (.xlsx)' : 'Kliendi kululoend (.xlsx)';
   const check = {
     kl: ['kl', 'Kontrolli kululoendi hindu'],
     km: ['lahend', 'Sisesta kaugus'],
@@ -1863,7 +1892,7 @@ function out() {
   });
   $('ed_alert_jump').hidden = !W.length || app.querySelector('.ed').dataset.tab === 'kiri';
   edSums(r);
-  $('o_letter').innerHTML = letterHTML(r);
+  $('o_letter').innerHTML = (draft ? '<p><strong>MUSTAND · hinnad või kogused vajavad kontrolli</strong></p>' : '') + letterHTML(r);
 }
 function letterHTML(r) { return RC.letterHTML(C, r, { set: SET, prices: PRICES, today: today() }); }
 
@@ -1898,7 +1927,7 @@ async function importView() {
     <details class="upload-guide"><summary>Milliseid faile saab lugeda?</summary><p class="hint" id="im_hint"></p>
       <p class="hint">Ajutiste märkide koguste jaoks lisa ehitusaegne märgiskeem või plokkide loend. Püsiv asendiplaan ja ümbersõidu marsruut näitavad eri asju.</p></details>
     <div id="im_extra_w"><details id="im_extra_d" class="upload-guide"><summary>Lisa märkus (valikuline)</summary><label style="margin-top:8px">Lisatekst (nt joonise märkused või muu info)<textarea id="im_extra" rows="3"></textarea></label></details></div></div>
-  <div class="card imgo"><h2><span class="stepn">2</span>Loe päringust andmed</h2><div class="row">${SET.hasAiKey && SET.ai_on ? '<label class="ck"><input type="checkbox" id="im_ai" checked>Kasuta tehisaru</label>' : ''}<button class="pri" id="im_go">Analüüsi päringut</button><span class="saved" id="im_st" role="status" aria-live="polite"></span></div></div>
+  <div class="card imgo"><h2><span class="stepn">2</span>Loe päringust andmed</h2><div class="row"><button class="pri" id="im_go">Analüüsi päringut</button>${SET.hasAiKey && SET.ai_on ? '<label class="ck"><input type="checkbox" id="im_ai">Kasuta tehisaru</label>' : ''}<span class="saved" id="im_st" role="status" aria-live="polite"></span></div><p class="hint">Esmane analüüs loeb kirja ja olemasolevad failid. Lingitud dokumendid laaditakse samal ajal alla.</p></div>
   <div id="im_res" style="margin-top:28px"></div></div>`;
   const dz = $('im_drop');
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
@@ -1906,7 +1935,7 @@ async function importView() {
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (!e.dataTransfer.files.length) return; $('im_files').files = e.dataTransfer.files; $('im_files').dispatchEvent(new Event('change')); };
   RPEExt.emlHook($('im_files'), $('im_txt'), extCtx()); // salvestatud kiri (.eml) → tekst + manused
   RPELingid.importInit(extCtx()); // kirja lingid → taustal allalaadimine (lingid.js)
-  if (window.RPEOutlook) RPEOutlook.importInit(extCtx()); // kirja valimine Outlooki postkastist (outlook.js)
+  if (window.RPEOutlook) RPEOutlook.importInit(extCtx(), mail => runParse({ text: mail.text, files: mail.files, extra: $('im_extra').value, ai: aiOn() }));
   $('im_blank').onclick = () => createBlankOffer($('im_blank'));
   // Tehisaruga loeb tehisaru kõik manused ise (ka joonised ja pildid) – lisateksti kast on siis peidetud valikulise lingi taha
   const aiOn = () => !!($('im_ai') && $('im_ai').checked);
@@ -1929,8 +1958,9 @@ async function importView() {
   };
   // Analüüsi edenemine: mida tehakse, kaua on läinud; kauem kui tavaliselt → teade ja valikud; 5 min → katkestus
   async function runParse(body) {
-    const st = $('im_st'), go = $('im_go'); go.disabled = true;
-    const ctl = new AbortController(); let aborted = '', t0 = Date.now();
+    const st = $('im_st'), go = $('im_go'); if (go.disabled) return; go.disabled = true;
+    const learned = api('opitud').catch(() => null);
+    const ctl = new AbortController(); const t0 = Date.now(); let aborted = '', readAt = 0;
     const steps = [['ll', 'Lingid'], ['read', 'Failide lugemine'], ...(body.ai ? [['ai', 'Tehisaru'],] : []), ['done', 'Tulemus']];
     st.innerHTML = `<div class="prog" id="im_prog" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div class="pt"><b id="im_ph">Alustan…</b><small id="im_sub"></small><ul class="psteps" id="im_steps">${steps.map(([k, t]) => `<li data-st="${k}">${t}</li>`).join('')}</ul></div><span class="ptime" id="im_tm">0:00</span><span id="im_btns" class="row" style="gap:6px"></span></div>`;
     const setStep = k => { const order = steps.map(x => x[0]); const ix = order.indexOf(k); document.querySelectorAll('#im_steps li').forEach((li, i) => { li.className = i < ix ? 'done' : i === ix ? 'on' : ''; }); };
@@ -1939,7 +1969,7 @@ async function importView() {
     const tick = setInterval(() => {
       const sec = Math.round((Date.now() - t0) / 1000), tm = $('im_tm'); if (!tm) { clearInterval(tick); return; }
       tm.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-      if (phase === 'read' && body.ai && sec - (window._imReadAt || 0) > 6) { phase = 'ai'; setStep('ai'); ph('Tehisaru loeb päringut ja dokumente…', 'Tavaliselt 30–90 s; suurte PDF-idega kuni 3 min.'); }
+      if (phase === 'read' && body.ai && sec - readAt > 6) { phase = 'ai'; setStep('ai'); ph('Tehisaru loeb päringut ja dokumente…', 'Suured PDF-id võivad võtta mitu minutit.'); }
       const pr = $('im_prog');
       if (sec === 120 && pr && !pr.classList.contains('slow')) {
         pr.classList.add('slow'); ph('Võtab tavalisest kauem…', body.ai ? 'Tehisaru võib olla aeglane või ülekoormatud. Võid oodata (kuni 5 min), katkestada või jätkata ilma tehisaruta.' : 'Failide lugemine võtab kaua (suured failid?). Võid oodata kuni 5 min või katkestada.');
@@ -1957,18 +1987,21 @@ async function importView() {
     };
     try {
       setStep('ll'); ph('Kontrollin kirjas olevaid linke…', '');
-      const lp = await RPELingid.beforeParse(body.text, $('im_sub'));
-      phase = 'read'; window._imReadAt = Math.round((Date.now() - t0) / 1000); setStep('read');
-      ph(lp && lp.lingid ? 'Laen lingitud dokumente ja loen faile…' : 'Loen kirja ja manuseid…', lp && lp.lingid ? 'Lingitud dokumente oodatakse kuni 1 min.' : '');
-      IMP = await api('parsi', { method: 'POST', body: Object.assign({}, body, lp), signal: ctl.signal }); IMP.text = body.text;
-      clearInterval(tick); setStep('done'); st.innerHTML = ''; drawImport(); $('im_review').scrollIntoView({ block: 'start' }); $('im_review').focus({ preventScroll: true });
+      const lp = await RPELingid.beforeParse(body.text, body.ai);
+      phase = 'read'; readAt = Math.round((Date.now() - t0) / 1000); setStep('read');
+      ph('Loen kirja ja manuseid…', lp.lingid ? (body.ai ? 'Lingitud dokumente oodatakse kuni minut.' : 'Lingitud dokumendid laaditakse taustal.') : '');
+      const result = await api('parsi', { method: 'POST', body: Object.assign({ kaugusTaustal: true }, body, lp), signal: ctl.signal });
+      clearInterval(tick);
+      if (!go.isConnected) return;
+      IMP = Object.assign(result, { text: body.text, learned });
+      setStep('done'); st.innerHTML = ''; drawImport(); $('im_review').scrollIntoView({ block: 'start' }); $('im_review').focus({ preventScroll: true });
     } catch (e) {
       if (e.message === 'login') { clearInterval(tick); return; }
-      if (aborted === 'noai') { clearInterval(tick); return runParse(Object.assign({}, body, { ai: false })); }
+      if (aborted === 'noai') { clearInterval(tick); go.disabled = false; return await runParse(Object.assign({}, body, { ai: false })); }
       if (aborted === 'user') fail({ t: 'Analüüs katkestatud.', s: 'Server võib seda veel lõpuni teha – tulemus ilmub analüüsi logisse (Seaded → Logid).' }, true);
       else if (aborted === 'timeout') fail({ t: 'Vastust ei tulnud 5 minuti jooksul.', s: 'Proovi uuesti või ilma tehisaruta. Kui kordub, vaata Seaded → Logid → Serveri logi.' }, true);
       else fail({ t: 'Analüüs ebaõnnestus: ' + e.message, s: e.status === 413 ? 'Failid on liiga suured.' : (e.message === 'Failed to fetch' ? 'Ühendus serveriga katkes – kontrolli võrku või kas NAS töötab.' : '') }, true);
-    } finally { const b = $('im_go'); if (b) b.disabled = false; }
+    } finally { go.disabled = false; }
   }
 }
 function drawImport() {
@@ -1988,7 +2021,7 @@ function drawImport() {
   const nConf = G.reduce((n, g) => n + Object.keys(g.vastuolud || {}).length, 0);
   $('im_res').innerHTML = `<h2 class="reshead" id="im_review" tabindex="-1"><span class="stepn">3</span>Kontrolli andmeid ja loo mustand</h2>
   <p class="hint">Leitud ${G.length === 1 ? '1 päring' : G.length + ' päringut'}. Paranda vajadusel andmeid ja vali, millisest päringust teed pakkumise.</p>
-  <p class="hint">${IMP.ai && IMP.ai.kasutatud ? (IMP.ai.ok ? 'Analüüsis tehisaru + reeglid.' : `<span style="color:var(--red)">Tehisaru analüüs ebaõnnestus: ${esc(IMP.ai.viga)}</span> – kasutati ainult reegleid.`) : 'Analüüsisid reeglid (tehisaru pole sisse lülitatud).'} <a href="#/logi/${esc(IMP.logId)}">Vaata analüüsi logi</a></p>
+  <p class="hint">${IMP.ai && IMP.ai.kasutatud ? (IMP.ai.ok ? 'Analüüsis tehisaru ja reeglid.' : `<span style="color:var(--red)">Tehisaru analüüs ebaõnnestus. ${esc(IMP.ai.viga)}</span> Tulemus põhineb reeglitel.`) : 'Tulemus põhineb reeglitel.'} <a href="#/logi/${esc(IMP.logId)}">Vaata analüüsi logi</a></p>
   ${IMP.ai && IMP.ai.kasutatud && (IMP.ai.failid || []).some(f => f.kuidas === 'ei saadetud' || f.pohjus) ? `<ul class="note warnn">${IMP.ai.failid.filter(f => f.kuidas === 'ei saadetud' || f.pohjus).map(f => `<li>${esc(f.nimi)}: ${f.kuidas === 'ei saadetud' ? 'tehisarule ei saadetud' : 'saadeti ' + esc(f.kuidas)} – ${esc(f.pohjus)}</li>`).join('')}</ul>` : ''}
   ${RPELingid.resultHtml(IMP)}
   ${nConf ? `<p class="note" style="margin-bottom:14px">Reeglid ja tehisaru lugesid ${nConf === 1 ? 'ühe välja' : nConf + ' välja'} erinevalt – vali õige väärtus (vaikimisi on valitud tehisaru oma).</p>` : ''}
@@ -1996,6 +2029,7 @@ function drawImport() {
     ${(g.found || []).filter(f => /^Ei leidnud|kaalu/.test(f)).length ? `<ul class="note warnn">${g.found.filter(f => /^Ei leidnud|kaalu/.test(f)).map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
     <label>Objekt<input data-g="${i}" data-k="nm" value="${esc(g.nm)}"></label>
     <div class="g" style="margin-top:12px">${field(i, 'rh', 'Hanke nr')}${field(i, 'kl', 'Klient')}${field(i, 'ki', 'Kontaktisik')}${field(i, 'email', 'E-post', 'email')}${field(i, 'tl', 'Tellija')}${field(i, 'dl', 'Pakkumise tähtaeg', 'date')}</div>
+    ${g.rhr?.tahtaeg ? `<p class="hint">Riigihanke tähtaeg registris ${esc(procurementDeadline(g.rhr.tahtaeg))}</p>` : ''}
     <div class="g g-num" style="margin-top:12px"><label class="span2m">Lahendus<select data-g="${i}" data-k="la">${LA.map(v => `<option${g.la === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>${field(i, 'ku', 'Ehituse kestus, kuud', 'number')}${field(i, 'sulg', 'Sulgemine, kuud', 'number')}${field(i, 'ymbersoit_km', 'Ümbersõidu pikkus, km', 'number')}${field(i, 'kaugus', 'Kaugus baasist (üks suund), km', 'number')}</div>
     ${conflicts(i)}
     ${g.ai && g.ai.kokkuvote ? `<p class="note" style="margin-top:10px">${esc(g.ai.kokkuvote)}</p>` : ''}
@@ -2009,7 +2043,7 @@ function drawImport() {
   const isSelected = (g, i) => !g.made && document.querySelector(`[data-gon="${i}"]`).checked;
   const cnt = () => {
     const n = G.filter(isSelected).length;
-    $('im_make').textContent = n > 1 ? `Loo ${n} mustandit` : 'Loo mustand';
+    $('im_make').textContent = n > 1 ? `Loo ${n} mustandit` : 'Loo mustand ja ava kontroll';
     $('im_make').disabled = creating || !n;
     $('im_cnt').textContent = n ? 'Mustandit saad pärast loomist täiendada.' : 'Vali vähemalt üks päring.';
   };
@@ -2032,12 +2066,13 @@ function drawImport() {
     const made = [];
     creating = true;
     cnt();
-    try { IMP.learned = await api('opitud'); } catch (e) { IMP.learned = null; } // varasemate pakkumiste parandused (ctx.learned)
+    IMP.learned = await IMP.learned;
     try {
       for (let i = 0; i < G.length; i++) {
         if (!include[i]) continue;
         const body = withClient(buildOffer(G[i], IMP.files.filter(f => f.guess === i), IMP.text), G[i]);
-        if (RPELingid.forOffer(IMP)) body.lingid = RPELingid.forOffer(IMP); // lingitud dokumendid pakkumise juurde
+        const links = RPELingid.forOffer(IMP);
+        if (links) body.lingid = Object.assign({}, links, { asukoht: G[i].asukoht || null, rhr: G[i].rhr || null });
         const o = await api('pakkumised', { method: 'POST', body });
         G[i].made = o.id;
         made.push(o);
@@ -2055,23 +2090,25 @@ function drawImport() {
     if (!made.length) { toast('Vali vähemalt üks päring.'); return; }
     IMP = null;
     toast(made.length === 1 ? 'Pakkumise mustand loodud.' : `Loodud ${made.length} mustandit.`);
-    location.hash = made.length === 1 ? '#/p/' + made[0].id : '#/';
+    location.hash = made.length === 1 ? '#/p/' + made[0].id + '/kiri' : '#/';
   };
   w1Import(G);
   RPELingid.resultInit(IMP, () => $('im_go').click());
 }
 
-// ---------- kaugus baasist (OpenStreetMap) ----------
+// ---------- kaugus baasist ----------
 const fmtKm = n => String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 async function geoLookup(g) {
-  const qs = new URLSearchParams(g.lat !== undefined && g.lon !== undefined ? { lat: g.lat, lon: g.lon, koht: 'Google Maps link' } : { nm: g.nm || '', aadress: g.aadress || '', teekm: g.teekm || '' });
+  const qs = new URLSearchParams(g.lat !== undefined && g.lon !== undefined
+    ? { lat: g.lat, lon: g.lon, koht: g.allikas || 'Kaardilink', hinnang: g.hinnang ? '1' : '0' }
+    : { nm: g.nm || '', aadress: g.aadress || '', teekm: g.teekm || '' });
   try { return await api('kaugus?' + qs); } catch (e) { if (e.message === 'login') throw e; return { viga: e.message }; }
 }
-// „≈205 km (OSRM, Veelikse) – kontrolli · kaart“
 function geoHtml(r) {
   if (!r) return '';
-  if (r.viga) return `<span class="geo bad" title="${esc(r.viga)}">kaardilt ei saanud – sisesta käsitsi.</span>`;
-  return `<span class="geo${r.hoiatus ? ' bad' : ''}" title="${esc(r.hoiatus || 'Sõidukaugus baasist ühe suuna kohta. Asukoht leitud objekti nimest – kontrolli kaardil.')}">≈${fmtKm(r.km)} km (${esc(r.kuidas)}) – kontrolli · <a href="${esc(r.osm_link)}" target="_blank" rel="noopener">kaart ↗</a></span>`;
+  const map = r.kaart ? ` · <a href="${esc(r.kaart)}" target="_blank" rel="noopener noreferrer">Vaata asukohta ↗</a>` : '';
+  if (r.viga) return `<span class="geo bad">${r.koht ? esc(r.koht) + ' · ' : ''}${esc(r.viga)}. Sisesta kaugus käsitsi.${map}</span>`;
+  return `<span class="geo${r.hinnang ? ' bad' : ''}">${r.hinnang ? 'Ligikaudne asukoht või kaugus' : 'Sõit ühes suunas'} · ${fmtKm(r.km)} km (${esc(r.kuidas)})${map}</span>`;
 }
 // Analüüsi järel: iga päringu kaugus ja kliendi andmed taustal (analüüsi ega pakkumise loomist ei oota)
 async function w1Import(G) {
@@ -2088,14 +2125,21 @@ async function w1Import(G) {
       if (kl && !kl.parentNode.querySelector('.clhint')) kl.insertAdjacentHTML('afterend', `<span class="geo clhint">Kliendibaasis: <a href="#/kliendid/${esc(c.id)}">${esc(c.nimi)}</a>${got.length ? ' – täideti ' + esc(got.join(', ')) : ''}</span>`);
     }).catch(() => {});
     const inp = document.querySelector(`[data-g="${i}"][data-k="kaugus"]`);
-    // kirja Google Mapsi lingist (server arvutas koordinaatidest) – eelistatud nime järgi otsimisele
-    if (inp && g.kaugus_info) { const box = document.createElement('p'); box.className = 'geo geoline'; box.innerHTML = (g.asukoht ? `Objekti asukoht: ${esc(String(g.asukoht.lat).replace('.', ','))}; ${esc(String(g.asukoht.lon).replace('.', ','))} (Google Maps link) · ` : '') + 'Kaugus baasist: ' + geoHtml(g.kaugus_info); inp.closest('.g').after(box); continue; }
-    if (!inp || num(g.kaugus)) continue;
-    const box = document.createElement('p'); box.className = 'geo geoline'; box.textContent = 'Kaugus baasist: arvutan kaardilt…'; inp.closest('.g').after(box);
-    const r = await geoLookup({ nm: g.nm, aadress: g.aadress, teekm: g.km });
-    if (IMP === null || IMP.groups !== G) return; // leht vahetus
-    if (r && r.km && !num(g.kaugus) && document.activeElement !== inp) { g.kaugus = r.km; inp.value = r.km; }
-    box.innerHTML = 'Kaugus baasist: ' + geoHtml(r);
+    if (!inp) continue;
+    const box = document.createElement('p'); box.className = 'geo geoline'; box.textContent = 'Otsin objekti asukohta…'; inp.closest('.g').after(box);
+    const nm = g.nm;
+    const pt = g.asukoht?.hinnang ? null : g.asukoht;
+    const r = g.kaugus_info || await geoLookup(pt || { nm, aadress: g.aadress, teekm: g.km });
+    if (!box.isConnected || IMP?.groups !== G) return;
+    if (g.nm !== nm) { box.textContent = 'Objekti nimi muutus. Kontrolli kaugust pakkumise andmetes.'; continue; }
+    box.innerHTML = geoHtml(r) + (r.km > 0 && !g.kaugus ? ` · <button type="button" class="link2">${r.hinnang ? 'Kasuta hinnangut' : 'Kasuta pakkumises'}</button>` : '');
+    const button = box.querySelector('button');
+    if (button) button.onclick = () => {
+      if (g.nm !== nm) { box.textContent = 'Objekti nimi muutus. Kontrolli kaugust pakkumise andmetes.'; return; }
+      g.kaugus = r.km;
+      inp.value = r.km;
+      button.remove();
+    };
   }
 }
 const withClient = (o, g) => { if (g.tel && !o.tel) o.tel = g.tel; if (g.regkood && !o.regkood) o.regkood = g.regkood; return o; };
@@ -2175,17 +2219,25 @@ function w1Editor() {
   const kmI = app.querySelector('[data-f="km"]');
   if (kmI) {
     kmI.closest('.g').insertAdjacentHTML('afterend', '<p class="geo geoline" id="ed_geo">Kaugus baasist: <button type="button" class="link2" id="geo_go">arvuta kaardilt</button></p>');
-    const run = async auto => {
-      const id = C.id; $('ed_geo').innerHTML = 'Kaugus baasist: arvutan kaardilt…';
-      const pt = C.lingid && C.lingid.asukoht && C.lingid.asukoht.lat !== undefined ? C.lingid.asukoht : null; // kirja kaardilink enne nime
-      const r = await geoLookup(pt ? { lat: pt.lat, lon: pt.lon } : { nm: C.nm, aadress: C.aadress || '' });
+    const run = async () => {
+      const { id, nm } = C; $('ed_geo').textContent = 'Otsin objekti asukohta…';
+      const sourcePoint = C.asukoht || C.lingid?.asukoht;
+      const pt = sourcePoint && !sourcePoint.hinnang && !['vaate kese', 'lehe kaart'].includes(sourcePoint.kuidas) ? sourcePoint : null;
+      const r = await geoLookup(pt || { nm, aadress: C.aadress || '' });
       if (!C || C.id !== id || !$('ed_geo')) return;
-      $('ed_geo').innerHTML = 'Kaugus baasist: ' + geoHtml(r) + ` <button type="button" class="link2" id="geo_go">${r.km ? 'arvuta uuesti' : 'proovi uuesti'}</button>`;
-      $('geo_go').onclick = () => run(false);
-      if (r.km && (!auto || !num(C.km))) { const before = num(C.km); C.km = r.km; kmI.value = r.km; out(); scheduleSave(); if (!auto && before && before !== r.km) toast(`Kaugus muudetud: ${fmtKm(before)} → ${fmtKm(r.km)} km.`); }
+      const same = C.nm === nm;
+      $('ed_geo').innerHTML = (same ? geoHtml(r) : 'Objekti nimi muutus.') + (same && r.km > 0 ? ` · <button type="button" class="link2" id="geo_apply">${r.hinnang ? 'Kasuta hinnangut' : 'Kasuta pakkumises'}</button>` : '') + ' · <button type="button" class="link2" id="geo_go">Arvuta uuesti</button>';
+      $('geo_go').onclick = run;
+      if ($('geo_apply')) $('geo_apply').onclick = () => {
+        if (C.nm !== nm) return run();
+        C.km = r.km;
+        kmI.value = r.km;
+        $('geo_apply').remove();
+        out(); scheduleSave();
+      };
     };
-    $('geo_go').onclick = () => run(false);
-    if (!num(C.km) && C.staatus === 'mustand' && String(C.nm || '').trim()) run(true);
+    $('geo_go').onclick = run;
+    if (!num(C.km) && C.staatus === 'mustand' && String(C.nm || '').trim()) run();
   }
   // klient
   const klI = app.querySelector('[data-f="kl"]');

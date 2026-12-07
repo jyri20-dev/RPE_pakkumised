@@ -232,4 +232,17 @@ t('Dokumendi märginõuded, lugemata joonis ja rendikoguste kontroll jäävad mu
   c.margidKontrollitud = true;
   assert.ok(!RC.warnings(c, RC.calc(c, prices), prices).some(w => w.k === 'skeem'));
 });
+t('Saatmise kontroll leiab puuduva kataloogihinna ja nulliga üle kirjutatud rendihinna', () => {
+  const c = Object.assign(RC.blankOffer(), {
+    km: 10,
+    rent: [{ pid: 'mark', q: 4, m: 2, nm: 'Töömaa märgid', hind: 0 }],
+    allikas: { rendiallikas: 'margiloend' }
+  });
+  const partial = prices.filter(p => p.id !== 'too');
+  const checks = RC.draftChecks(c, RC.calc(c, partial), partial);
+  assert.match(checks.find(w => w.k === 'price').t, /Töötund.*Töömaa märgid/);
+  assert.ok(checks.some(w => w.k === 'skeem'));
+  c.kl_rows[0].on = false;
+  assert.ok(!RC.draftChecks(c, RC.calc(c, partial), partial).some(w => w.k === 'price' || w.k === 'skeem'));
+});
 console.log(`Pakkumise testid OK (${n})`);
