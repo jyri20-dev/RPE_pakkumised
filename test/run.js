@@ -76,4 +76,10 @@ assert.ok(/SUM\(K15:K40\)/.test(sx), 'vahesumma laieneb');
 assert.ok(sx.includes('<c r="K39"') && sx.includes('I39*J39'), '25. rida');
 assert.ok(sx.includes('Hinnapakkumine nr. 202610') && sx.includes('OBJEKT: Test'));
 assert.ok(!qz.has('xl/calcChain.xml'));
+// Tööajad WhatsAppi ekspordist (Android + iPhone), teise nimel kirjutatud, vahemik üle südaöö, "eile"
+const wt = require('../lib/worktime');
+const wf = fs.readdirSync(path.join(__dirname, 'whatsapp')).map(n => ({ name: n, data: fs.readFileSync(path.join(__dirname, 'whatsapp', n)) }));
+const sh = wt.buildShifts(wt.readExports(wf)).map(x => [x.worker, x.group, x.date, x.start, x.end, x.hours]);
+assert.deepStrictEqual(sh.filter(x => x[0] === 'Aadu'), [['Aadu', 'Viimsi', '2026-12-03', '12:58', '20:01', 7.05], ['Aadu', 'Viimsi', '2026-12-04', '13:00', '20:00', 7], ['Aadu', 'Keila', '2026-12-05', '19:00', '00:00', 5], ['Aadu', 'Keila', '2026-12-07', '18:00', '01:15', 7.25]]);
+assert.ok(sh.some(x => x[0] === 'Mart Kask' && x[2] === '2026-12-04' && x[3] === '17:00' && x[5] === 5), 'eile 17-22');
 console.log('OK – testid läbitud');

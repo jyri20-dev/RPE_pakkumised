@@ -90,6 +90,7 @@ async function route() {
     if (view === 'seaded') return isAdmin() ? await settingsView() : await listView();
     if (view === 'kasutajad') return isAdmin() ? await usersView() : await listView();
     if (view === 'konto') return await accountView();
+    if (view === 'tooajad') return isAdmin() ? await workView(id) : await listView();
     return await listView();
   } catch (e) { if (e.message !== 'login') app.innerHTML = `<p class="pad">Viga: ${esc(e.message)}</p>`; }
 }
@@ -346,6 +347,98 @@ async function accountView() {
     e.preventDefault(); const f = new FormData(e.target);
     if (f.get('p1') !== f.get('p2')) { toast('Uued paroolid ei ühti.'); return; }
     try { await api('mina', { method: 'PUT', body: { oldPassword: f.get('old'), newPassword: f.get('p1') } }); e.target.reset(); toast('Parool muudetud.'); } catch (er) { if (er.message !== 'login') toast(er.message); }
+  };
+}
+
+// ---------- tööajad (admin) ----------
+let TT = null, ttSaveT = null;
+const hhmm = v => { const m = /^(\d{1,2})[:.]?(\d{2})?$/.exec(String(v || '').trim()); if (!m || +m[1] > 24 || +(m[2] || 0) > 59) return ''; return String(+m[1] % 24).padStart(2, '0') + ':' + (m[2] || '00'); };
+const diffH = (a, b) => { if (!a || !b) return 0; const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); let d = (h2 * 60 + m2) - (h1 * 60 + m1); if (d <= 0) d += 1440; return Math.round(d / 60 * 100) / 100; };
+async function workView(kuu) {
+  const list = await api('tooajad');
+  if (!kuu) kuu = list.kuud[0] || today().slice(0, 7);
+  TT = await api('tooajad/' + kuu); TT.kuu = kuu; TT.kuud = list.kuud;
+  app.innerHTML = `<div class="wrap"><div class="row" style="margin-bottom:16px"><h1 class="sp">Tööajad</h1>
+    <select id="tt_m" style="width:auto">${[...new Set([kuu, ...list.kuud])].sort().reverse().map(k => `<option${k === kuu ? ' selected' : ''}>${k}</option>`).join('')}</select>
+    <a class="btn pri" href="/api/tooajad/${esc(kuu)}/xlsx">Laadi Excel</a></div>
+  <div class="card"><h2>Lae WhatsAppi vestlused</h2>
+    <p class="hint">Iga grupi kohta: WhatsAppis ava grupp → ⋮ (Android) või grupi nimi (iPhone) → <b>Ekspordi vestlus / Export chat</b> → <b>Ilma meediata</b> → salvesta või saada endale e-postiga. Lohista siia .txt või .zip failid (mitu korraga). Grupi nimi failinimest = objekt, seda saab enne sisselugemist muuta.</p>
+    <div id="tt_drop" style="border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center"><input type="file" id="tt_f" multiple accept=".txt,.zip" style="max-width:360px"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
+    <div id="tt_files"></div></div>
+  <div id="tt_body"></div></div>`;
+  $('tt_m').onchange = e => { location.hash = '#/tooajad/' + e.target.value; };
+  let picked = [];
+  const showPicked = () => {
+    $('tt_files').innerHTML = picked.length ? `<table style="margin-top:12px"><thead><tr><th>Fail</th><th>Objekt (grupp)</th></tr></thead><tbody>${picked.map((f, i) => `<tr><td>${esc(f.name)}</td><td><input data-tg="${i}" value="${esc(f.group)}"></td></tr>`).join('')}</tbody></table>
+      <div class="row" style="margin-top:10px"><button class="pri" id="tt_go">Loe sisse ja arvuta tunnid</button><span class="saved" id="tt_st"></span></div>` : '';
+    if (!picked.length) return;
+    $('tt_files').oninput = e => { const i = e.target.dataset.tg; if (i !== undefined) picked[+i].group = e.target.value; };
+    $('tt_go').onclick = async () => {
+      $('tt_go').disabled = true; $('tt_st').textContent = 'Loen…';
+      try {
+        const files = await Promise.all(picked.map(f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, group: f.group, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f.file); })));
+        const r = await api('tooajad/import', { method: 'POST', body: { files } });
+        toast(`Loetud ${r.grupid.reduce((t, g) => t + g.sonumeid, 0)} sõnumit, ${r.vahetusi} vahetust.`);
+        const k = r.kuud[0] ? r.kuud[0].kuu : kuu; picked = []; location.hash = '#/tooajad/' + k; if (k === kuu) workView(k);
+      } catch (er) { if (er.message !== 'login') toast(er.message); $('tt_go').disabled = false; $('tt_st').textContent = ''; }
+    };
+  };
+  const groupOf = n => n.replace(/^.*[\\/]/, '').replace(/\.(txt|zip)$/i, '').replace(/\s*\(\d+\)$/, '').replace(/^(WhatsApp\S*\s+(chat|vestlus)\S*\s*(with|grupiga|kasutajaga|-)?\s*)/i, '').trim();
+  const add = fl => { for (const f of fl) if (/\.(txt|zip)$/i.test(f.name)) picked.push({ name: f.name, file: f, group: groupOf(f.name) || 'Grupp' }); showPicked(); };
+  $('tt_f').onchange = e => add([...e.target.files]);
+  const dz = $('tt_drop');
+  dz.ondragover = e => { e.preventDefault(); dz.style.borderColor = 'var(--yel)'; };
+  dz.ondragleave = () => { dz.style.borderColor = ''; };
+  dz.ondrop = e => { e.preventDefault(); dz.style.borderColor = ''; add([...e.dataTransfer.files]); };
+  drawWork();
+}
+function ttSave() {
+  clearTimeout(ttSaveT); const st = $('tt_sv'); if (st) st.textContent = 'Salvestamata…';
+  ttSaveT = setTimeout(async () => { try { await api('tooajad/' + TT.kuu, { method: 'PUT', body: { kirjed: TT.kirjed } }); const s2 = $('tt_sv'); if (s2) s2.textContent = 'Salvestatud'; } catch (e) { toast('Salvestamine ebaõnnestus: ' + e.message); } }, 700);
+}
+function drawWork() {
+  const el = $('tt_body'); if (!el) return;
+  const K = TT.kirjed || [];
+  if (!K.length) { el.innerHTML = `<div class="card"><p class="empty">Kuu ${esc(TT.kuu)} kohta andmeid pole. Lae üles WhatsAppi vestlused.</p></div>`; return; }
+  const workers = [...new Set(K.map(e => e.worker))].sort((a, b) => a.localeCompare(b)), groups = [...new Set(K.map(e => e.group))].sort();
+  const sum = (w, g) => Math.round(K.filter(e => e.worker === w && (!g || e.group === g)).reduce((t, e) => t + (+e.hours || 0), 0) * 100) / 100;
+  const warns = K.filter(e => e.warn).length;
+  const f = TT.filt || '';
+  const rows = K.map((e, i) => Object.assign({ i }, e)).filter(e => !f || e.worker === f || (f === '!' && e.warn)).sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
+  const fh = n => (Math.round(n * 100) / 100).toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  el.innerHTML = `<div class="card"><h2>Kokkuvõte ${esc(TT.kuu)}</h2>
+    <div class="scroll"><table class="stack"><thead><tr><th>Töötaja</th>${groups.map(g => `<th class="n">${esc(g)}</th>`).join('')}<th class="n">Kokku, h</th><th class="n">Päevi</th></tr></thead><tbody>${workers.map(w => `<tr><td><a href="#" data-fw="${esc(w)}">${esc(w)}</a>${K.some(e => e.worker === w && e.warn) ? ' <span class="badge b-kaotatud">kontrolli</span>' : ''}</td>${groups.map(g => `<td class="n">${sum(w, g) ? fh(sum(w, g)) : ''}</td>`).join('')}<td class="n"><b>${fh(sum(w))}</b></td><td class="n">${new Set(K.filter(e => e.worker === w && e.hours > 0).map(e => e.date)).size}</td></tr>`).join('')}
+      <tr><td><b>Kokku</b></td>${groups.map(g => `<td class="n"><b>${fh(K.filter(e => e.group === g).reduce((t, e) => t + (+e.hours || 0), 0))}</b></td>`).join('')}<td class="n"><b>${fh(K.reduce((t, e) => t + (+e.hours || 0), 0))}</b></td><td></td></tr></tbody></table></div>
+    ${warns ? `<p class="hint" style="color:var(--red);margin-top:10px">${warns} kirjet vajab kontrolli (puudub algus või lõpp, väga pikk vahetus vms). <a href="#" data-fw="!">Näita ainult neid</a></p>` : ''}</div>
+  <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="sp">Vahetused${f ? ' – ' + esc(f === '!' ? 'kontrollimist vajavad' : f) + ' <a href="#" data-fw="" style="font-size:14px">(näita kõiki)</a>' : ''}</h2><span class="saved" id="tt_sv"></span><button id="tt_add">+ Lisa käsitsi</button></div>
+    <p class="hint">Muuda algust/lõppu – tunnid arvutatakse uuesti (üle südaöö arvestatakse). Tunde võib ka otse muuta. Punane = kontrolli.</p>
+    <div class="scroll"><table class="stack" id="tt_t"><thead><tr><th>Töötaja</th><th>Objekt</th><th>Kuupäev</th><th>Algus</th><th>Lõpp</th><th class="n">Tunnid</th><th>Märkus / sõnum</th><th></th></tr></thead><tbody>${rows.map(e => `<tr data-i="${e.i}"${e.warn ? ' style="background:light-dark(#fdecea,#3a1c19)"' : ''}>
+      <td><input data-k="worker" value="${esc(e.worker)}" style="min-width:120px"></td><td><input data-k="group" value="${esc(e.group)}" style="min-width:90px"></td>
+      <td><input data-k="date" type="date" value="${esc(e.date)}"></td><td><input data-k="start" value="${esc(e.start)}" style="width:76px" placeholder="13:00"></td><td><input data-k="end" value="${esc(e.end)}" style="width:76px" placeholder="20:00"></td>
+      <td class="n"><input data-k="hours" type="number" step="0.25" min="0" value="${esc(e.hours)}" style="width:80px"></td>
+      <td>${e.warn ? `<b style="color:var(--red)">${esc(e.warn)}</b><br>` : ''}<input data-k="markus" value="${esc(e.markus || '')}" placeholder="märkus" style="min-width:140px"><div class="hint" style="margin:2px 0 0;font-size:12px">${esc((e.src || []).join(' · '))}</div></td>
+      <td><button class="x" data-del="${e.i}" aria-label="Kustuta">✕</button></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h2>Nimed</h2><p class="hint">Kui sama inimene on gruppides eri nimega (nt „Aadu“, „Aadu Tamm“, telefoninumber), seo need ühe nimega. „-“ = pole töötaja (nt juhataja, kes ainult kirjutab). Kehtib ka järgmistel kuudel.</p>
+    <div class="scroll"><table><thead><tr><th>Nimi vestluses</th><th>Arvesta nime all</th></tr></thead><tbody id="tt_al">${workers.map(w => `<tr><td>${esc(w)}</td><td><input data-al="${esc(w)}" placeholder="sama" style="max-width:220px" list="tt_wl"></td></tr>`).join('')}</tbody></table></div>
+    <datalist id="tt_wl">${workers.map(w => `<option value="${esc(w)}">`).join('')}</datalist>
+    <button id="tt_als" style="margin-top:10px">Salvesta nimeseosed</button></div>`;
+  labelCells();
+  el.onclick = async e => {
+    const a = e.target.closest('[data-fw]'); if (a) { e.preventDefault(); TT.filt = a.dataset.fw; drawWork(); return; }
+    const d = e.target.closest('[data-del]'); if (d) { TT.kirjed.splice(+d.dataset.del, 1); ttSave(); drawWork(); return; }
+  };
+  $('tt_t').oninput = e => {
+    const tr = e.target.closest('tr'); const k = e.target.dataset.k; if (!tr || !k) return;
+    const r = TT.kirjed[+tr.dataset.i]; r[k] = k === 'hours' ? num(e.target.value) : e.target.value; r.manual = true;
+    if (k === 'start' || k === 'end') { const a = hhmm(r.start), b = hhmm(r.end); if (a && b) { r.hours = diffH(a, b); tr.querySelector('[data-k="hours"]').value = r.hours; r.warn = r.hours > 16 ? 'Üle 16 tunni – kontrolli.' : ''; } }
+    ttSave();
+  };
+  $('tt_t').onchange = e => { const k = e.target.dataset.k; if (k === 'start' || k === 'end') { const v = hhmm(e.target.value); if (v) { e.target.value = v; TT.kirjed[+e.target.closest('tr').dataset.i][k] = v; ttSave(); } } };
+  $('tt_add').onclick = () => { TT.kirjed.push({ worker: TT.filt && TT.filt !== '!' ? TT.filt : '', group: '', date: TT.kuu + '-01', start: '', end: '', hours: 0, manual: true, src: [], warn: '' }); ttSave(); drawWork(); };
+  $('tt_als').onclick = async () => {
+    const cur = (await api('tooajad/tootajad')).aliases || {};
+    document.querySelectorAll('[data-al]').forEach(i => { const v = i.value.trim(); if (v && v !== i.dataset.al) cur[i.dataset.al] = v; });
+    await api('tooajad/tootajad', { method: 'PUT', body: { aliases: cur } }); toast('Nimeseosed salvestatud.'); workView(TT.kuu);
   };
 }
 
@@ -885,7 +978,7 @@ function navUser() {
   document.querySelector('nav.me').hidden = !ME; $('nav').hidden = !ME;
   if (!ME) return;
   $('nav_me').innerHTML = `${esc(ME.nimi)}${isAdmin() ? ' <span class="role">admin</span>' : ''}`;
-  $('nav_users').hidden = !isAdmin(); $('nav_set').hidden = !isAdmin();
+  $('nav_users').hidden = !isAdmin(); $('nav_tt').hidden = !isAdmin(); $('nav_set').hidden = !isAdmin();
 }
 async function boot() {
   const tm = /^#\/taasta\/([a-f0-9]{48})$/.exec(location.hash);

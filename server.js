@@ -20,6 +20,10 @@ const { pdfText } = require('./lib/pdf');
 const signs = require('./lib/signs');
 const { buildQuote } = require('./lib/quote');
 const { countBlocks } = require('./lib/blocks');
+const worktime = require('./lib/worktime');
+const { writeXlsx } = require('./lib/xlsxw');
+const TT_DIR = path.join(DATA_DIR, 'tooajad');
+const TT_ALIAS = path.join(DATA_DIR, 'tootajad.json');
 const MALL_DIR = path.join(DATA_DIR, 'mallid');
 const MARGI_HINNAD = path.join(DATA_DIR, 'margihinnad.json');
 const quoteTemplate = () => { const own = path.join(MALL_DIR, 'hinnapakkumine.xlsx'); return fs.readFileSync(fs.existsSync(own) ? own : path.join(__dirname, 'templates', 'hinnapakkumine.xlsx')); };
@@ -244,6 +248,74 @@ async function api(req, res, parts) {
       if (b.smtp_pass_remove) delete s.smtp_pass;
       writeJSON(SETTINGS_FILE, s);
       return send(res, 200, publicSettings(true));
+    }
+  }
+  // ---------- tööajad (ainult admin) ----------
+  if (parts[0] === 'tooajad') {
+    if (!isAdmin) return adminOnly();
+    fs.mkdirSync(TT_DIR, { recursive: true });
+    const monthFile = k => path.join(TT_DIR, k + '.json');
+    const validMonth = k => /^\d{4}-\d{2}$/.test(k);
+    const months = () => fs.readdirSync(TT_DIR).filter(f => /^\d{4}-\d{2}\.json$/.test(f)).map(f => f.slice(0, 7)).sort().reverse();
+    const aliases = () => readJSON(TT_ALIAS, { aliases: {} }).aliases || {};
+    const newId = () => crypto.randomBytes(5).toString('hex');
+    if (parts[1] === 'import' && method === 'POST') {
+      const b = await readBody(req);
+      const files = (Array.isArray(b.files) ? b.files : []).slice(0, 40).filter(f => f && f.data);
+      if (!files.length) return send(res, 400, { error: 'Faile pole' });
+      const chats = worktime.readExports(files.map(f => ({ name: String(f.name || ''), data: f.data, group: f.group ? String(f.group) : '' })));
+      const shifts = worktime.buildShifts(chats, { aliases: aliases() });
+      const groups = [...new Set(chats.map(c => c.group))];
+      const byMonth = new Map(); for (const sh of shifts) { const k = sh.date.slice(0, 7); (byMonth.get(k) || byMonth.set(k, []).get(k)).push(sh); }
+      const summary = [];
+      for (const [k, list] of byMonth) {
+        const cur = readJSON(monthFile(k), { kuu: k, kirjed: [], failid: [] });
+        // Sama grupi automaatsed kirjed asendatakse; käsitsi lisatud/muudetud jäävad alles
+        cur.kirjed = cur.kirjed.filter(e => e.manual || !groups.includes(e.group)).concat(list.map(e => Object.assign({ id: newId() }, e)));
+        cur.failid = [...new Set((cur.failid || []).concat(files.map(f => String(f.name))))];
+        cur.imporditud = new Date().toISOString(); cur.importija = me.nimi;
+        writeJSON(monthFile(k), cur); summary.push({ kuu: k, kirjeid: list.length, hoiatusi: list.filter(e => e.warn).length });
+      }
+      return send(res, 200, { grupid: chats.map(c => ({ grupp: c.group, fail: c.file, sonumeid: c.messages.length })), kuud: summary.sort((x, y) => y.kuu.localeCompare(x.kuu)), vahetusi: shifts.length });
+    }
+    if (parts[1] === 'tootajad') {
+      if (method === 'GET') return send(res, 200, { aliases: aliases() });
+      if (method === 'PUT') { const b = await readBody(req); const a = {}; for (const [k, v] of Object.entries(b.aliases || {})) if (k.trim()) a[k.trim().slice(0, 80)] = String(v).trim().slice(0, 80); writeJSON(TT_ALIAS, { aliases: a }); return send(res, 200, { aliases: a }); }
+    }
+    const k = parts[1];
+    if (!k && method === 'GET') return send(res, 200, { kuud: months() });
+    if (k && !validMonth(k)) return send(res, 400, { error: 'Vigane kuu' });
+    if (k && !parts[2] && method === 'GET') {
+      const cur = readJSON(monthFile(k), { kuu: k, kirjed: [], failid: [] });
+      // nimeseosed rakendatakse ka varem imporditud kirjetele
+      const al = aliases(); cur.kirjed = cur.kirjed.filter(e => al[e.worker] !== '-').map(e => al[e.worker] ? Object.assign({}, e, { worker: al[e.worker] }) : e);
+      return send(res, 200, cur);
+    }
+    if (k && !parts[2] && method === 'PUT') {
+      const b = await readBody(req); const cur = readJSON(monthFile(k), { kuu: k, kirjed: [], failid: [] });
+      const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+      cur.kirjed = (Array.isArray(b.kirjed) ? b.kirjed : []).slice(0, 5000).map(e => ({
+        id: /^[a-f0-9]{10}$/.test(e.id) ? e.id : newId(), worker: String(e.worker || '').slice(0, 80), group: String(e.group || '').slice(0, 80), date: /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : k + '-01',
+        start: /^\d{2}:\d{2}$/.test(e.start) ? e.start : '', end: /^\d{2}:\d{2}$/.test(e.end) ? e.end : '', hours: Math.max(0, Math.min(48, num(e.hours))), src: Array.isArray(e.src) ? e.src.slice(0, 3).map(x => String(x).slice(0, 200)) : [],
+        warn: String(e.warn || '').slice(0, 200), manual: !!e.manual, markus: String(e.markus || '').slice(0, 200) }));
+      cur.muudetud = new Date().toISOString(); cur.muutja = me.nimi;
+      writeJSON(monthFile(k), cur); return send(res, 200, { ok: true });
+    }
+    if (k && !parts[2] && method === 'DELETE') { try { fs.renameSync(monthFile(k), monthFile(k) + '.kustutatud-' + Date.now()); } catch (e) { /* */ } return send(res, 200, { ok: true }); }
+    if (k && parts[2] === 'xlsx' && method === 'GET') {
+      const cur = readJSON(monthFile(k), { kirjed: [] }); const al = aliases();
+      const list = cur.kirjed.filter(e => al[e.worker] !== '-').map(e => al[e.worker] ? Object.assign({}, e, { worker: al[e.worker] }) : e).sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
+      const workers = [...new Set(list.map(e => e.worker))], groups = [...new Set(list.map(e => e.group))].sort();
+      const sum = (w, g) => Math.round(list.filter(e => e.worker === w && (!g || e.group === g)).reduce((t, e) => t + (+e.hours || 0), 0) * 100) / 100;
+      const summary = [['Töötaja', ...groups, 'Kokku, h', 'Päevi', 'Hoiatusi']].concat(workers.map(w => [w, ...groups.map(g => sum(w, g) || ''), sum(w), new Set(list.filter(e => e.worker === w && e.hours > 0).map(e => e.date)).size, list.filter(e => e.worker === w && e.warn).length || '']));
+      summary.push(['KOKKU', ...groups.map((g, i) => `=SUM(${String.fromCharCode(66 + i)}2:${String.fromCharCode(66 + i)}${workers.length + 1})`), `=SUM(${String.fromCharCode(66 + groups.length)}2:${String.fromCharCode(66 + groups.length)}${workers.length + 1})`]);
+      const rows = [['Töötaja', 'Objekt (grupp)', 'Kuupäev', 'Algus', 'Lõpp', 'Tunnid', 'Hoiatus / märkus', 'Sõnum']].concat(list.map(e => [e.worker, e.group, e.date.split('-').reverse().join('.'), e.start, e.end + (e.endDate && e.endDate !== e.date ? ' (+1)' : ''), +e.hours || 0, [e.warn, e.markus, e.manual ? 'käsitsi' : ''].filter(Boolean).join('; '), (e.src || []).join(' | ')]));
+      const nf = {}; for (let i = 1; i <= groups.length + 1; i++) nf[i] = 1;
+      const out = writeXlsx([
+        { name: 'Kokkuvõte ' + k, rows: summary, widths: [22, ...groups.map(() => 14), 12, 8, 10], numFmt: nf, bold: [summary.length - 1] },
+        { name: 'Vahetused', rows, widths: [20, 18, 12, 8, 10, 8, 40, 70], numFmt: { 5: 1 } }]);
+      res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="Tooajad_${k}.xlsx"`, 'Cache-Control': 'no-store' });
+      return res.end(out);
     }
   }
   // Ainult admin: hinnakirja, põhja, pordi ja tehisaru muutmine, varukoopia, serveri logi
