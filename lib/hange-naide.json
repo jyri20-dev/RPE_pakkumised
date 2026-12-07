@@ -1,0 +1,496 @@
+{
+ "versioon": 2,
+ "pealkiri": "Rapla valla haljasalade hooldus 2027–2029",
+ "allikas": "hanke alusdokumendid RHR-is (tehniline kirjeldus v2 30.11.2026, lepingu projekt, pakkumuse tabelid, vastavus- ja kvalifitseerimistingimused)",
+ "kokkuvote": "Rapla Varahaldus tellib Rapla valla haljasalade hoolduse 4 osas (kokku ~96 ha) hooaegadeks 2027–2029, 1. mai – 31. oktoober. Eeldatav maksumus 500 000 € km-ta, hindamine 100% hind iga osa kohta eraldi. Pakkumuse tähtaeg 13.01.2027 kell 10:00.",
+ "pohiandmed": [
+  [
+   "Hankija",
+   "Rapla Varahaldus (75032029), juhataja Ülar Kohari; hanke kontakt Leho Tamvere"
+  ],
+  [
+   "Menetlus",
+   "Avatud hankemenetlus, e-pakkumus RHR-is. 4 osa, pakkuda võib kõigile 4 osale."
+  ],
+  [
+   "Eeldatav maksumus",
+   "500 000 € km-ta (kõik osad, 3 aastat)"
+  ],
+  [
+   "Pakkumuse tähtaeg",
+   "13.01.2027 kell 10:00 (avamine 11:00)"
+  ],
+  [
+   "Küsimused",
+   "Hankija jõulupaus 20.12.2026–03.01.2027 → küsimused esita ENNE 20.12.2026."
+  ],
+  [
+   "Hindamine",
+   "100% hind (kõik 3 aastat kokku, km-ta), iga osa eraldi. Odavaim võidab."
+  ],
+  [
+   "Lepingu periood",
+   "Hooaeg 1. mai – 31. oktoober aastatel 2027, 2028, 2029. Osa 1: lehtede koristus kuni 15. novembrini."
+  ],
+  [
+   "Hooaja nihe",
+   "Tellija võib algust/lõppu nihutada kuni 15 päeva; pikendus tasutakse ühikhindadega."
+  ],
+  [
+   "Hind",
+   "Fikseeritud 3 aastaks (indekseerimist EI OLE). Muutub ainult pindala/hooldusklassi muutusel ühikhinna (€/m²) alusel."
+  ],
+  [
+   "Maksmine",
+   "Akt eelmise kuu tööde kohta hiljemalt järgmise kuu 10. kuupäevaks → tellija kontrollib 7 p → e-arve 5 p jooksul → tasumine 14 p."
+  ],
+  [
+   "Kohtualluvus",
+   "Pärnu Maakohus"
+  ]
+ ],
+ "esitada": [
+  [
+   "Pakkumustabelid",
+   "Lisa 1 – iga osa kohta oma .xls: kollased lahtrid täita km-ta, kuude kaupa (mai–okt, Osa 1 ka 1.–15. nov) ja 1 m² keskmine hind. Summa „KÕIK AASTAD KOKKU“ kantakse RHR hindamiskriteeriumisse."
+  ],
+  [
+   "Hankepass (ESPD)",
+   "Täidetakse RHR-is: kõrvaldamise alused (maksuvõlg 0 €), referentsid, spetsialist."
+  ],
+  [
+   "Referentsid",
+   "Vähemalt 2 haljasalade hoolduse lepingut, täidetud 2024–2026, sarnased ja samamahulised (väiksemaid võib summeerida). Tellija, kontakt. Edukas pakkuja esitab eelmise tellija rahulolu kinnituse."
+  ],
+  [
+   "Spetsialist",
+   "Vähemalt 1 erialase kõrg- või kutseharidusega isik (aednik, maastikuehitaja, maastikuarhitekt, agronoom) – dokumendi koopia lisada."
+  ],
+  [
+   "Vastutav isik (CV)",
+   "≥ 3 a kogemust hoolduse eest vastutava isikuna, sh ≥ 1 leping ≥ 30 000 € km-ta. Viibib objektil tööde ajal, telefonil kättesaadav tööpäeviti. CV lisada."
+  ],
+  [
+   "Kinnitused",
+   "Ärisaladus (märgi või „ei sisalda“), tingimusteta pakkumus, samaväärsus, EL sanktsioonid (alltöövõtjad/tarnijad ≤ 10% Venega seotud – keelatud), sanktsiooni objekt."
+  ]
+ ],
+ "riskid": [
+  {
+   "tekst": "⚠ Tellija võib lepingu pärast iga hooaega üles öelda 3-kuulise etteteatamisega – 3 aastat ei ole garanteeritud (leping p 10.1.6).",
+   "tsitaat": "Tellijal on õigus pärast hooldusperioodi lõppemist igal ajal leping korraliselt üles öelda, teatades sellest Töövõtjale kirjalikult ette vähemalt kolm (3) kuud."
+  },
+  {
+   "tekst": "⚠ Hind on 3 aastaks fikseeritud – arvesta palga, kütuse ja jäätmekäitluse tõusuga 2028–2029.",
+   "tsitaat": "Lepingu hind ei kuulu üldjuhul muutmisele"
+  },
+  {
+   "tekst": "⚠ Puudus kõrvaldamata 24 h (oht) / 3 p jooksul → asendustäitmine sinu kulul ja/või kuutasu vähendamine kuni 10%. Korduv rikkumine = 3 samalaadset puudust hooajas.",
+   "tsitaat": "kui Töövõtja ei ole teostanud hooldustöid tehnilises kirjelduses sätestatud nõuetele vastavalt ning ei kõrvalda puudust tehnilises kirjelduses sätestatud"
+  },
+  {
+   "tekst": "⚠ Lepingu lõpetamine rikkumise tõttu → leppetrahv 15% täitmata osast + uue pakkuja hinnavahe.",
+   "tsitaat": "tasub leppetrahvi 15% täitmata lepinguosa maksumusest"
+  },
+  {
+   "tekst": "⚠ Pindala võib osa sees muutuda ilma hinnata (kui kogupindala ja klassid ei muutu); tellija võib lisada 2 prügikasti osa kohta tasuta.",
+   "tsitaat": "Hanke osa siseselt võib Tellija hooldusalade koosseisu ja paiknemist muuta ilma lepingu maksumust muutmata, kui vastava hanke osa hooldatav kogupindala ning"
+  },
+  {
+   "tekst": "⚠ Tellija võib niitmise peatada (elurikkus, põud) – tasu makstakse siiski täies ulatuses (see on sinu kasuks).",
+   "tsitaat": "Tellija poolt antud korralduse alusel niitmata või osaliselt niitmata jäetud alasid ei käsitleta töömahu vähenemisena ning nende alade eest tasutakse"
+  }
+ ],
+ "osad": [
+  {
+   "osa": "Osa 1",
+   "nimi": "Osa 1 Rapla linn",
+   "prygikastid": 35,
+   "paviljonid": 3
+  },
+  {
+   "osa": "Osa 2",
+   "nimi": "Osa 2 Raikküla, Lipa, Purku, Kabala, Kuusiku",
+   "prygikastid": 10,
+   "paviljonid": 0
+  },
+  {
+   "osa": "Osa 3",
+   "nimi": "Osa 3 Kaiu, Kuimetsa, Vahastu",
+   "prygikastid": 4,
+   "paviljonid": 0
+  },
+  {
+   "osa": "Osa 4",
+   "nimi": "Osa 4 Alu, Hagudi, Purila, Järlepa",
+   "prygikastid": 13,
+   "paviljonid": 0
+  }
+ ],
+ "sagedus_allikas": "tehniline kirjeldus p 1.6",
+ "sagedus": [
+  [
+   "II hooldusklass",
+   "Muru max 10 cm → niita iga 7–12 päeva järel. Hooajal (1.05–31.10, 184 p) 15–26 korda; arvestuses 18 korda."
+  ],
+  [
+   "III hooldusklass",
+   "Rohi max 25 cm → niita vähemalt 1× kuus = 6 korda hooajas."
+  ],
+  [
+   "IV hooldusklass",
+   "2 korda hooajas: 10.–23. juuni ja 15.–31. august."
+  ]
+ ],
+ "eeldused": {
+  "kordi": [
+   {
+    "klass": "II",
+    "n": 18,
+    "selgitus": "iga ~10 p",
+    "hinna_markus": ""
+   },
+   {
+    "klass": "III",
+    "n": 6,
+    "selgitus": "1× kuus",
+    "hinna_markus": ""
+   },
+   {
+    "klass": "IV",
+    "n": 2,
+    "selgitus": "",
+    "hinna_markus": "juuni + august"
+   }
+  ],
+  "tootlikkus": [
+   {
+    "klass": "II",
+    "ha_h": 0.5,
+    "selgitus": "rider/frontniiduk, takistused"
+   },
+   {
+    "klass": "III",
+    "ha_h": 0.7,
+    "selgitus": ""
+   },
+   {
+    "klass": "IV",
+    "ha_h": 1,
+    "selgitus": "traktor + purustav niiduk"
+   }
+  ],
+  "trimm_osa": 0.4,
+  "nadalaid": 26,
+  "nadalaid_selgitus": "mai–okt",
+  "niiduk_h_nadalas": 32
+ },
+ "masinad_nb": "Hankija ei nõua kindlat masinaparki – nõue on „sobivaim tehnika“, mis vastab müra- ja heitgaasinormidele; kõnni- ja kergliiklusteedel max 3,5 t. Tõstukit ei ole vaja.",
+ "tehnika_osad": [
+  [
+   "Osa 1 Rapla linn (38 ha)",
+   "2 rider/frontniidukit (≤ 3,5 t), 1–2 käruniidukit, 3 trimmerit, 2 seljapuhurit + lehe-imur (lehed kuni 15.11), traktor + purustav niiduk IV klassi 14,8 ha jaoks (juuni/aug), kallurhaagis + kaubik, mootorsaag, teleskoop-oksasaag, survepesur (bussipaviljonid)."
+  ],
+  [
+   "Osa 2 Raikküla…Kuusiku (31 ha)",
+   "2 rider/frontniidukit, 1 käruniiduk, 2–3 trimmerit, 2 puhurit, traktor + purustav niiduk IV klassi 9,9 ha jaoks, haagis + kaubik (5 küla – palju sõitu), mootorsaag."
+  ],
+  [
+   "Osa 3 Kaiu…Vahastu (11 ha)",
+   "1 rider/frontniiduk, 1 käruniiduk, 2 trimmerit, puhur, IV klass 2,4 ha – võsaniiduk/purustaja (rent), haagis, mootorsaag."
+  ],
+  [
+   "Osa 4 Alu…Järlepa (15 ha)",
+   "1 rider/frontniiduk, 1 käruniiduk, 2 trimmerit, puhur, IV klass 5,6 ha – traktor + purustav niiduk (rent), haagis, mootorsaag."
+  ],
+  [
+   "Kõik 4 osa korraga",
+   "6 rider/frontniidukit, 4–6 käruniidukit, 9–10 trimmerit, 1–2 traktorit purustava niidukiga (juuni/aug), 3–4 haagist/kaubikut. Inimesi tipus ~8–10."
+  ]
+ ],
+ "referentsid": [
+  [
+   "Mis on kirjas",
+   "Vähemalt 2 haljasalade hoolduse lepingut, täidetud 2024–2026, „sarnased ja samamahulised“; väiksemaid lepinguid võib summeerida. EURO SUMMAT EI OLE KIRJAS."
+  ],
+  [
+   "Vastutav isik",
+   "Siin on summa: vähemalt üks leping ≥ 30 000 € km-ta, kus ta oli vastutav isik (+ 3 a kogemust)."
+  ],
+  [
+   "Mida „samamahuline“ võib tähendada",
+   "Hinnang (pindala järgi jagatud 500 000 €): Osa 1 ~200 000 € / 3 a (~67 000 €/a), Osa 2 ~160 000 € (~54 000 €/a), Osa 3 ~60 000 € (~20 000 €/a), Osa 4 ~80 000 € (~27 000 €/a). Või pindala järgi: 38 / 31 / 11 / 15 ha."
+  ],
+  [
+   "Soovitus",
+   "Küsi RHR teabevahetuses enne 20.12.2026: „Kas samamahulisust hinnatakse hooldatava pindala (m²) või lepingu maksumuse järgi ja milline on miinimum osa kohta?“"
+  ]
+ ],
+ "kohustused": [
+  {
+   "grupp": "Niitmine",
+   "teema": "II hooldusklass",
+   "noue": "Muru max 10 cm; niitmine eeldatavalt iga 7–12 päeva järel. Ühtlane ilme, ei tohi jääda murukogumeid ega -vaale. Staadionid ja spordiplatsid puhtaks niitest.",
+   "allikas": "TK 1.6",
+   "tahendus": "≈ 16–20 korda hooajas. Mänguväljakute ümbrus, kergliiklusteede ääred, aktiivsed alad.",
+   "tsitaat": "muru kõrgus on maksimaalset kuni 10 cm maapinnast"
+  },
+  {
+   "grupp": "Niitmine",
+   "teema": "III hooldusklass",
+   "noue": "Rohi max 25 cm; niitmine vähemalt 1× kuus.",
+   "allikas": "TK 1.6",
+   "tahendus": "≈ 6 korda hooajas.",
+   "tsitaat": "Nõude täitmiseks tuleb niitmist teostada eelduslikult vähemalt üks kord kuus, sõltuvalt kasvu- ja ilmastikutingimustest."
+  },
+  {
+   "grupp": "Niitmine",
+   "teema": "IV hooldusklass",
+   "noue": "Niitmine 2× hooajal: 10.–23. juuni ja 15.–31. august (tellija võib aegu muuta). Kraavikallastel säilitada märgalade taimestik.",
+   "allikas": "TK 1.6",
+   "tahendus": "Parkmetsad, looduslikud rohealad. Pakkumustabelis IV klassi hinnad ainult juunis ja augustis.",
+   "tsitaat": "niitmine kaks korda hooajal (üldjuhul esimene niitmine perioodil 10.-23. juuni teine niitmine perioodil 15.-31. august) vältimaks alade võsastumist ning"
+  },
+  {
+   "grupp": "Niitmine",
+   "teema": "Trimmerdamine",
+   "noue": "II ja III klassis takistuste ümbrus (pingid, prügikastid, puud, põõsad, liiklusmärgid) samal hooldusringil.",
+   "allikas": "TK 1.6",
+   "tahendus": "Trimmerid igas brigaadis.",
+   "tsitaat": "II ja III hooldusklassi aladel tuleb takistuste ümbrus (sh pingid, prügikastid, puude ja põõsaste, liiklusmärkide ümbrus jms) trimmerdada sama hooldustsükli"
+  },
+  {
+   "grupp": "Niitmine",
+   "teema": "Puhastus pärast niitmist",
+   "noue": "Kõnni- ja kergliiklusteed, pingid, prügikastid, rajatised, sademeveesüsteemid, vajadusel sõiduteed puhtaks. Teeservast ≥ 1 m ulatuses niide ära. Vajadusel väikeinventari niiske puhastus.",
+   "allikas": "TK 1.6",
+   "tahendus": "Puhur + harjad; niide kogumine teede äärest.",
+   "tsitaat": "Pärast niitmist tuleb murujääkidest ja muudest haljastusjäätmetest puhastada kõnni- ja kergliiklusteed, pingid, prügikastid, rajatised, sademeveesüsteemid ning"
+  },
+  {
+   "grupp": "Niitmine",
+   "teema": "Masina mass",
+   "noue": "Kõnni- ja kergliiklusteedel max 3,5 t masin.",
+   "allikas": "TK 1.6",
+   "tahendus": "Suured traktorid ainult teedelt väljas.",
+   "tsitaat": "Kõnni- ja kergliiklusteedel on lubatud sõita maksimaalselt 3,5 tonnise masinaga."
+  },
+  {
+   "grupp": "Niitmine",
+   "teema": "Üritused",
+   "noue": "Kui tellija teavitab ≥ 7 p ette, peavad tööd olema enne üritust tehtud ega tohi üritust häirida.",
+   "allikas": "TK 1.6 / L 7.10",
+   "tahendus": "",
+   "tsitaat": "hiljemalt 7 kalendripäeva ette"
+  },
+  {
+   "grupp": "Niitmine",
+   "teema": "Lasteasutused",
+   "noue": "Mängu- ja spordiväljakute, lasteaedade juures töötada, kui ala ei ole kasutuses (lõunauni 13–15).",
+   "allikas": "TK üldnõuded",
+   "tahendus": "",
+   "tsitaat": "Lasteasutuste, mängu- ja spordiväljakute vahetus läheduses tuleb hooldustöid võimaluse korral teostada ajal, mil ala ei ole aktiivses kasutuses."
+  },
+  {
+   "grupp": "Prügi ja jäätmed",
+   "teema": "Prügikastid",
+   "noue": "Tühjendada igal hoolduskäigul (eeldatavalt iga 10–12 p), sõltumata täitumusest; vahetada kotid. Korduvast ületäitumisest teavitada.",
+   "allikas": "TK 1.7",
+   "tahendus": "Osa 1: 35, Osa 2: 10, Osa 3: 4, Osa 4: 13 prügikasti. Tellija võib lisada 2 tk osa kohta tasuta.",
+   "tsitaat": "Pakkumuse koostamisel tuleb arvestada prügikastide tühjendamisega eelduslikult iga 10-12 päeva järel ning prügikastid tuleb tühjendada igal hoolduskäigul"
+  },
+  {
+   "grupp": "Prügi ja jäätmed",
+   "teema": "Prahi koristus",
+   "noue": "Kõik alad ja külgnevad teed prahist puhtad. Prügi ei tohi niidukiga purustada.",
+   "allikas": "TK 1.7",
+   "tahendus": "Korista enne niitmist.",
+   "tsitaat": "Prügi ei ole lubatud purustada niidukiga väiksemateks osadeks."
+  },
+  {
+   "grupp": "Prügi ja jäätmed",
+   "teema": "Jäätmed",
+   "noue": "Kõik jäätmed samal päeval alalt ära. Ladustada alal max 5 päeva (kokkuleppel). Segaolme tasuta tellija konteinerisse Viljandi mnt 17 taga. Haljastusjäätmed käitleb töövõtja ise.",
+   "allikas": "TK 1.8",
+   "tahendus": "Arvesta haljastusjäätmete (niide, lehed, oksad) veo ja vastuvõtu hinnaga!",
+   "tsitaat": "Kõik hooldustööde käigus tekkinud jäätmed ja praht tuleb samal tööpäeval alalt eemaldada ning käidelda vastavalt kehtivatele nõuetele."
+  },
+  {
+   "grupp": "Prügi ja jäätmed",
+   "teema": "Herbitsiidid",
+   "noue": "Keemiliste taimekaitsevahendite kasutamine on KEELATUD.",
+   "allikas": "TK üldnõuded",
+   "tahendus": "Umbrohi ainult mehaaniliselt.",
+   "tsitaat": "Keemiliste taimekaitsevahendite (herbitsiidide) kasutamine avalike alade hoolduses on keelatud."
+  },
+  {
+   "grupp": "Puud, põõsad, lehed",
+   "teema": "Vaba ruum",
+   "noue": "Kõnni- ja kergliiklusteede kohal vaba kõrgus ≥ 2,5 m, sõiduteede kohal ≥ 4,5 m; liiklusmärkide nähtavus tagada.",
+   "allikas": "TK 1.10",
+   "tahendus": "Oksasaag/teleskooplõikur; liiklusmärkide nähtavus.",
+   "tsitaat": "Nõude täitmiseks tagada kõnni- ja kergliiklusteede kohal vaba kõrgus vähemalt 2,5 m ja sõiduteede kohal vähemalt 4,5 m, samuti liiklusmärkide nähtavus."
+  },
+  {
+   "grupp": "Puud, põõsad, lehed",
+   "teema": "Ohtlikud oksad",
+   "noue": "Kuni 3 m kõrgusel kuivanud/ohtlikud oksad eemaldada 24 h jooksul. Kõrgemal – teavita tellijat. Ohuala tähistada lindiga. Tõstukiga töid EI nähta ette.",
+   "allikas": "TK 1.10",
+   "tahendus": "Korvtõstukit ei ole vaja.",
+   "tsitaat": "Maapinnast kuni 3 meetri kõrgusel asuvad puude kuivanud ja ohtlikud oksad tuleb eemaldada viivitamata, kuid hiljemalt 24 tunni jooksul pärast nende avastamist."
+  },
+  {
+   "grupp": "Puud, põõsad, lehed",
+   "teema": "Ohtlikud puud",
+   "noue": "Murdunud puud ja oksad koristada (ka veekogudest). Hinnas kuni 6 ohtliku puu likvideerimine osa kohta aastas (Ø ≥ 8 cm 1,3 m kõrgusel), kooskõlastatult.",
+   "allikas": "TK 1.10",
+   "tahendus": "Mootorsaag, raietöö oskus, vedu. 6 puud × 4 osa × 3 a hinda sisse!",
+   "tsitaat": "Hanke mahus sisaldub ühe hanke osa kohta kuni kuue ohtliku puu likvideerimine kalendriaastas."
+  },
+  {
+   "grupp": "Puud, põõsad, lehed",
+   "teema": "Põõsad",
+   "noue": "Hooldus- ja noorenduslõikus vastavalt vajadusele.",
+   "allikas": "TK 1.10",
+   "tahendus": "Hekikäärid.",
+   "tsitaat": "Põõsaste hooldus- ja noorenduslõikust tuleb teostada vastavalt vajadusele"
+  },
+  {
+   "grupp": "Puud, põõsad, lehed",
+   "teema": "Lehed",
+   "noue": "II klassis kogu lehtede langemise aja. III ja IV klassis ainult teede ääres (≥ 1 m) ja alade servades. Väikeses koguses tohib multšida. Lehed ei tohi ummistada sademevett ega teha libedust.",
+   "allikas": "TK 1.11",
+   "tahendus": "Osa 1 kuni 15. novembrini. Puhurid, lehe-imur, kogumisega niiduk.",
+   "tsitaat": "Lehtede koristust tuleb teostada vastavalt vajadusele kogu lehtede langemise perioodi II hooldusklassi aladel."
+  },
+  {
+   "grupp": "Puud, põõsad, lehed",
+   "teema": "Bussipaviljonid (Osa 1)",
+   "noue": "3 klaaspaviljoni (Välja tn 1, Vesiroosi Kool 2) jooksvalt puhtad; terviklik märgpesu ≥ 1× aastas hiljemalt 31. maiks.",
+   "allikas": "TK 1.9",
+   "tahendus": "Survepesur.",
+   "tsitaat": "Vähemalt üks kord aastas, hiljemalt 31. maiks, tuleb teostada paviljonide terviklik märgpesu."
+  },
+  {
+   "grupp": "Ohutus ja teavitamine",
+   "teema": "Liiklusohutus",
+   "noue": "Tööde ajal tagada jalakäijate, jalgratturite ja sõidukite ohutus; vajadusel tööala ajutiselt tähistada.",
+   "allikas": "TK üldnõuded",
+   "tahendus": "RPE LK vahendid: teeäärsel niitmisel 158, tõkkepiire, nooletahvel.",
+   "tsitaat": "Vajadusel tuleb tööala ajutiselt tähistada."
+  },
+  {
+   "grupp": "Ohutus ja teavitamine",
+   "teema": "Teavitamine 24 h",
+   "noue": "Ohtlikud puud, vandalism, kahjustatud inventar, tormikahjud, invasiivsed võõrliigid – teavitada viivitamata / 24 h jooksul.",
+   "allikas": "TK / L 7.7",
+   "tahendus": "",
+   "tsitaat": "invasiivsete võõrliikide avastamisest hooldusalas"
+  },
+  {
+   "grupp": "Ohutus ja teavitamine",
+   "teema": "Kahjud",
+   "noue": "Kõik tekitatud kahjud (puud, juured, peenrad, LK-vahendid, pingid, valgustid, tehnovõrgud) parandada omal kulul.",
+   "allikas": "TK üldnõuded",
+   "tahendus": "",
+   "tsitaat": "Hooldustööde käigus tuleb vältida kahju tekitamist"
+  },
+  {
+   "grupp": "Ohutus ja teavitamine",
+   "teema": "Kindlustus",
+   "noue": "Tsiviilvastutuskindlustus ≥ 100 000 € juhtumi kohta, katab tellija kui kolmanda isiku. Poliis enne hooaega, uus poliis 14 p enne hooaega.",
+   "allikas": "L 7.13",
+   "tahendus": "",
+   "tsitaat": "kindlustusjuhtumi hüvitispiir vähemalt 100 000 euro ulatuses iga kindlustusjuhtumi kohta"
+  },
+  {
+   "grupp": "Järelevalve ja aruandlus",
+   "teema": "Hoolduspäevik",
+   "noue": "Elektrooniline päevik iga osa kohta, täita tööde päeval (tehtud tööd, alad). Tellija võib nõuda fotosid enne/pärast.",
+   "allikas": "TK 2.1",
+   "tahendus": "Ilma päevikukirjeta ei ole tööd tõendatud → akt.",
+   "tsitaat": "Töövõtja peab pidama elektroonilist hoolduspäevikut jooksvalt iga hanke osa kohta eraldi"
+  },
+  {
+   "grupp": "Järelevalve ja aruandlus",
+   "teema": "Puuduste kõrvaldamine",
+   "noue": "Kiireloomulised 24 h, muud 3 kalendripäeva jooksul; teavitada ja saata fotod.",
+   "allikas": "TK 2.2 / L 8.2",
+   "tahendus": "Muidu asendustäitmine sinu kulul või tasu vähendamine kuni 10%.",
+   "tsitaat": "Üldjuhul tuleb kiireloomulised puudused (eelkõige vahetut ohtu põhjustavad puudused) kõrvaldada 24 tunni jooksul ning muud puudused 3 kalendripäeva jooksul"
+  },
+  {
+   "grupp": "Järelevalve ja aruandlus",
+   "teema": "Koosolekud",
+   "noue": "Osaleda töönõupidamistel E–N 8:30–16:30; oma koosolekust teavitada tellijat ≥ 5 p ette.",
+   "allikas": "L 6.2 / 7.6",
+   "tahendus": "",
+   "tsitaat": "Teavitama Tellijat töönõupidamiste ajast objektil ette vähemalt viis (5) kalendripäeva"
+  },
+  {
+   "grupp": "Järelevalve ja aruandlus",
+   "teema": "Peatöövõtt",
+   "noue": "Töö tagada peatöövõtjana; õigusi/kohustusi ei tohi üle anda ilma nõusolekuta.",
+   "allikas": "L 7.2 / 13.6",
+   "tahendus": "Alltöövõtt lubatud, aga vastutad ise.",
+   "tsitaat": "tagama kokkulepitud töö peatöövõtuna"
+  }
+ ],
+ "tehnika": [
+  [
+   "Niidukid II/III klass",
+   "Rider- või frontniidukid (kogumisega või multš, ≤ 3,5 t, kuna sõidetakse kergliiklusteedel) + käruniidukid kitsastesse kohtadesse. Arv: vt „Niidukeid (tipp)“."
+  ],
+  [
+   "IV klass",
+   "Traktor/tööriistakandja + purustav (flail) niiduk või võsaniiduk; kraavikallastele nõlvaniiduk. Ainult juunis ja augustis → võib rentida."
+  ],
+  [
+   "Trimmerid",
+   "2–3 trimmerit brigaadi kohta (takistuste ümbrus, liiklusmärkide ümbrus)."
+  ],
+  [
+   "Puhurid / lehed",
+   "Seljapuhurid, lehe-imur või kogumisega niiduk; Osa 1 lehed kuni 15.11."
+  ],
+  [
+   "Vedu",
+   "Kallurhaagis või kallur (niide, lehed, oksad samal päeval minema) + kaubik brigaadile."
+  ],
+  [
+   "Puud/põõsad",
+   "Mootorsaag (ohtlikud puud ≤ 6 tk osa/aastas), teleskoop-oksasaag (vaba kõrgus 2,5/4,5 m), hekikäärid. Tõstukit EI OLE vaja."
+  ],
+  [
+   "Prügi",
+   "Prügikotid, haarad; vedu Viljandi mnt 17 konteinerisse (segaolme)."
+  ],
+  [
+   "Osa 1 lisaks",
+   "Survepesur bussipaviljonide märgpesuks (hiljemalt 31.05)."
+  ],
+  [
+   "LK ja ohutus",
+   "Tööala tähistus teeäärsel tööl (158, tõkkepiire, nooletahvel), ohutuslint ohtlike okste/puude juurde, helkurvestid."
+  ],
+  [
+   "IT",
+   "Nutitelefon e-hoolduspäevikuks ja fotodeks igas brigaadis."
+  ]
+ ],
+ "hind": {
+  "prygikastid_kordi": 17,
+  "prygikastid_markus": "iga 10–12 p",
+  "lisaread": [
+   {
+    "osa": "Osa 1",
+    "too": "Bussipaviljonide hooldus + märgpesu (tk)",
+    "kogus": 3,
+    "kordi": 1,
+    "markus": "",
+    "enne": "Ohtlike puude likvideerimine (tk)"
+   }
+  ]
+ },
+ "kusimused": []
+}

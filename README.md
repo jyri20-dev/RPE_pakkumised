@@ -15,7 +15,7 @@ Kaardiotsing vajab võrguühendust. Tark Tee arvutab marsruudi päringu ajal keh
 
 ## Hanke ülevaade
 
-Menüü **Pakkumised → Hanke ülevaade**: kleebi riigihangete registri link või kogu kiri lingiga (kui kiri küsib „too välja kohustused / mis masinaid vaja“, pakub ka **Uus päringust** kohe nuppu „Tee hanke ülevaade“) (rakendus laeb hanke andmed ja dokumendipaketi ise) või lisa dokumendid (ZIP, docx, pdf, xls, xlsx, odt, hankepass XML). Tulemus on PDF või Excel (lehed Lühidalt, Kokkuvõte, Kohustused, Pindalad ja masinad, Hinna arvutus): põhiandmed, tähtajad, kvalifikatsioon ja referentsid, kohustused teemade kaupa, sagedused, mahud, tehnika nõuded, raha ja riskid ning küsimused hankijale. Kui dokumentides on pindalad hooldusklassiti ja niitmise sagedus, arvutatakse niitmise maht, töötunnid ja niidukite arv (hinnang, eeldusi saab Excelis muuta) ning Exceli „Hinna arvutus“ leht. Tehisaru sisse lülitamisel lisandub lühikokkuvõte ja tehnikasoovitus.
+Menüü **Pakkumised → Hanke ülevaade**: kleebi riigihangete registri link või kogu kiri lingiga (kui kiri küsib „too välja kohustused / mis masinaid vaja“, pakub ka **Uus päringust** kohe nuppu „Tee hanke ülevaade“) (rakendus laeb hanke andmed ja dokumendipaketi ise) või lisa dokumendid (ZIP, docx, pdf, xls, xlsx, odt, hankepass XML). Tulemus on PDF või Excel (lehed Lühidalt, Kokkuvõte, Kohustused, Pindalad ja masinad, Hinna arvutus): põhiandmed, tähtajad, kvalifikatsioon ja referentsid, kohustused teemade kaupa, sagedused, mahud, tehnika nõuded, raha ja riskid ning küsimused hankijale. Kui dokumentides on pindalad hooldusklassiti ja niitmise sagedus, arvutatakse niitmise maht, töötunnid ja niidukite arv (hinnang, eeldusi saab Excelis muuta) ning Exceli „Hinna arvutus“ leht. Tehisaru sisse lülitamisel (vaikimisi märgitud) koostab tehisaru tekstid sama ülesehituse ja stiiliga nagu näidisülevaade (lib/hange-naide.json): kaks paralleelset päringut (ülevaade ja kohustused), rakendus kontrollib tsitaadid, numbrid ja niitmiskorrad dokumentide vastu ning kirjutab kõrvalekalded Kokkuvõtte „Märkused“ alla. Ilma tehisaruta tehakse ülevaade reeglite järgi (tekstid on dokumendilaused, tõlgendused puuduvad).
 
 ## Mida see teeb
 
@@ -100,6 +100,7 @@ docker compose up -d --build
 node server.js          # http://localhost:8573, andmed ./data
 node test/run.js        # e-kirja, märgiloendaja ja Exceli testid
 node test/users.js      # kasutajad, sisselogimine, parooli taastamine (võlts-SMTP)
+node test/hange-ai.js   # hanke ülevaate tehisaru võlts-API-ga; Rapla näidisega võrdlus (test/private)
 node test/hange.js      # hanke ülevaade: .xls, hankepass, liigitus, mahud, PDF ja Excel
 node test/office.js     # kululoendi (xlsx) lugemine/täitmine, docx ja pdf tekst (soffice olemasolul ka valemite kontroll)
 node test/parse.js      # päringu lahtilugemise täpsus kuldstandardi vastu (-v erinevused, --update uus piir)

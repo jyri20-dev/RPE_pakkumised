@@ -1917,16 +1917,18 @@ async function createBlankOffer(button) {
     button.disabled = false;
   }
 }
-let HANGE_PREFILL = '';
+let HANGE_PREFILL = '', HANGE_FILES = null;
 // Hanke ülevaade: riigihangete registri link ja/või dokumendid → PDF või Excel (kohustused, mahud, tehnika, riskid, hinnaarvutus)
 function hangeView(prefill) {
   app.innerHTML = `<div class="wrap"><div class="phead"><h1>Hanke ülevaade</h1></div>
   <p class="hint lead">Kleebi riigihangete registri link või lisa hanke dokumendid. Rakendus loeb kõik failid (docx, pdf, xls, xlsx, odt, ZIP, hankepass) ja koostab ülevaate: tähtajad, kvalifikatsioon ja referentsid, kohustused, mahud ja sagedused, tehnika, raha ja riskid. Excelis on ka mahtude, masinate ja hinna arvutus.</p>
   <div class="card"><label>Riigihangete registri link või kogu kiri<textarea id="hg_link" rows="4" placeholder="https://riigihanked.riik.ee/rhr-web/#/procurement/…/general-info&#10;või kleebi siia kolleegi/tellija kiri koos lingiga – küsimus (nt „too välja kohustused ja masinad“) läheb ülevaatesse"></textarea></label>
     <div class="drop" id="hg_drop" style="margin-top:12px"><input type="file" id="hg_files" multiple accept=".zip,.docx,.pdf,.xls,.xlsx,.xlsm,.odt,.ods,.xml,.txt" aria-label="Hanke dokumendid"><p class="hint" style="margin:8px 0 0">või lohista hanke dokumendid / registrist alla laaditud ZIP siia (kui lisad failid, kasutatakse lingist ainult hanke andmeid)</p></div>
-    <div class="row" style="margin-top:14px;gap:10px;flex-wrap:wrap"><button class="pri" id="hg_pdf">Laadi PDF</button><button id="hg_xls">Laadi Excel</button>${SET.hasAiKey && SET.ai_on ? '<label class="ck"><input type="checkbox" id="hg_ai">Lisa tehisaru kokkuvõte ja tehnikasoovitus</label>' : ''}<span class="saved" id="hg_st" role="status" aria-live="polite"></span></div>
+    <div class="row" style="margin-top:14px;gap:10px;flex-wrap:wrap"><button class="pri" id="hg_pdf">Laadi PDF</button><button id="hg_xls">Laadi Excel</button>${SET.hasAiKey && SET.ai_on ? `<label class="ck"><input type="checkbox" id="hg_ai"${lsGet('rpe_hg_ai', true) !== false ? ' checked' : ''}>Täpne ülevaade tehisaruga (soovitatav)</label>` : '<span class="hint">Tehisaru pole sisse lülitatud – ülevaade tehakse reeglite järgi (Seaded → Tehisaru).</span>'}<span class="saved" id="hg_st" role="status" aria-live="polite"></span></div>
     <p class="hint">Ülevaade on koostatud dokumentide tekstist reeglite järgi – kontrolli olulised tingimused alati originaalist. Masinate arv ja niitmise maht on hinnang (eeldusi saab Excelis muuta).</p></div></div>`;
   if (prefill || HANGE_PREFILL) { $('hg_link').value = prefill || HANGE_PREFILL; HANGE_PREFILL = ''; }
+  if (HANGE_FILES && HANGE_FILES.length) { try { const dt = new DataTransfer(); for (const f of HANGE_FILES) dt.items.add(f); $('hg_files').files = dt.files; } catch (e) { /* vana brauser */ } HANGE_FILES = null; }
+  if ($('hg_ai')) $('hg_ai').onchange = () => lsSet('rpe_hg_ai', $('hg_ai').checked);
   const dz = $('hg_drop');
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
   dz.ondragleave = () => dz.classList.remove('over');
@@ -1935,7 +1937,7 @@ function hangeView(prefill) {
     const raw = $('hg_link').value.trim(), fl = [...$('hg_files').files];
     const link = /^https?:\/\/\S+$/.test(raw) ? raw : '', text = link ? '' : raw;
     if (!raw && !fl.length) { toast('Lisa hanke link, kiri lingiga või dokumendid.'); return; }
-    btn.disabled = true; $('hg_st').textContent = raw && !fl.length ? 'Loen registrist ja laen dokumente… (võib võtta minuti)' : 'Loen dokumente…';
+    btn.disabled = true; $('hg_st').textContent = (raw && !fl.length ? 'Loen registrist ja laen dokumente… ' : 'Loen dokumente… ') + ($('hg_ai') && $('hg_ai').checked ? 'Tehisaru koostab ülevaadet (1–3 min).' : '');
     try {
       const files = await Promise.all(fl.map(f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f); })));
       const r = await fetch('/api/hange/ylevaade', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link, text, files, fmt, ai: !!($('hg_ai') && $('hg_ai').checked) }) });
@@ -1945,7 +1947,8 @@ function hangeView(prefill) {
       const name = m ? decodeURIComponent(m[1]) : 'Hanke_ulevaade.' + (fmt === 'xlsx' ? 'xlsx' : 'pdf');
       const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
       a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-      $('hg_st').textContent = 'Valmis: ' + name;
+      const aiSt = r.headers.get('X-RPE-AI');
+      $('hg_st').textContent = 'Valmis: ' + name + ({ ok: ' (tehisaruga)', osaline: ' – tehisaru osaliselt, vaata Kokkuvõte → Märkused', viga: ' – tehisaru viga, tehtud reeglite järgi (vaata Märkused)', valjas: ' (reeglite järgi)' }[aiSt] || '');
     } catch (e) { $('hg_st').textContent = ''; toast('Ülevaadet ei saanud teha: ' + e.message); }
     finally { btn.disabled = false; }
   };
@@ -1977,7 +1980,7 @@ async function importView() {
   // Kiri küsib hanke ülevaadet (registri link + „kohustused / masinad / mida pean teadma“) → otse hanke ülevaatesse
   const hgCheck = () => { const t = $('im_txt').value; $('im_hgq').hidden = !(/riigihanked\.riik\.ee\/\S*procurement\/\d{5,}/i.test(t) && /kohustus|tähtsamad asjad|mida (ma )?pean teadma|masinaid|masinad|tehnikat vaja|ülevaade|too (mulle )?(kõik )?(välja|kokku)|tingimused välja|analüüsi (seda )?hanget/i.test(t)); };
   $('im_txt').addEventListener('input', hgCheck);
-  $('im_hgq_go').onclick = () => { HANGE_PREFILL = $('im_txt').value; location.hash = '#/hange'; };
+  $('im_hgq_go').onclick = () => { HANGE_PREFILL = $('im_txt').value; HANGE_FILES = [...$('im_files').files]; location.hash = '#/hange'; };
   // Tehisaruga loeb tehisaru kõik manused ise (ka joonised ja pildid) – lisateksti kast on siis peidetud valikulise lingi taha
   const aiOn = () => !!($('im_ai') && $('im_ai').checked);
   const hintUpd = () => {
@@ -2094,7 +2097,7 @@ function drawImport() {
   const syncChips = (i, k) => document.querySelectorAll(`[data-pick="${i}"][data-pk="${k}"]`).forEach(b => { const c = G[i].vastuolud[k]; b.classList.toggle('on', String((b.dataset.pv === 'r' ? c.reeglid : c.tehisaru) ?? '') === String(G[i][k] ?? '')); });
   $('im_res').oninput = e => { const d = e.target.dataset; if (d.g !== undefined && d.k === 'kysimused_t') { G[d.g].kysimused = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); return; } if (d.g !== undefined) { G[d.g][d.k] = e.target.type === 'number' ? num(e.target.value) : RPEUI.val(e.target); if (G[d.g].vastuolud && G[d.g].vastuolud[d.k]) syncChips(d.g, d.k); } if (d.fj !== undefined) IMP.files[d.fj].guess = +e.target.value; };
   $('im_res').onclick = e => {
-    if (e.target.id === 'im_hg') { HANGE_PREFILL = IMP.text || IMP.ylevaade.link; location.hash = '#/hange'; return; }
+    if (e.target.id === 'im_hg') { HANGE_PREFILL = IMP.text || IMP.ylevaade.link; HANGE_FILES = $('im_files') ? [...$('im_files').files] : null; location.hash = '#/hange'; return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pick !== undefined) {
       const i = +b.dataset.pick, k = b.dataset.pk, c = G[i].vastuolud[k]; const v = b.dataset.pv === 'r' ? c.reeglid : c.tehisaru;

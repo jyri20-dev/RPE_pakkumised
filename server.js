@@ -20,7 +20,8 @@ const { parseKululoend, fillKululoend, docxText, odfText, xlsxText } = require('
 const { pdfText } = require('./lib/pdf');
 const { xlsText } = require('./lib/xls');
 const hange = require('./lib/hange');
-const { hangeExcel } = require('./lib/hange-excel');
+const { hangeExcel, years: hangeYears } = require('./lib/hange-excel');
+const { aiOverview } = require('./lib/hange-ai');
 const rhrFetch = require('./lib/fetchers/rhr');
 const Hget = require('./lib/fetchers/http');
 const signs = require('./lib/signs');
@@ -305,8 +306,9 @@ async function api(req, res, parts) {
       const r = await rhrFetch.list({ id: m[1], url: link });
       if (r.olek !== 'valmis') return send(res, 502, { error: r.teade || 'Registrist ei saanud andmeid' });
       info = r.info || {};
+      for (const t of r.tekstid || []) files.unshift({ name: t.name, buf: Buffer.from(t.text, 'utf8'), registri: true });
       if (r.teade) teated.push(r.teade);
-      if (r.pakett && !files.length) {
+      if (r.pakett && !files.some(f => !f.registri)) {
         const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rpe-hange-'));
         try {
           const got = await Hget.download(r.pakett.url, tmp, { name: r.pakett.name, maxBytes: 300e6 });
@@ -320,11 +322,16 @@ async function api(req, res, parts) {
     try {
       const docs = hange.readDocs(files);
       S = hange.summarize({ info: Object.assign({ nimi: String(b.nimi || '') }, info), docs, paring: kiri });
-      if (st.ai_key && st.ai_on && b.ai) S.ai = await hange.aiSummary({ key: st.ai_key, model: st.ai_model, extra: hange.aiExtra(S), text: docs.map(d => `### ${d.name}\n${d.text}`).join('\n\n') });
+      if (st.ai_key && st.ai_on && b.ai !== false) {
+        S.ai = await aiOverview({ key: st.ai_key, model: st.ai_model, S, docs, Y: hangeYears(S), cacheDir: path.join(DATA_DIR, 'hange-ai') });
+        if (!S.ai.ok) teated.push('Tehisaru ülevaadet ei saanud (' + S.ai.error + ') – ülevaade on koostatud reeglite järgi.');
+      } else teated.push(st.ai_key && st.ai_on ? 'Tehisaru jäeti välja – ülevaade on koostatud reeglite järgi.' : 'Tehisaru pole seadetes sisse lülitatud – ülevaade on koostatud reeglite järgi (tekstid lühendamata, tõlgendused puuduvad). Täpse ülevaate jaoks lülita sisse Seaded → Tehisaru.');
     } catch (e) { return send(res, 500, { error: 'Dokumentide lugemine ebaõnnestus: ' + e.message }); }
     S.teated = teated;
+    const aiState = S.ai ? (S.ai.ok ? (S.ai.osaline ? 'osaline' : 'ok') : 'viga') : 'valjas';
+    res.setHeader('X-RPE-AI', aiState);
     A('Hanke ülevaade', `${info.viitenumber || ''} ${info.nimi || S.docs.length + ' faili'}`.trim());
-    if (b.fmt === 'json') return send(res, 200, S);
+    if (b.fmt === 'json') { const o = Object.assign({}, S); delete o.allText; return send(res, 200, o); }
     const xl = b.fmt === 'xlsx';
     const fn = ('Hanke_ulevaade_' + (info.viitenumber || '') + '_' + (info.nimi || '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 90).replace(/[\s_.,-]+$/, '') + (xl ? '.xlsx' : '.pdf');
     let out; try { out = xl ? hangeExcel(S) : hange.hangePdf(S); } catch (e) { return send(res, 500, { error: (xl ? 'Exceli' : 'PDF-i') + ' koostamine ebaõnnestus: ' + e.message }); }
@@ -1034,7 +1041,7 @@ async function freePorts() {
 }
 function switchPort(port) {
   return new Promise((resolve, reject) => {
-    const s2 = http.createServer(handler);
+    const s2 = http.createServer(handler); s2.requestTimeout = 10 * 60 * 1000;
     s2.once('error', reject);
     s2.listen(port, () => {
       const old = server; server = s2; const was = currentPort; currentPort = port;
@@ -1068,6 +1075,7 @@ process.on('unhandledRejection', e => console.error(new Date().toISOString(), 'u
 // ---------- port ----------
 let currentPort = PORT;
 let server = http.createServer(handler);
+server.requestTimeout = 10 * 60 * 1000; // hanke ülevaade: registri allalaadimine + tehisaru (2 kõnet) võib võtta mitu minutit
 server.on('error', e => { console.error(new Date().toISOString(), `Porti ${currentPort} ei saa kasutada:`, e.message); process.exit(1); });
 if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) { console.error('Vigane port:', process.env.PORT); process.exit(1); }
 server.listen(PORT, () => console.log(`RPE Pakkumised töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));

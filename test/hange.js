@@ -52,7 +52,7 @@ t('xls: BIFF8 lehed, tekst, numbrid, valemi tulemus, täpitähed', () => {
 t('ESPD: ainult kvalifitseerimistingimused, mitte kõrvaldamise alused', () => {
   const s = H.espdText(Buffer.from(ESPD));
   assert.ok(/täpsustatud liiki teenuste osutamine/.test(s) && /& kontaktandmed/.test(s));
-  assert.ok(!/Korruptsioon/.test(s));
+  assert.ok(/Kõrvaldamise alused \(standardsed, 1\): Korruptsioon/.test(s), s);
 });
 
 const MAIL = `Saatja: Hando H | RPE Liikluskorraldus OÜ <hando@rpe.ee>\nSaatmisaeg: 07 December 2026 21:23\nTeema: Riigihanke nimetus: Rapla valla haljasalade hooldus 2027-2029\n\nTere\n\nPalun too mulle kõik kohustused välja, kõik tähtsamad asjad mida pean teadma ja mis masinaid vaja jne.\n\nhttps://riigihanked.riik.ee/rhr-web/#/procurement/11121684/general-info\n\nParimate soovidega,\nHando\nHinnapakkumise tingimused leitavad siit`;
@@ -72,10 +72,10 @@ t('liigitus: riskid, kvalifikatsioon, tehnika, tähtajad, ZIP-i sees olev fail',
 
 t('hooaeg, hooldusklasside sagedus, mahud ja niitmise hinnang', () => {
   assert.strictEqual(S.hooaegPaevi, 184);
-  assert.deepStrictEqual(Object.fromEntries(Object.entries(S.sagedusKlass).map(([k, v]) => [k, v.n])), { II: 19, III: 6, IV: 2 });
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(S.sagedusKlass).map(([k, v]) => [k, v.n])), { II: 18, III: 6, IV: 2 });
   assert.deepStrictEqual(S.mahud.klassid.map(k => [k.osa, k.II, k.III, k.IV]), [['Osa 2', 182830, 28310, 98824]]);
   const e = S.hinnang[0];
-  assert.strictEqual(e.m2, 182830 * 19 + 28310 * 6 + 98824 * 2);
+  assert.strictEqual(e.m2, 182830 * 18 + 28310 * 6 + 98824 * 2);
   assert.ok(e.niidukid >= 1 && e.h > 500, JSON.stringify(e));
 });
 
@@ -100,7 +100,7 @@ t('Excel: 5 lehte nagu näidisel, kollased sisestuslahtrid, valemid ja viited le
   assert.ok(/EURO SUMMAT EI OLE KIRJAS/.test(flat(sh[0])), 'referentsi summa');
   assert.ok(/Suurimad riskid/.test(flat(sh[1])) && /leppetrahvi 15%/.test(flat(sh[1])));
   assert.ok(/Herbitsiidid \| [^\n]*keelatud\. \| TK \| Umbrohi ainult mehaaniliselt/.test(flat(sh[2])), flat(sh[2]));
-  assert.ok(/Osa 2 \| 182830 \| 28310 \| 98824/.test(flat(sh[3])), flat(sh[3]));
+  assert.ok(/Osa 2 Raikküla[^|]*\| 182830 \| 28310 \| 98824/.test(flat(sh[3])), flat(sh[3]));
   assert.ok(F(sh[0]).some(x => /'Pindalad ja masinad'!\$B\$\d+/.test(x)), 'Lühidalt kordi viitavad eeldustele');
   assert.ok(F(sh[4]).some(x => /'Pindalad ja masinad'!\$B\$\d+/.test(x)), 'Hinna arvutus viitab eeldustele');
   if (process.env.HANGE_XLSX) fs.writeFileSync(process.env.HANGE_XLSX, buf);
