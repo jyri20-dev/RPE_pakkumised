@@ -27,10 +27,13 @@ case "$1" in
     # logi ei kasva lõputult
     [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1000000 ] && mv -f "$LOG" "$LOG.1"
     cd "$APP" || exit 1
-    LOG_FILE="$LOG" PORT="$PORT" DATA_DIR="$VAR/data" nohup "$NODE" server.js >> "$LOG" 2>&1 &
+    PORT_FILE="$VAR/port" UI_CONFIG="$APP/ui/config" LOG_FILE="$LOG" PORT="$PORT" DATA_DIR="$VAR/data" nohup "$NODE" server.js >> "$LOG" 2>&1 &
     echo $! > "$PIDF"
-    sleep 1
-    running || exit 1
+    sleep 2
+    if ! running; then
+      echo "$(date) Käivitus ebaõnnestus – vaata ülal olevat viga (nt port $PORT on kasutusel). Pordi muutmiseks kirjuta uus number faili $VAR/port" >> "$LOG"
+      exit 1
+    fi
     exit 0
     ;;
   stop)

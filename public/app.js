@@ -454,6 +454,28 @@ function drawImport() {
   };
 }
 
+// ---------- port ----------
+async function portCard() {
+  const el = $('portc'); if (!el) return;
+  let d; try { d = await api('port'); } catch (e) { el.innerHTML = '<h2>Port</h2><p class="hint">Pordi infot ei saanud.</p>'; return; }
+  el.innerHTML = `<h2>Port</h2><p class="hint">Rakendus töötab praegu pordil <b>${esc(d.praegune)}</b> (aadress <code>${esc(location.protocol + '//' + location.hostname)}:${esc(d.praegune)}</code>).${d.muudetav ? '' : ' Pordi salvestamine on võimalik ainult NAS-i paketis; Dockeris muuda porti docker-compose.yml failis.'}</p>
+    <p class="hint" style="margin-bottom:6px">Vabad pordid – klõpsa valimiseks:</p>
+    <div class="chips" id="pfree">${d.vabad.map(p => `<button type="button" data-p="${p}">${p}</button>`).join('') || '<span class="hint">Soovitatud pordid on kõik kasutusel – sisesta muu.</span>'}</div>
+    <div class="row" style="margin-top:12px"><input id="pnew" type="number" min="1024" max="65535" placeholder="nt 8590" style="max-width:160px"><button type="button" id="pchk">Kontrolli</button><button type="button" class="pri" id="pset"${d.muudetav ? '' : ' disabled'}>Muuda porti</button><span class="saved" id="pst"></span></div>`;
+  $('pfree').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; $('pnew').value = b.dataset.p; $('pst').textContent = `Port ${b.dataset.p} on vaba.`; };
+  $('pchk').onclick = async () => { const p = num($('pnew').value); if (!p) return; const r = await api('port/kontroll?p=' + p); $('pst').textContent = r.vaba ? `Port ${p} on vaba.` : `Port ${p} on kasutusel või lubamatu (lubatud 1024–65535).`; };
+  $('pset').onclick = async () => {
+    const p = num($('pnew').value); if (!p) { toast('Vali või sisesta port.'); return; }
+    $('pst').textContent = 'Vahetan…';
+    try {
+      await api('port', { method: 'PUT', body: { port: p } });
+      const url = `${location.protocol}//${location.hostname}:${p}/#/seaded`;
+      el.innerHTML = `<h2>Port</h2><p>Port on nüüd <b>${p}</b>. Uus aadress: <a href="${esc(url)}">${esc(url)}</a></p><p class="hint">Suunan ümber… Kui NAS-il on tulemüür, luba seal ka port ${p}. Ka DSM-i menüü ikoon kasutab uut porti pärast DSM-i lehe värskendamist.</p>`;
+      setTimeout(() => { location.href = url; }, 2500);
+    } catch (er) { $('pst').textContent = er.message; }
+  };
+}
+
 // ---------- logi ----------
 async function logView(id) {
   if (saveT) await saveNow();
@@ -531,11 +553,13 @@ async function settingsView() {
     <div class="g" style="margin-top:12px"><label>API võti ${SET.hasAiKey ? '(määratud – jäta tühjaks, et mitte muuta)' : '(puudub)'}<input type="password" name="ai_key" autocomplete="off" placeholder="sk-ant-…"></label>
     <label>Mudel<input name="ai_model" value="${esc(SET.ai_model || 'claude-sonnet-5-5')}"></label></div>
     <div class="row" style="margin-top:12px"><button class="pri">Salvesta</button><button type="button" id="aitest"${SET.hasAiKey ? '' : ' disabled'}>Testi ühendust</button>${SET.hasAiKey ? '<button type="button" class="dang" id="aidel">Eemalda võti</button>' : ''}<span class="saved" id="aist"></span></div></form>
+  <div class="card" id="portc"><h2>Port</h2><p class="hint">Laen…</p></div>
   <form class="card" id="pf"><h2>Parool</h2><p class="hint">${SET.hasPassword ? 'Parool on määratud. Jäta uus tühjaks, et parool eemaldada.' : 'Parool puudub – rakendus on kõigile kohtvõrgus avatud. Soovitav on parool määrata.'}</p>
     <div class="g">${SET.hasPassword ? '<label>Praegune parool<input type="password" name="old" autocomplete="current-password"></label>' : ''}<label>Uus parool<input type="password" name="new" autocomplete="new-password"></label></div>
     <button style="margin-top:12px">Muuda parooli</button></form>
   <div class="card"><h2>Varukoopia</h2><p class="hint">Kõik pakkumised, hinnakiri ja seaded ühe JSON-failina. Andmed on ka NAS-is kaustas, mida Hyper Backup saab varundada.</p><a class="btn" href="/api/varukoopia">Laadi varukoopia alla</a></div></div>`;
   $('sf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const b = Object.fromEntries(f); b.km = num(b.km); b.kehtivus = num(b.kehtivus); SET = await api('seaded', { method: 'PUT', body: b }); toast('Seaded salvestatud.'); };
+  portCard();
   $('af').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); SET = await api('seaded', { method: 'PUT', body: { ai_on: !!f.get('ai_on'), ai_model: f.get('ai_model') || 'claude-sonnet-5-5', ai_key: f.get('ai_key') || '' } }); toast('Tehisaru seaded salvestatud.'); settingsView(); };
   if ($('aitest')) $('aitest').onclick = async () => { $('aist').textContent = 'Testin…'; try { const r = await api('ai-test', { method: 'POST' }); $('aist').textContent = `Töötab (${r.mudel}, ${Math.round(r.ms / 100) / 10} s)`; } catch (er) { $('aist').textContent = 'Viga: ' + er.message; } };
   if ($('aidel')) $('aidel').onclick = async () => { SET = await api('seaded', { method: 'PUT', body: { ai_key_remove: true, ai_on: false } }); toast('Võti eemaldatud.'); settingsView(); };

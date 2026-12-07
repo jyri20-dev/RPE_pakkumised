@@ -244,6 +244,20 @@ async function api(req, res, parts) {
     const a = await aiAnalyse({ key: st.ai_key, model: st.ai_model, text: 'Test: vasta {"paringud":[]}', files: [], prices: [] });
     return send(res, a.ok ? 200 : 502, a.ok ? { ok: true, mudel: a.model, ms: a.ms } : { error: a.error });
   }
+  if (parts[0] === 'port') {
+    if (method === 'GET') {
+      if (parts[1] === 'kontroll') { const p = parseInt(new URL(req.url, 'http://x').searchParams.get('p'), 10); return send(res, 200, { port: p, vaba: p >= 1024 && p <= 65535 ? await portFree(p) : false }); }
+      return send(res, 200, { praegune: currentPort, vabad: await freePorts(), muudetav: !!PORT_FILE });
+    }
+    if (method === 'PUT') {
+      const b = await readBody(req); const p = parseInt(b.port, 10);
+      if (!(p >= 1024 && p <= 65535)) return send(res, 400, { error: 'Port peab olema vahemikus 1024–65535' });
+      if (p === currentPort) return send(res, 200, { port: p });
+      if (!(await portFree(p))) return send(res, 409, { error: `Port ${p} on juba kasutusel` });
+      try { await switchPort(p); } catch (e) { return send(res, 500, { error: 'Porti ei saanud vahetada: ' + e.message }); }
+      return send(res, 200, { port: p, salvestatud: !!PORT_FILE });
+    }
+  }
   if (parts[0] === 'logi') {
     if (parts[1] === 'server') {
       const lf = process.env.LOG_FILE;
@@ -306,7 +320,41 @@ async function api(req, res, parts) {
   return send(res, 404, { error: 'Tundmatu päring' });
 }
 
-const server = http.createServer(async (req, res) => {
+const net = require('net');
+const PORT_FILE = process.env.PORT_FILE || '';
+const UI_CONFIG = process.env.UI_CONFIG || '';
+const PORT_CANDIDATES = [8573, 8574, 8575, 8576, 8580, 8585, 8590, 8600, 8642, 8700, 8800, 9573, 18573, 28573];
+function portFree(port) {
+  return new Promise(resolve => {
+    if (port === currentPort) return resolve(true);
+    const t = net.createServer();
+    t.once('error', () => resolve(false));
+    t.once('listening', () => t.close(() => resolve(true)));
+    t.listen(port, '0.0.0.0');
+  });
+}
+async function freePorts() {
+  const out = [];
+  for (const p of PORT_CANDIDATES) { if (p !== currentPort && await portFree(p)) out.push(p); if (out.length >= 8) break; }
+  return out;
+}
+function switchPort(port) {
+  return new Promise((resolve, reject) => {
+    const s2 = http.createServer(handler);
+    s2.once('error', reject);
+    s2.listen(port, () => {
+      const old = server; server = s2; const was = currentPort; currentPort = port;
+      s2.removeAllListeners('error'); s2.on('error', e => console.error('server error', e));
+      try { if (PORT_FILE) fs.writeFileSync(PORT_FILE, String(port)); } catch (e) { console.error('Pordi faili ei saa kirjutada:', e.message); }
+      try { if (UI_CONFIG && fs.existsSync(UI_CONFIG)) fs.writeFileSync(UI_CONFIG, fs.readFileSync(UI_CONFIG, 'utf8').replace(/"port":\s*"\d+"/, `"port": "${port}"`)); } catch (e) { console.error('DSM menüü linki ei saa uuendada:', e.message); }
+      console.log(new Date().toISOString(), `Port muudetud: ${was} -> ${port}`);
+      setTimeout(() => { old.close(); if (old.closeAllConnections) old.closeAllConnections(); }, 1500);
+      resolve();
+    });
+  });
+}
+
+const handler = async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
     if (u.pathname.startsWith('/api/')) return await api(req, res, u.pathname.slice(5).split('/').filter(Boolean));
@@ -316,7 +364,11 @@ const server = http.createServer(async (req, res) => {
     console.error(new Date().toISOString(), req.method, req.url, e);
     send(res, 500, { error: 'Serveri viga: ' + e.message });
   }
-});
+};
 process.on('uncaughtException', e => console.error(new Date().toISOString(), 'uncaughtException', e));
 process.on('unhandledRejection', e => console.error(new Date().toISOString(), 'unhandledRejection', e));
+// ---------- port ----------
+let currentPort = PORT;
+let server = http.createServer(handler);
+server.on('error', e => { console.error(new Date().toISOString(), `Porti ${currentPort} ei saa kasutada:`, e.message); process.exit(1); });
 server.listen(PORT, () => console.log(`RPE Pakkumised töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));

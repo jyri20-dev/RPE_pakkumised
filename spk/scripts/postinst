@@ -1,2 +1,15 @@
 #!/bin/sh
+# Salvesta valitud port ja uuenda DSM-i menüü linki
+PKG="RPEPakkumised"
+VAR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+DEST="${SYNOPKG_PKGDEST:-/var/packages/$PKG/target}"
+mkdir -p "$VAR"
+PORT=""
+case "$wizard_port" in ''|*[!0-9]*) ;; *) PORT="$wizard_port" ;; esac
+[ -z "$PORT" ] && [ -f "$VAR/port" ] && PORT="$(cat "$VAR/port")"
+[ -z "$PORT" ] && PORT=8573
+echo "$PORT" > "$VAR/port"
+if [ -f "$DEST/ui/config" ]; then
+  sed -i "s/\"port\": *\"[0-9]*\"/\"port\": \"$PORT\"/" "$DEST/ui/config" 2>/dev/null
+fi
 exit 0
