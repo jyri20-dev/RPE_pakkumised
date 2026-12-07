@@ -17,6 +17,7 @@ const SEED = require('./seed.js');
 const { analyse, analyseDoc } = require('./lib/parse');
 const { parseKululoend, fillKululoend, docxText } = require('./lib/office');
 const { pdfText } = require('./lib/pdf');
+const signs = require('./lib/signs');
 const { questions } = require('./lib/questions');
 const { aiAnalyse, mergeAi } = require('./lib/ai');
 const { makeLog } = require('./lib/log');
@@ -142,6 +143,24 @@ async function api(req, res, parts) {
       writeJSON(SETTINGS_FILE, s);
       return send(res, 200, publicSettings());
     }
+  }
+  // Märgiloendur: PDF-skeem (base64) -> märkide tabel; ?xlsx -> Exceli fail tabeli põhjal
+  if (parts[0] === 'margid' && method === 'POST') {
+    const b = await readBody(req);
+    signs.setUserFile(path.join(DATA_DIR, 'margikataloog.json'));
+    if (parts[1] === 'xlsx') {
+      const rows = (Array.isArray(b.rows) ? b.rows : []).map(r => ({ code: String(r.code || ''), name: String(r.name || ''), group: String(r.group || ''), info: String(r.info || ''), count: Number(r.count) || 0 }));
+      const nm = String(b.file || 'skeem').replace(/\.pdf$/i, '').replace(/[^\w.\- ]+/g, '_').slice(0, 60) || 'skeem';
+      res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent('Margid_' + nm + '.xlsx')}`, 'Cache-Control': 'no-store' });
+      return res.end(signs.signsXlsx(rows, { file: String(b.file || '') }));
+    }
+    const buf = Buffer.from(String(b.data || ''), 'base64');
+    if (buf.length < 100 || buf.slice(0, 5).toString() !== '%PDF-') return send(res, 400, { error: 'See pole PDF-fail.' });
+    const runs = []; let text;
+    try { text = pdfText(buf, 300, runs); } catch (e) { return send(res, 400, { error: 'PDF-i lugemine ebaõnnestus: ' + e.message }); }
+    if (!runs.length) return send(res, 200, { rows: [], total: 0, note: 'PDF-ist ei leitud tekstikihti (skaneeritud joonist ei saa lugeda). Vajalik on vektor-PDF, kus märgi tähised on tekstina.' });
+    const r = signs.countSigns(runs);
+    return send(res, 200, { rows: r.rows, total: r.total, legend: r.legendLabels, other: r.otherSizeLabels, pages: r.pages });
   }
   if (parts[0] === 'parsi' && method === 'POST') {
     const b = await readBody(req);

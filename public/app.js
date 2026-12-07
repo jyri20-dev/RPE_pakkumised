@@ -84,11 +84,54 @@ async function route() {
     if (view === 'uus') return await importView();
     if (view === 'logi') return await logView(id);
     if (view === 'hinnakiri') return await pricesView();
+    if (view === 'margid') return await signsView();
     if (view === 'seaded') return await settingsView();
     return await listView();
   } catch (e) { if (e.message !== 'login') app.innerHTML = `<p class="pad">Viga: ${esc(e.message)}</p>`; }
 }
 window.addEventListener('hashchange', route);
+
+
+// ---------- märgiloendaja ----------
+let SG = { rows: [], file: '' };
+async function signsView() {
+  if (saveT) await saveNow();
+  app.innerHTML = `<div class="wrap"><div class="row" style="margin-bottom:16px"><a class="btn" href="#/">← Nimekiri</a><h1 class="sp">Märgiloendaja</h1></div>
+  <div class="card"><h2>Lae üles liikluskorralduse skeem (PDF)</h2><p class="hint">Programm loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a …) ja loendab need kokku. Legend ja tiitliplokk jäetakse välja. Töötab vektor-PDF-iga; skaneeritud joonist ei saa lugeda. Märgi, mille juures tähist pole, ei loeta – kontrolli arvud skeemi vastu ja paranda tabelis.</p>
+    <div class="row"><input type="file" id="sg_file" accept=".pdf,application/pdf" style="max-width:420px"><button class="pri" id="sg_go">Loe märgid</button><span class="saved" id="sg_st"></span></div></div>
+  <div id="sg_res"></div></div>`;
+  $('sg_go').onclick = async () => {
+    const f = $('sg_file').files[0]; if (!f) { toast('Vali PDF-fail.'); return; }
+    $('sg_st').textContent = 'Loen…';
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+    try { const d = await api('margid', { method: 'POST', body: { data } }); SG = { rows: d.rows || [], file: f.name, note: d.note, legend: d.legend, other: d.other, pages: d.pages }; $('sg_st').textContent = ''; drawSigns(); }
+    catch (e) { $('sg_st').textContent = ''; if (e.message !== 'login') toast('Viga: ' + e.message); }
+  };
+  if (SG.rows.length) drawSigns();
+}
+function drawSigns() {
+  const el = $('sg_res'); if (!el) return;
+  const total = () => SG.rows.reduce((s, r) => s + (Number(r.count) || 0), 0);
+  if (!SG.rows.length) { el.innerHTML = `<div class="card"><p>${esc(SG.note || 'Märke ei leitud.')}</p></div>`; return; }
+  el.innerHTML = `<div class="card"><div class="row"><h2 class="sp">${esc(SG.file)} – kokku <span id="sg_tot">${total()}</span> märki</h2><button id="sg_add">+ Rida</button><button id="sg_cp">Kopeeri</button><button class="pri" id="sg_xl">Salvesta Excel</button></div>
+    <p class="hint">${SG.legend ? `Legendist välja jäetud ${SG.legend} tähist. ` : ''}${SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja (nt majanumbrid). ` : ''}Mitu märki ühe tähise all (virnas) loetakse ühena – kontrolli. Kogust, nime ja infot saab muuta.</p>
+    <table id="sg_tb"><thead><tr><th>Märk</th><th>Nimetus</th><th>Rühm</th><th style="width:90px">Kogus</th><th>Info</th><th></th></tr></thead><tbody>${SG.rows.map((r, i) => `<tr data-i="${i}">
+      <td><input data-f="code" value="${esc(r.code)}" style="width:90px"></td><td><input data-f="name" value="${esc(r.name)}"></td><td>${esc(r.group)}</td>
+      <td><input data-f="count" type="number" min="0" value="${esc(r.count)}"></td><td><input data-f="info" value="${esc(r.info)}"></td><td><button class="x" data-del="${i}" title="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>`;
+  const tb = $('sg_tb');
+  tb.oninput = e => { const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.f) return; const r = SG.rows[+tr.dataset.i]; r[e.target.dataset.f] = e.target.dataset.f === 'count' ? num(e.target.value) : e.target.value; r.manual = true; $('sg_tot').textContent = total(); };
+  tb.onclick = e => { const b = e.target.closest('[data-del]'); if (b) { SG.rows.splice(+b.dataset.del, 1); drawSigns(); } };
+  $('sg_add').onclick = () => { SG.rows.push({ code: '', name: '', group: '', info: '', count: 1, manual: true }); drawSigns(); };
+  $('sg_cp').onclick = () => { const t = document.createElement('table'); t.innerHTML = SG.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.count)}</td></tr>`).join(''); t.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(t); copyEl(t); t.remove(); };
+  $('sg_xl').onclick = async () => {
+    try {
+      const r = await fetch('/api/margid/xlsx', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: SG.rows, file: SG.file }), credentials: 'same-origin' });
+      if (!r.ok) throw new Error('Viga ' + r.status);
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = url; a.download = 'Margid_' + SG.file.replace(/\.pdf$/i, '') + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) { toast('Viga: ' + e.message); }
+  };
+}
 
 // ---------- sisselogimine ----------
 function showLogin() {
