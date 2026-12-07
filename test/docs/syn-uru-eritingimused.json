@@ -1,0 +1,22 @@
+{
+ "kind": "doc",
+ "expect": {
+  "rh": null,
+  "nm": "Riigitee nr 19270 Suigu-Tootsi tee km 3,296 asuv Uru (749) silla ja selle pealesõitude remont",
+  "tl": "Transpordiamet",
+  "sulg": null,
+  "ku": null,
+  "la": "Ajutised foorid",
+  "la_lisa": "Eesõigusmärgid",
+  "tee": [
+   "19270"
+  ],
+  "teed": null,
+  "ymbersoit_km": null,
+  "jalakaijad": false,
+  "buss": true,
+  "oo": true,
+  "lk": true
+ },
+ "now": "2026-12-07"
+}

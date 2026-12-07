@@ -1,0 +1,33 @@
+{
+ "groups": [
+  {
+   "rh": "318466",
+   "nm": "Kulli sild",
+   "kl": "Verston Ehitus OÜ",
+   "ki": "Jaan Tamm",
+   "email": "jaan.tamm@verston.ee",
+   "tel": null,
+   "tl": null,
+   "dl": "2026-12-16",
+   "dl_kell": null,
+   "ku": 5,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": "01.03.2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "lahendus",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

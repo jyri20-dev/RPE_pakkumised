@@ -1,0 +1,36 @@
+{
+ "groups": [
+  {
+   "rh": "314455",
+   "nm": "Riigitee nr 4 Tallinn–Pärnu–Ikla km 68,0–71,5 ja Konuvere silla remont",
+   "kl": "Infra Ehitus OÜ",
+   "ki": "Piret Allik",
+   "email": "piret.allik@inframehitus.ee",
+   "tel": "5333 2211",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-14",
+   "dl_kell": null,
+   "ku": 7,
+   "sulg": null,
+   "la": "Ajutised foorid",
+   "la_lisa": null,
+   "tee": [
+    "4"
+   ],
+   "km": "68,0–71,5",
+   "jalakaijad": true,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": "märts 2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "foor",
+    "jalakaijad",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

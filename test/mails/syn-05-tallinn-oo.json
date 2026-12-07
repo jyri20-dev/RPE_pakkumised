@@ -1,0 +1,34 @@
+{
+ "groups": [
+  {
+   "rh": null,
+   "nm": "Pärnu mnt 102 ajutine liikluskorraldus",
+   "kl": "Tallinna Keskkonna- ja Kommunaalamet",
+   "ki": "Liis Kuusk",
+   "email": "liis.kuusk@tallinnlv.ee",
+   "tel": "640 4567",
+   "tl": "Tallinna Keskkonna- ja Kommunaalamet",
+   "dl": "2026-12-11",
+   "dl_kell": null,
+   "ku": 0.1,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": true,
+   "oo": true,
+   "nv": true,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "algus",
+    "oo",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

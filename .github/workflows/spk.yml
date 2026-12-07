@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Testid
-        run: node test/run.js && node test/users.js
+        run: node test/run.js && node test/users.js && node test/office.js && node test/parse.js && node test/offer.js
       - name: Ehita SPK
         run: sh build-spk.sh
       - uses: actions/upload-artifact@v4

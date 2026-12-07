@@ -1,0 +1,65 @@
+{
+ "groups": [
+  {
+   "rh": "318466",
+   "nm": "Kulli silla ümberehitus Veelikse – Vana-Kariste",
+   "kl": null,
+   "ki": null,
+   "email": "a@b.ee",
+   "tel": null,
+   "tl": null,
+   "dl": "2026-12-14",
+   "dl_kell": null,
+   "ku": null,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "kestus",
+    "algus",
+    "lahendus",
+    "lkp"
+   ]
+  },
+  {
+   "rh": "318356",
+   "nm": "Uru silla ja selle pealesõitude remont",
+   "kl": null,
+   "ki": null,
+   "email": "a@b.ee",
+   "tel": null,
+   "tl": null,
+   "dl": "2026-12-14",
+   "dl_kell": null,
+   "ku": null,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "kestus",
+    "algus",
+    "lahendus",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

@@ -1,0 +1,34 @@
+{
+ "groups": [
+  {
+   "rh": "318466",
+   "nm": "Kulli sild",
+   "kl": "Tref AS",
+   "ki": "Mati",
+   "email": "mati@tref.ee",
+   "tel": null,
+   "tl": null,
+   "dl": "2026-12-16",
+   "dl_kell": null,
+   "ku": 5,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "algus",
+    "lahendus",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

@@ -1,0 +1,35 @@
+{
+ "groups": [
+  {
+   "rh": "309871",
+   "nm": "Riigitee nr 11 Tallinna ringtee km 12,4–13,1 kate taastusremont",
+   "kl": "Merko Ehitus Eesti AS",
+   "ki": "Kristjan Saar",
+   "email": "kristjan.saar@merko.ee",
+   "tel": "+372 5123 4567",
+   "tl": "Transpordiamet",
+   "dl": "2027-01-12",
+   "dl_kell": "12:00",
+   "ku": 4,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": [
+    "11"
+   ],
+   "km": "12,4–13,1",
+   "jalakaijad": false,
+   "buss": true,
+   "oo": true,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": "mai 2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "buss",
+    "oo"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

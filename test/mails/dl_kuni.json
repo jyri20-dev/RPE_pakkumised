@@ -1,0 +1,34 @@
+{
+ "groups": [
+  {
+   "rh": "318466",
+   "nm": null,
+   "kl": "Verston Ehitus OÜ",
+   "ki": "Jaan Tamm",
+   "email": "jaan.tamm@verston.ee",
+   "tel": null,
+   "tl": null,
+   "dl": "2026-12-16",
+   "dl_kell": null,
+   "ku": null,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": "01.03.2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "kestus",
+    "lahendus",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

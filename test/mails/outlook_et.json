@@ -1,0 +1,37 @@
+{
+ "groups": [
+  {
+   "rh": "318466",
+   "nm": "Riigimaantee 24180 Veelikse – Vana-Kariste km 7,193 asuv Kulli (664) silla ümberehitus",
+   "kl": "Nordecon AS",
+   "ki": "Mari Maasikas",
+   "email": "mari.maasikas@nordecon.ee",
+   "tel": null,
+   "tl": "Transpordiamet",
+   "dl": "2026-12-16",
+   "dl_kell": "12:00",
+   "ku": 6,
+   "sulg": 4,
+   "la": "Sulgemine ja ümbersõit",
+   "la_lisa": null,
+   "tee": [
+    "24180"
+   ],
+   "km": "7,193",
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "algus",
+    "ymbersoit",
+    "faasid",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

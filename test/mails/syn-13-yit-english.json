@@ -1,0 +1,35 @@
+{
+ "groups": [
+  {
+   "rh": "287766",
+   "nm": "Rail Baltica Ülemiste viadukti ehitus",
+   "kl": "YIT Eesti AS",
+   "ki": "Martin Ojala",
+   "email": "martin.ojala@yit.ee",
+   "tel": "+372 5566 7788",
+   "tl": "Rail Baltic Estonia OÜ",
+   "dl": "2026-12-15",
+   "dl_kell": "14:00",
+   "ku": 14,
+   "sulg": 0.9,
+   "la": "Ajutised foorid",
+   "la_lisa": "Sulgemine ja ümbersõit",
+   "tee": null,
+   "km": null,
+   "jalakaijad": true,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": "juuni 2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "foor",
+    "jalakaijad",
+    "ymbersoit",
+    "talv"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

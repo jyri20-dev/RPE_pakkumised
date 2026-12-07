@@ -58,6 +58,9 @@ docker compose up -d --build
 node server.js          # http://localhost:8573, andmed ./data
 node test/run.js        # e-kirja, märgiloendaja ja Exceli testid
 node test/users.js      # kasutajad, sisselogimine, parooli taastamine (võlts-SMTP)
+node test/office.js     # kululoendi (xlsx) lugemine/täitmine, docx ja pdf tekst (soffice olemasolul ka valemite kontroll)
+node test/parse.js      # päringu lahtilugemise täpsus kuldstandardi vastu (-v erinevused, --update uus piir)
+node test/offer.js      # pakkumise arvutus ja kaaskiri
 sh build-spk.sh         # dist/RPEPakkumised-<versioon>.spk
 ```
 

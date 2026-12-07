@@ -1,0 +1,33 @@
+{
+ "groups": [
+  {
+   "rh": null,
+   "nm": "Jüri aleviku Veski tänava kergliiklustee ehitus",
+   "kl": "Rae Vallavalitsus",
+   "ki": "Margit Ojasaar",
+   "email": "margit.ojasaar@rae.ee",
+   "tel": "+372 605 6789",
+   "tl": "Rae Vallavalitsus",
+   "dl": "2026-12-22",
+   "dl_kell": "16:00",
+   "ku": 5,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": true,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": true,
+   "algus": "01.04.2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "jalakaijad",
+    "reguleerija"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

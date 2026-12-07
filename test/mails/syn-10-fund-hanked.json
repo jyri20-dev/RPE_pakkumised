@@ -1,0 +1,34 @@
+{
+ "groups": [
+  {
+   "rh": "316002",
+   "nm": "Viljandi linna Tallinna tänava (Vaksali–Jakobsoni) rekonstrueerimine",
+   "kl": "Fund Ehitus OÜ",
+   "ki": "Kaido Pärn",
+   "email": "kaido.parn@fundehitus.ee",
+   "tel": "+372 5677 1122",
+   "tl": "Viljandi Linnavalitsus",
+   "dl": "2026-12-16",
+   "dl_kell": "12:00",
+   "ku": 6,
+   "la": "Sulgemine ja ümbersõit",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": true,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "algus",
+    "ymbersoit",
+    "buss",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

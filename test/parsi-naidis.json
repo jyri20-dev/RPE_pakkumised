@@ -1,0 +1,215 @@
+{
+ "groups": [
+  {
+   "rh": "318466",
+   "found": [
+    "Hanke nr 318466"
+   ],
+   "sentences": [],
+   "links": [
+    "https://kaart.delfi.ee?bookmark=da7b01ddc7f1fcaa6918ac228335ee11",
+    "https://riigihanked.riik.ee/rhr-web/#/procurement/11136304/documents?group=B"
+   ],
+   "nm": "Riigimaantee 24180 Veelikse – Vana-Kariste km 7,193 asuv Kulli (664) silla ümberehitus",
+   "kl": "INF Infra OÜ",
+   "ki": "Lauri Lodjak",
+   "email": "Lauri.Lodjak@inf.ee",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-16",
+   "ku": 5,
+   "la": "Sulgemine ja ümbersõit",
+   "sulg": 4,
+   "ymbersoit_km": 17,
+   "kysimused": [
+    "Millal on planeeritud tööde algus? (Talveperiood mõjutab hooldust ja märkide paigaldust.)",
+    "Liiklus on suletud kuni 4 kuud, ehitus kestab kuni 5 kuud – kas ülejäänud ajaks on vaja ainult töömaa tähistust?",
+    "Projekt nõuab jalakäijate ülepääsu kogu ehituse vältel – kes ehitab ajutise ülepääsu (sild/rajatis)? Kas meie pakkumine katab ainult selle tähistuse?",
+    "Kas lõigul liigub ühistransport? Kas bussipeatusi on vaja ajutiselt ümber tõsta ja kes selle kooskõlastab?",
+    "Rida 70102 (Tekstiline juhatusmärk (II klassi kile)): ühik on m², maht 2. Kas hind tuleb anda m² kohta või tükihinnana ning kas see sisaldab poste ja vundamente?",
+    "Kululoendis on 70500a + 70501b kokku 23 tk, aga projektis on „tähispostid koguses 21tk“. Kumba kogust arvestada?",
+    "Kas ümbersõidumarsruut (teed 24181, 24172, 24182) on juba tellijaga kokku lepitud, või tuleb see meil kooskõlastada?"
+   ]
+  },
+  {
+   "rh": "318356",
+   "found": [
+    "Klient pakub välja nii foorid kui ka eesõigusmärgid – kaalu kahte varianti.",
+    "Hanke nr 318356",
+    "Ei leidnud: sulgemise kestus (kuud)"
+   ],
+   "sentences": [
+    "Remondi ajal on silla sulgemine lubatud juhul, kui kasutatakse vahetult silla kõrval ajutist rajatist.",
+    "Ajutise sõiduosa minimaalne gabariit peab olema vähemalt 3,5 m ja ajutise rajatise kandevõime peab võimaldama ühistranspordi liiklust.",
+    "Kõik ajutise rajatisega seotud kooskõlastused hangib töövõtja.",
+    "Kõik ajutiste rajatistega seotud kulutused näidata kuluartikkel 70901 „Ajutine liikluskorraldus“ all.",
+    "Fooridega oleks seda mõistlik lahendada või siis eesõigusmärkidega."
+   ],
+   "links": [
+    "https://maps.app.goo.gl/Vc6iTTdwaFFrv6pX7"
+   ],
+   "nm": "Riigitee nr 19270 Suigu-Tootsi tee km 3,296 asuv Uru (749) silla ja selle pealesõitude remont",
+   "kl": "INF Infra OÜ",
+   "ki": "Lauri Lodjak",
+   "email": "Lauri.Lodjak@inf.ee",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-14",
+   "ku": 3,
+   "la": "Ajutised foorid",
+   "kysimused": [
+    "Millal on planeeritud tööde algus? (Talveperiood mõjutab hooldust ja märkide paigaldust.)",
+    "Kas eelistate foore või eesõigusmärke? Võime esitada mõlemad variandid.",
+    "Kas fooride juures on vaja ka öist valgustust või liikluse reguleerijat tipptundidel?"
+   ]
+  }
+ ],
+ "files": [
+  {
+   "name": "HD IV Kululoend.xlsx",
+   "kind": "kululoend",
+   "bytes": 27458,
+   "fileId": "a1cf9594b365d674",
+   "kl": {
+    "sheet": "KULULOEND",
+    "sheetPath": "xl/worksheets/sheet1.xml",
+    "title": "Kulli silla remondi põhiprojekt",
+    "col": {
+     "art": "A",
+     "nm": "C",
+     "par": "D",
+     "u": "E",
+     "q": "F",
+     "p": "G",
+     "s": "H"
+    },
+    "rows": [
+     {
+      "xr": 61,
+      "art": "70102",
+      "nm": "Tekstiline juhatusmärk (II klassi kile) – 641-\"Halliste jõgi\"",
+      "u": "m2",
+      "q": 2
+     },
+     {
+      "xr": 62,
+      "art": "70401a",
+      "nm": "Ühepoolne põrkepiire (sh üleminekudetailid) – N2W5",
+      "u": "m",
+      "q": 320
+     },
+     {
+      "xr": 63,
+      "art": "70401b",
+      "nm": "Põrkepiire sillal – H2W3, ankurdatud, hmin=1,1 katte pinnast",
+      "u": "m",
+      "q": 56
+     },
+     {
+      "xr": 64,
+      "art": "70405",
+      "nm": "Ankurdav mahaviik – L-12m-3tk, L-4m-1tk",
+      "u": "tk",
+      "q": 4
+     },
+     {
+      "xr": 65,
+      "art": "70500a",
+      "nm": "Tähispost – kollane, piirdel",
+      "u": "tk",
+      "q": 2
+     },
+     {
+      "xr": 66,
+      "art": "70501b",
+      "nm": "Tähispost – kollane, muldesse",
+      "u": "tk",
+      "q": 21
+     },
+     {
+      "xr": 67,
+      "art": "70901",
+      "nm": "Ajutine liikluskorraldus (s.h. infotahvlid ja liikluskorraldusprojekt)",
+      "u": "kogusumma",
+      "q": 1
+     }
+    ],
+    "note": ""
+   },
+   "guess": 0
+  },
+  {
+   "name": "HD_III-1_Teetoode_tehnilise_kirjelduse_eritingimused.docx",
+   "kind": "doc",
+   "bytes": 32311,
+   "doc": {
+    "text": "Hankija nimi: TRANSPORDIAMET\nRiigihanke nimetus:\n„Riigimaantee 24180 Veelikse – Vana-Kariste km 7,193 asuv Kulli (664) silla  ümberehitus “\nTEETÖÖDE TEHNILISE KIRJELDUSE\nERITINGIMUSED\nKULUDE LOEND NR 7: LIIKLUSKORRALDUS- JA OHUTUSVAHENDID 70901 Ajutine liikluskorraldus a. Ümberehituse ajal on silla sulgemine  lubatud maksimaalselt 4 kuud. Kõik liikluse ümbersuunamisega  seotud kooskõlastused hangib töövõtja. Kõik liikluse ümbersuunamisega seotud kulutused näidata kuluartikkel 70901 „Ajutine liikluskorraldus“ all\nLisad: Korraldus",
+    "sulg": 4,
+    "lk": "",
+    "sentences": [
+     "Ümberehituse ajal on silla sulgemine lubatud maksimaalselt 4 kuud.",
+     "Kõik liikluse ümbersuunamisega seotud kooskõlastused hangib töövõtja.",
+     "Kõik liikluse ümbersuunamisega seotud kulutused näidata kuluartikkel 70901 „Ajutine liikluskorraldus“ all"
+    ],
+    "jalakaijad": false,
+    "buss": false,
+    "la": "Sulgemine ja ümbersõit",
+    "rh": "",
+    "nm": "Riigimaantee 24180 Veelikse – Vana-Kariste km 7,193 asuv Kulli (664) silla ümberehitus"
+   },
+   "note": "Loetud 534 märki teksti.",
+   "guess": 0
+  },
+  {
+   "name": "SP2403_PP_TS-3-01_v01_seletuskiri.pdf",
+   "kind": "doc",
+   "bytes": 499661,
+   "doc": {
+    "text": "Kulli silla ümberehituse põhiprojekti koostamine\nSELETUSKIRI 1. ÜLDOSA ...................................................................................................... 3 1.1 Lähteülesanne .............................................................................................. 3 1.2 Eesmärk....................................................................................................... 3 1.3 Kasutatud õigusaktid, standardid ja juhendid .................................................... 3 1.4 Teostatud uuringute loetelu ............................................................................ 4 1.5 Tellija ja projekteerija kontaktandmed ............................................................. 5\nTellija 5\nProjekteerija ......................................................................................................... 5 2. OLEMASOLEVA OLUKORRA KIRJELDUS ........................................................... 5 2.1 Andmed maa omandi kohta ............................................................................ 5 2.2 Piirangud ...................................................................................................... 6 3. PROJEKTLAHENDUS ...................................................................................... 6 3.1 Silla iseloomulikud ehitusjärgselt mõõtmed: ..................................................... 7 3.2 Plaanilahendus .............................................................................................. 8\nAsendiplaani lahendus ............................................................................................ 8\nRistlõike lahendus .................................................................................................. 8\nVertikaallahendus .................................................................................................. 8 3.3 Muldkeha ..................................................................................................... 8\nMuldkeha kirjeldus ................................................................................................. 8\nNõuded aluspinnasele ning tagasitäite tihendustegurile ja filtratsioonimoodulile............ 8 3.4 Katend ......................................................................................................... 9 3.5 Konstruktsioonid ........................................................................................... 9\nPealisehitus .......................................................................................................... 9\nServaprussid ......................................................................................................... 9\nPostid/vaiad .......................................................................................................... 9\nPealesõiduplaadid .................................................................................................10\nHüdroisolatsioon ...................................................................................................10\n\n\nSP2403_PP_TS-3-01_v01_seletuskiri\nKulli silla ümberehituse põhiprojekti koostamine\nStaadium: põhiprojekt\nProjekti nr: SP2403\nKoostaja: Valeri Volkov 01.2024 2 | 17 3.6 Veeviimarid sillal ......................................................................................... 10 3.7 Kindlustustööd ............................................................................................ 10\nSilla koonuste kindlustamine ..................................................................................10\nJõe kaldajoon .......................................................................................................10\nJõe nõlvade kindlustamine .....................................................................................10 3.8 Liikluskorraldus ........................................................................................... 11\nPõrkepiire .............................................................................................",
+    "ymbersoit_km": 17,
+    "lk": "5. Ehitusaegne liikluskorraldus ja ajutine ümbersõit\nTöövõtjal tuleb koostada tööde organiseerimise kava sh ajutine liikluskorraldus ning kooskõlastada see tellijaga. Enne vana silla demonteerimist tuleb lahendada ajutise liikluskorraldusega seotud küsimused. Projektis on ette nähtud liikluse sulgemine ning ümbersõidule suunamine.\nTöövõtja peab tagama jalakäijate ülepääsu kogu ehituse vältel.\nAjutine ümbersõit on kavandatud mööda alternatiivse marsruuti. Ajutine ümbersõit on kavandatud mööda Sarja-Abja-Paluoja (tee nr 24181), Abja-Paluoja Viljandi tee (tee nr 24172), Viljandi tee – Vana-Kariste (tee nr 24182).\nÜmbersõidu pikkus on ca 17 km.\nEhitamise ajal juhinduda Maanteeameti juhisest 2018-009 „Riigiteede ajutine liikluskorraldus, juhend liikluse korraldamiseks riigiteede ehitus- ja korrashoiutöödel“ ning\n\n\nKulli silla ümberehituse põhiprojekti koostamine\nMajandus- ja taristuministri 13.07.2018. a. määrusest nr 43 „Nõuded ajutisele liikluskorraldusele“.\nAjutine ümbersõit:",
+    "sentences": [
+     "Ehitusaegne liikluskorraldus ja ajutine ümbersõit",
+     "Töövõtjal tuleb koostada tööde organiseerimise kava sh ajutine liikluskorraldus ning kooskõlastada see tellijaga.",
+     "Enne vana silla demonteerimist tuleb lahendada ajutise liikluskorraldusega seotud küsimused.",
+     "Projektis on ette nähtud liikluse sulgemine ning ümbersõidule suunamine.",
+     "Töövõtja peab tagama jalakäijate ülepääsu kogu ehituse vältel.",
+     "Ajutine ümbersõit on kavandatud mööda alternatiivse marsruuti.",
+     "Ajutine ümbersõit on kavandatud mööda Sarja-Abja-Paluoja (tee nr 24181), Abja-Paluoja Viljandi tee (tee nr 24172), Viljandi tee – Vana-Kariste (tee nr 24182).",
+     "Ehitamise ajal juhinduda Maanteeameti juhisest 2018-009 „Riigiteede ajutine liikluskorraldus, juhend liikluse korraldamiseks riigiteede ehitus- ja korrashoiutöödel“ ning",
+     "määrusest nr 43 „Nõuded ajutisele liikluskorraldusele“.",
+     "Osa 2: Sildade liikluskoormused: Üldkoormused.",
+     "Teelõigu aasta keskmine ööpäevane liiklussagedus oli teeregistri 2022.",
+     "aasta andmetel 54 autot/ööpäevas (sõidu- ja pakiautod 90%, veoautod ja autobussid 5%, autorongid 5%).",
+     "Samuti tuleb hankida tööde teostamiseks vajalikud load ja kooskõlastused nende puudumisel.",
+     "Rekonstrueerimise käigus suureneb sõidutee gabariit 8 meetrini (põrkepiirete vahe) ning katendite ja piirete gabariidi tagamiseks on ette nähtud muldkeha laiendamine minimaalses mahus.",
+     "Vastavalt tehnilisele kirjeldusele suureneb sõidutee gabariit 8 meetrini.",
+     "Silla kogu laius 12,4m, sõidutee gabariit 8m ja servaprussid 0,6m mõlemal pool.",
+     "Analoogi kasutamine kooskõlastada tellija ja järelevalvega.",
+     "Liiklusohutuse tagamiseks on ette nähtud paigaldada uued tähispostid koguses 21tk.",
+     "Projektiga on ette nähtud paigaldada kaks tekstilist liiklusmärgi 641 (vt.",
+     "Ehitustöövõtjal tuleb koostada ehitustööde organiseerimise kava enne töödega alustamist ning kooskõlastada ehitustehnoloogilised põhimõtted tellijaga.",
+     "Kõik projektlahenduse muudatused kooskõlastada tellijaga ja projekteerijaga.",
+     "Tööde ala tuleb iga tööpäeva lõpus puhastada.",
+     "Tolmu ja pori vähendamiseks tohib silla ehitustööde ehitusplatsil või selle vahetus läheduses tolmavaid puistematerjale (kuiv liiv või kruus) ladustada ainult sellises koguses, mis kasutatakse ära ühe tööpäeva jooksul.",
+     "Kui väljakaevatud materjal on ajutiselt ladustatud murukattele või selle servale, siis pärast tööde lõpetamist tuleb taastada antud murukatte esialgne olukord.",
+     "Ehituse lõpuks peab Töövõtja likvideerima kõik ajutised ehitused ja juurdepääsuteed ning tegema projektis ette nähtud planeerimis-, heakorrastus- ja haljastustööd."
+    ],
+    "teed": [
+     "24181",
+     "24172",
+     "24182"
+    ],
+    "jalakaijad": true,
+    "buss": true,
+    "la": "Sulgemine ja ümbersõit",
+    "rh": "",
+    "nm": "Riigimaantee 24180 Veelikse – Vana-Kariste km 7,193 asuv Kulli (664) silla ümberehituse põhiprojekti koostamine"
+   },
+   "note": "Loetud 34908 märki teksti, leitud liikluskorralduse peatükk.",
+   "guess": 0
+  }
+ ],
+ "ai": {
+  "kasutatud": false
+ },
+ "text": "Parimate soovidega,\nHando Hanschmidt\n \nRPE Liikluskorraldus OÜ\nTel:    (+372) 646 16 16\n \nFrom: INF Infra hanked <[hanked@inf.ee](mailto:hanked@inf.ee)>\nDate: Thursday, 3. December 2026 at 13:25\nTo: Info | RPE Liikluskorraldus OÜ <[info@rpe.ee](mailto:info@rpe.ee)>\nSubject: INF Infra hinnapäring seoses riigihankega 318466 \"Riigimaantee Veelikse – Vana-Kariste km asuv Kulli silla ümberehitus “\n \nTere\n \nINF Infra OÜ on osalemas riigihankel 318466 “Riigimaantee 24180 Veelikse – Vana-Kariste km 7,193 asuv Kulli (664) silla ümberehitus“\n \nSeoses nimetatud projektiga soovime Teie hinnapakkumust LKV töödele.\n \nTellija: Transpordiamet\nObjekti asukoht:  https://kaart.delfi.ee?bookmark=da7b01ddc7f1fcaa6918ac228335ee11 \nEhitustöö teostamise tähtaeg on kuni 5 kuud alates alustamiskorralduses märgitud kuupäevast. \n Hinnapakkumuse vormistamisel võib lähtuda manuses  esitatud kululoendi vormist: ‘’HD IV Kululoend.xlsx“. (Teid puudutavad tööd asuvad kululoendis kollasega väljatoodud ridadel).\nHankija projektdokumentatsiooniga saab tutvuda järgmistel aadressidel:\n\n* Projekt ja alusdokumendid: https://riigihanked.riik.ee/rhr-web/#/procurement/11136304/documents?group=B\n\nSooviksime hinnapakkumust esimesel võimalusel või hiljemalt 16.12.2026. \nKui Te ei ole huvitatud antud hinnapakkumuse koostamisest, siis palun andke sellest teada.\nLugupidamisega,\nLauri Lodjak\nEelarvestaja\n—\nINF Infra OÜ\n[+372 5](tel:+3725113666)2[1 3806](tel:+3725213806)\nLauri.Lodjak[@inf.ee](mailto:Lauri.Lodjak@inf.ee)\n \nParimate soovidega,\nHando Hanschmidt\n \nFrom: INF Infra hanked <[hanked@inf.ee](mailto:hanked@inf.ee)>\nDate: Friday, 4. December 2026 at 13:12\nTo: RPE Liikluskorraldus <[rpelk@rpe.ee](mailto:rpelk@rpe.ee)>\nSubject: Re: INF Infra hinnapäring RH 318356 \"Riigitee nr 19270 Suigu-Tootsi tee km 3,296 asuv Uru silla ja selle pealesõitude remont“\n \nTere\n \nLähtun praegu Hankija nõudest:\nRemondi ajal on silla sulgemine lubatud juhul, kui kasutatakse vahetult silla kõrval ajutist rajatist. Ajutise sõiduosa minimaalne gabariit peab olema vähemalt 3,5 m ja ajutise rajatise kandevõime peab võimaldama ühistranspordi liiklust. Kõik ajutise rajatisega seotud kooskõlastused hangib töövõtja. Kõik ajutiste rajatistega seotud kulutused näidata kuluartikkel 70901 „Ajutine liikluskorraldus“ all.\n \nEhituse aeg 3 kuud.\nFooridega oleks seda mõistlik lahendada või siis eesõigusmärkidega.\n \nLugupidamisega,\n \nLauri Lodjak\nEelarvestaja\n—\nINF Infra OÜ\nLauri.Lodjak[@inf.ee](mailto:Lauri.Lodjak@inf.ee)\n \nFrom: RPE Liikluskorraldus <[rpelk@rpe.ee](mailto:rpelk@rpe.ee)>\nDate: Friday, 4. December 2026 at 06:59\nTo: INF Infra hanked <[hanked@inf.ee](mailto:hanked@inf.ee)>\nSubject: Re: INF Infra hinnapäring RH 318356 \"Riigitee nr 19270 Suigu-Tootsi tee km 3,296 asuv Uru silla ja selle pealesõitude remont“\nTere\n \nKaua seda objekt ehitatakse, kas on vajalik ümbersõit ja kui kauaks? Palun rohkem infot kuidas ehitada plaanis, et teaks pakkumist teha ajutisele korraldusele.\n \nParimate soovidega,\nHando Hanschmidt\n \nFrom: INF Infra hanked <[hanked@inf.ee](mailto:hanked@inf.ee)>\nDate: Thursday, 3. December 2026 at 09:15\nTo: Info | RPE Liikluskorraldus OÜ <[info@rpe.ee](mailto:info@rpe.ee)>\nSubject: INF Infra hinnapäring RH 318356 \"Riigitee nr 19270 Suigu-Tootsi tee km 3,296 asuv Uru silla ja selle pealesõitude remont“\n \nTere\n \nINF Infra OÜ on osalemas riigihankel 318356 Riigitee nr 19270 Suigu-Tootsi tee km 3,296 asuv Uru (749) silla ja selle pealesõitude remont“\n \nSeoses nimetatud projektiga soovime Teie hinnapakkumust LKV töödele.\n \nTellija: Transpordiamet\nObjekti asukoht:  https://maps.app.goo.gl/Vc6iTTdwaFFrv6pX7 \nEhitustöö teostamise tähtaeg on kuni 5 kuud alates alustamiskorralduses märgitud kuupäevast. \nSooviksime hinnapakkumust esimesel võimalusel või hiljemalt 14.12.2026. \nLugupidamisega,\nLauri Lodjak\nEelarvestaja\n—\nINF Infra OÜ\nLauri.Lodjak[@inf.ee](mailto:Lauri.Lodjak@inf.ee)\n"
+}

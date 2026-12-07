@@ -1,0 +1,33 @@
+{
+ "groups": [
+  {
+   "rh": "317223",
+   "nm": "Rail Baltica Pärnu kaubaterminali juurdepääsutee ehitus",
+   "kl": "Nordecon AS",
+   "ki": "Tiina Kask",
+   "email": "hanked@nordecon.ee",
+   "tel": "615 4400",
+   "tl": "Rail Baltic Estonia OÜ",
+   "dl": "2026-12-15",
+   "dl_kell": "11:00",
+   "ku": 11,
+   "sulg": 5,
+   "la": "Sulgemine ja ümbersõit",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "algus",
+    "faasid"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

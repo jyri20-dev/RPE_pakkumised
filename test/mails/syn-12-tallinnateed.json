@@ -1,0 +1,33 @@
+{
+ "groups": [
+  {
+   "rh": null,
+   "nm": "Tartu mnt (Kivimurru tn – linna piir) katte remont",
+   "kl": "Tallinna Teede AS",
+   "ki": "Evelin Rand",
+   "email": "evelin.rand@tallinnateed.ee",
+   "tel": "+372 6 271 100",
+   "tl": "Tallinna Keskkonna- ja Kommunaalamet",
+   "dl": "2026-12-10",
+   "dl_kell": null,
+   "ku": 2,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": true,
+   "nv": true,
+   "reguleerijad": false,
+   "algus": "aprill 2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "lahendus",
+    "oo"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

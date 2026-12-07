@@ -1,0 +1,474 @@
+{
+ "v1_kood_rgb.xlsx": {
+  "sheet": "Kululoend",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 7,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kogusumma",
+    "q": 1,
+    "sec": "7 LIIKLUSKORRALDUS"
+   },
+   {
+    "xr": 8,
+    "art": "70902",
+    "nm": "Ajutised liiklusmärgid",
+    "u": "tk",
+    "q": 12
+   },
+   {
+    "xr": 9,
+    "art": "70903",
+    "nm": "Ajutine teepiire (betoonplokid)",
+    "u": "m",
+    "q": 1250.5
+   }
+  ],
+  "fill": [
+   {
+    "xr": 7,
+    "p": 1500
+   },
+   {
+    "xr": 8,
+    "p": 35.5
+   },
+   {
+    "xr": 9,
+    "text": "ei paku"
+   }
+  ],
+  "expect": {
+   "E7": 1500,
+   "F7": 1500,
+   "E8": 35.5,
+   "F8": 426,
+   "E9": "ei paku",
+   "F10": 1926
+  }
+ },
+ "v2_pos_theme.xlsx": {
+  "sheet": "Hinnatabel",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 7,
+    "art": "7.1",
+    "nm": "Liikluskorraldusprojekt",
+    "u": "kompl",
+    "q": 1
+   },
+   {
+    "xr": 9,
+    "art": "7.3",
+    "nm": "Teekatte märgistus",
+    "u": "m²",
+    "q": 420
+   },
+   {
+    "xr": 11,
+    "art": "7.5",
+    "nm": "Valgustõkked",
+    "u": "tk",
+    "q": 6
+   }
+  ],
+  "fill": [
+   {
+    "xr": 7,
+    "p": 800
+   },
+   {
+    "xr": 9,
+    "p": 2.15
+   },
+   {
+    "xr": 11,
+    "p": 12
+   }
+  ],
+  "expect": {
+   "F7": 800,
+   "F9": 903,
+   "F11": 72,
+   "F12": 1775
+  }
+ },
+ "v3_indexed_merged.xlsx": {
+  "sheet": "Leht1",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "D",
+   "q": "E",
+   "p": "F",
+   "s": "G"
+  },
+  "rows": [
+   {
+    "xr": 3,
+    "art": "70401",
+    "nm": "Põrkepiire – N2W5",
+    "u": "m",
+    "q": 320
+   },
+   {
+    "xr": 4,
+    "art": "70401",
+    "nm": "Põrkepiire sillal – H2W3",
+    "u": "m",
+    "q": 56
+   },
+   {
+    "xr": 6,
+    "art": "70500",
+    "nm": "Tähispost – kollane",
+    "u": "tk",
+    "q": 23
+   }
+  ],
+  "fill": [
+   {
+    "xr": 3,
+    "p": 45
+   },
+   {
+    "xr": 4,
+    "p": 120
+   },
+   {
+    "xr": 6,
+    "p": 18
+   }
+  ],
+  "expect": {
+   "G3": 14400,
+   "G4": 6720,
+   "G6": 414
+  }
+ },
+ "v4_multisheet.xlsx": {
+  "sheet": "LK",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 2,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kogusumma",
+    "q": 1
+   },
+   {
+    "xr": 3,
+    "art": "70902",
+    "nm": "Liiklusmärgid",
+    "u": "tk",
+    "q": 8
+   },
+   {
+    "sheet": "Piirded",
+    "row": 3,
+    "art": "70405",
+    "nm": "Mahaviik",
+    "u": "tk",
+    "q": 2
+   }
+  ],
+  "fill": [
+   {
+    "xr": 2,
+    "p": 1000
+   },
+   {
+    "xr": 3,
+    "p": 20
+   },
+   {
+    "sheet": "Piirded",
+    "row": 3,
+    "p": 300
+   }
+  ],
+  "expect": {
+   "LK!F2": 1000,
+   "LK!F3": 160,
+   "Piirded!E3": 300,
+   "Piirded!F3": 600,
+   "Piirded!E2": null
+  }
+ },
+ "v5_tworow_header.xlsx": {
+  "sheet": "Pakkumus",
+  "col": {
+   "art": "B",
+   "nm": "C",
+   "u": "D",
+   "q": "E",
+   "p": "F",
+   "s": "G"
+  },
+  "rows": [
+   {
+    "xr": 6,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kogusumma",
+    "q": 1
+   },
+   {
+    "xr": 8,
+    "art": "70903",
+    "nm": "Ajutine teekate",
+    "u": "m2",
+    "q": 150
+   }
+  ],
+  "fill": [
+   {
+    "xr": 6,
+    "p": 2500
+   },
+   {
+    "xr": 8,
+    "p": 9.9
+   }
+  ],
+  "expect": {
+   "G6": 2500,
+   "G8": 1485,
+   "G10": 3985
+  }
+ },
+ "v6_shared_formulas.xlsx": {
+  "sheet": "KULULOEND",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "par": "C",
+   "u": "D",
+   "q": "E",
+   "p": "F",
+   "s": "G"
+  },
+  "rows": [
+   {
+    "xr": 2,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kogusumma",
+    "q": 1
+   },
+   {
+    "xr": 3,
+    "art": "70102",
+    "nm": "Tekstiline juhatusmärk – 641",
+    "u": "m2",
+    "q": 2
+   },
+   {
+    "xr": 4,
+    "art": "70405",
+    "nm": "Ankurdav mahaviik – L=12m",
+    "u": "tk",
+    "q": 4
+   }
+  ],
+  "fill": [
+   {
+    "xr": 2,
+    "p": 3000
+   },
+   {
+    "xr": 3,
+    "p": 150
+   },
+   {
+    "xr": 4,
+    "text": "ei paku"
+   }
+  ],
+  "expect": {
+   "G2": 3000,
+   "G3": 300,
+   "G5": 5000,
+   "G6": 300,
+   "G7": 8600
+  }
+ },
+ "v7_pricecol_yellow.xlsx": {
+  "sheet": "Hinnad",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 3,
+    "art": "LK-01",
+    "nm": "Ajutised liiklusmärgid",
+    "u": "tk",
+    "q": 2.5
+   },
+   {
+    "xr": 4,
+    "art": "LK-02",
+    "nm": "Ajutised piirded",
+    "u": "jm",
+    "q": 1218.5
+   },
+   {
+    "xr": 5,
+    "art": "LK-03",
+    "nm": "Valvekaamera",
+    "u": "kuu",
+    "q": 6
+   },
+   {
+    "xr": 6,
+    "art": "LK-04",
+    "nm": "Liiklusreguleerija",
+    "u": "h",
+    "q": 160
+   }
+  ],
+  "fill": [
+   {
+    "xr": 3,
+    "p": 10
+   },
+   {
+    "xr": 4,
+    "p": 2
+   },
+   {
+    "xr": 5,
+    "p": 100
+   },
+   {
+    "xr": 6,
+    "p": 30
+   }
+  ],
+  "expect": {
+   "F3": 25,
+   "F4": 2437,
+   "F5": 600,
+   "F6": 4800,
+   "F7": 7862
+  }
+ },
+ "v8_no_yellow.xlsx": null,
+ "v9_prefixed.xlsx": {
+  "sheet": "Export",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "E",
+   "s": "F"
+  },
+  "rows": [
+   {
+    "xr": 2,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kogusumma",
+    "q": 1
+   },
+   {
+    "xr": 3,
+    "art": "70902",
+    "nm": "Märgid",
+    "u": "tk",
+    "q": 4
+   }
+  ],
+  "fill": [
+   {
+    "xr": 2,
+    "p": 700
+   },
+   {
+    "xr": 3,
+    "p": 25
+   }
+  ],
+  "expect": {
+   "F2": 700,
+   "F3": 100
+  }
+ },
+ "v10_two_price_cols.xlsx": {
+  "sheet": "Eelarve",
+  "col": {
+   "art": "A",
+   "nm": "B",
+   "u": "C",
+   "q": "D",
+   "p": "G",
+   "s": "H"
+  },
+  "rows": [
+   {
+    "xr": 2,
+    "art": "70901",
+    "nm": "Ajutine liikluskorraldus",
+    "u": "kompl",
+    "q": 1
+   },
+   {
+    "xr": 3,
+    "art": "70902",
+    "nm": "Ajutised märgid",
+    "u": "tk",
+    "q": 10
+   }
+  ],
+  "fill": [
+   {
+    "xr": 2,
+    "p": 3500
+   },
+   {
+    "xr": 3,
+    "p": 25
+   }
+  ],
+  "expect": {
+   "E2": 4000,
+   "G2": 3500,
+   "H2": 3500,
+   "H3": 250,
+   "H4": 3750,
+   "F4": 4300
+  }
+ }
+}

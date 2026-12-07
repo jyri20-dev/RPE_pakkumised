@@ -1,0 +1,36 @@
+{
+ "groups": [
+  {
+   "rh": null,
+   "nm": "Tartu mnt 15",
+   "kl": "Ehitusmeister OÜ",
+   "ki": "Siim Rebane",
+   "email": "siim@ehitusmeister.ee",
+   "tel": "5012 3456",
+   "tl": null,
+   "dl": null,
+   "dl_kell": null,
+   "ku": null,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "kestus",
+    "algus",
+    "lahendus",
+    "tahtaeg",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

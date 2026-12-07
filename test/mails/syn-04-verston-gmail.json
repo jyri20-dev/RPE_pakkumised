@@ -1,0 +1,35 @@
+{
+ "groups": [
+  {
+   "rh": "301876",
+   "nm": "Riigitee nr 52 Viljandi–Rõngu km 14,6 asuv Tänassilma silla remont",
+   "kl": "Verston Ehitus OÜ",
+   "ki": "Jaan Tamm",
+   "email": "jaan.tamm@verston.ee",
+   "tel": "+372 5650 7788",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-15",
+   "dl_kell": null,
+   "ku": 5,
+   "sulg": 1.8,
+   "la": "Eesõigusmärgid",
+   "la_lisa": "Sulgemine ja ümbersõit",
+   "tee": [
+    "52"
+   ],
+   "km": "14,6",
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": true,
+   "reguleerijad": false,
+   "algus": "aprill 2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "ymbersoit",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

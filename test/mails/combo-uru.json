@@ -1,0 +1,24 @@
+{
+ "kind": "combo",
+ "file": "../naidis-kiri.txt",
+ "docs": [
+  "../docs/syn-uru-eritingimused.txt"
+ ],
+ "rh": "318356",
+ "groups": [
+  {
+   "rh": "318356",
+   "la": "Ajutised foorid",
+   "la_lisa": "Eesõigusmärgid",
+   "kysimused": [
+    "algus",
+    "variandid",
+    "moodasoit",
+    "foor",
+    "buss",
+    "oo"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

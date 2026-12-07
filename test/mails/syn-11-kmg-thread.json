@@ -1,0 +1,37 @@
+{
+ "groups": [
+  {
+   "rh": "311890",
+   "nm": "Papiniidu silla remont",
+   "kl": "KMG Inseneriehituse AS",
+   "ki": "Sander Kask",
+   "email": "sander.kask@kmg.ee",
+   "tel": "+372 5199 8877",
+   "tl": "Pärnu Linnavalitsus",
+   "dl": "2027-01-08",
+   "dl_kell": null,
+   "ku": 8,
+   "sulg": 3,
+   "la": "Sulgemine ja ümbersõit",
+   "la_lisa": null,
+   "tee": null,
+   "km": null,
+   "jalakaijad": true,
+   "buss": true,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": 2.5,
+   "kysimused": [
+    "algus",
+    "jalakaijad",
+    "buss",
+    "faasid",
+    "lkp",
+    "talv"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

@@ -1,0 +1,34 @@
+{
+ "groups": [
+  {
+   "rh": "318999",
+   "nm": "Riigitee nr 12 Kose–Purila km 1,5–6,2 pindamine",
+   "kl": "Teede Ehitus OÜ",
+   "ki": "Raivo Põld",
+   "email": "raivo@teedeehitus.ee",
+   "tel": "5551 2345",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-14",
+   "dl_kell": null,
+   "ku": 0.5,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": [
+    "12"
+   ],
+   "km": "1,5–6,2",
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": "juuli 2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

@@ -1,0 +1,67 @@
+{
+ "groups": [
+  {
+   "rh": "305512",
+   "nm": "Riigitee nr 15 Tallinn–Rapla–Türi km 45,2–47,8 rekonstrueerimine",
+   "kl": "GRK Eesti AS",
+   "ki": "Andres Mets",
+   "email": "andres.mets@grk.ee",
+   "tel": "+372 5301 2345",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-18",
+   "dl_kell": null,
+   "ku": 6,
+   "sulg": null,
+   "la": "Ajutised foorid",
+   "la_lisa": null,
+   "tee": [
+    "15"
+   ],
+   "km": "45,2–47,8",
+   "jalakaijad": false,
+   "buss": true,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": "aprill 2027",
+   "ymbersoit_km": null,
+   "kysimused": [
+    "foor",
+    "buss",
+    "lkp"
+   ]
+  },
+  {
+   "rh": "305540",
+   "nm": "Riigitee nr 20127 Kohila–Hageri tee km 0,8 truubi asendamine",
+   "kl": "GRK Eesti AS",
+   "ki": "Andres Mets",
+   "email": "andres.mets@grk.ee",
+   "tel": "+372 5301 2345",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-21",
+   "dl_kell": null,
+   "ku": 1,
+   "sulg": 0.3,
+   "la": "Sulgemine ja ümbersõit",
+   "la_lisa": null,
+   "tee": [
+    "20127"
+   ],
+   "km": "0,8",
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": 7,
+   "kysimused": [
+    "algus",
+    "faasid",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

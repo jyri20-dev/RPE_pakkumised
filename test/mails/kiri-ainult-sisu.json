@@ -1,0 +1,37 @@
+{
+ "file": "../kiri-ainult-sisu.txt",
+ "groups": [
+  {
+   "rh": "318466",
+   "nm": "Riigimaantee 24180 Veelikse – Vana-Kariste km 7,193 asuv Kulli (664) silla ümberehitus",
+   "kl": "INF Infra OÜ",
+   "ki": "Lauri Lodjak",
+   "email": "Lauri.Lodjak@inf.ee",
+   "tel": "+372 521 3806",
+   "tl": "Transpordiamet",
+   "dl": "2026-12-16",
+   "dl_kell": null,
+   "ku": 5,
+   "sulg": null,
+   "la": "Töömaa tähistus",
+   "la_lisa": null,
+   "tee": [
+    "24180"
+   ],
+   "km": "7,193",
+   "jalakaijad": false,
+   "buss": false,
+   "oo": false,
+   "nv": false,
+   "reguleerijad": false,
+   "algus": null,
+   "ymbersoit_km": null,
+   "kysimused": [
+    "algus",
+    "lahendus",
+    "lkp"
+   ]
+  }
+ ],
+ "now": "2026-12-07"
+}

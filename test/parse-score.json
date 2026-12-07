@@ -1,0 +1,217 @@
+{
+ "combo.grupid": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "combo.rh": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "combo.la": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "combo.la_lisa": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "combo.kysimused": {
+  "tp": 6,
+  "fp": 0,
+  "fn": 0
+ },
+ "grupid": {
+  "tp": 35,
+  "fp": 0,
+  "fn": 0
+ },
+ "rh": {
+  "tp": 26,
+  "fp": 0,
+  "fn": 0
+ },
+ "nm": {
+  "tp": 33,
+  "fp": 0,
+  "fn": 0
+ },
+ "kl": {
+  "tp": 33,
+  "fp": 0,
+  "fn": 0
+ },
+ "ki": {
+  "tp": 33,
+  "fp": 0,
+  "fn": 0
+ },
+ "email": {
+  "tp": 35,
+  "fp": 0,
+  "fn": 0
+ },
+ "tel": {
+  "tp": 25,
+  "fp": 0,
+  "fn": 0
+ },
+ "tl": {
+  "tp": 28,
+  "fp": 0,
+  "fn": 0
+ },
+ "dl": {
+  "tp": 34,
+  "fp": 0,
+  "fn": 0
+ },
+ "dl_kell": {
+  "tp": 9,
+  "fp": 0,
+  "fn": 0
+ },
+ "ku": {
+  "tp": 29,
+  "fp": 0,
+  "fn": 0
+ },
+ "sulg": {
+  "tp": 10,
+  "fp": 0,
+  "fn": 0
+ },
+ "la": {
+  "tp": 35,
+  "fp": 0,
+  "fn": 0
+ },
+ "la_lisa": {
+  "tp": 3,
+  "fp": 0,
+  "fn": 0
+ },
+ "tee": {
+  "tp": 16,
+  "fp": 0,
+  "fn": 0
+ },
+ "km": {
+  "tp": 16,
+  "fp": 0,
+  "fn": 0
+ },
+ "jalakaijad": {
+  "tp": 8,
+  "fp": 0,
+  "fn": 0
+ },
+ "buss": {
+  "tp": 8,
+  "fp": 0,
+  "fn": 0
+ },
+ "oo": {
+  "tp": 4,
+  "fp": 0,
+  "fn": 0
+ },
+ "nv": {
+  "tp": 3,
+  "fp": 0,
+  "fn": 0
+ },
+ "reguleerijad": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "algus": {
+  "tp": 12,
+  "fp": 0,
+  "fn": 0
+ },
+ "ymbersoit_km": {
+  "tp": 4,
+  "fp": 0,
+  "fn": 0
+ },
+ "kysimused": {
+  "tp": 109,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.rh": {
+  "tp": 0,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.nm": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.tl": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.sulg": {
+  "tp": 0,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.ku": {
+  "tp": 0,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.la": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.la_lisa": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.tee": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.teed": {
+  "tp": 0,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.ymbersoit_km": {
+  "tp": 0,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.jalakaijad": {
+  "tp": 0,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.buss": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.oo": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ },
+ "doc.lk": {
+  "tp": 1,
+  "fp": 0,
+  "fn": 0
+ }
+}
