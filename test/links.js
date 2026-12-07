@@ -290,6 +290,22 @@ Teine: https://pilv.example.ee/s/VanaShare123456 kasutaja: rpe salasõna on "Kal
       assert.strictEqual((await app.call('lingid-seaded', 'GET', undefined, ck)).status, 403);
       assert.ok(!app.out.join('').includes('Tere123'));
     });
+    await t('rakendus: hanke ülevaade registri lingist (JSON, PDF, Excel) ja failidest; õigused', async () => {
+      const link = 'https://riigihanked.riik.ee/rhr-web/#/procurement/11125485/general-info';
+      const j = await app.call('hange/ylevaade', 'POST', { link, fmt: 'json' });
+      assert.strictEqual(j.status, 200, JSON.stringify(j.data).slice(0, 300));
+      assert.deepStrictEqual([j.data.info.viitenumber, j.data.info.maksumus], ['318356', 450000]);
+      assert.ok(j.data.docs.some(d => d.name === 'HD IV Kululoend.xlsx') && j.data.docs.length >= 5, 'dokumendipakett loetud');
+      const pdf = await app.raw('hange/ylevaade', 'POST', { link });
+      assert.strictEqual(pdf.headers.get('content-type'), 'application/pdf');
+      assert.ok(/filename\*=UTF-8''Hanke_ulevaade_318356/.test(pdf.headers.get('content-disposition')));
+      const xl = await app.raw('hange/ylevaade', 'POST', { files: [{ name: 'tk.txt', data: Buffer.from('Töövõtja peab omama tsiviilvastutuskindlustust vähemalt 100 000 euro ulatuses.').toString('base64') }], fmt: 'xlsx' });
+      assert.strictEqual(xl.status, 200); assert.ok(/spreadsheetml/.test(xl.headers.get('content-type')));
+      assert.strictEqual((await app.call('hange/ylevaade', 'POST', { link: 'https://riigihanked.riik.ee/rhr-web/#/x' })).status, 400);
+      assert.strictEqual((await app.call('hange/ylevaade', 'POST', {})).status, 400);
+      const ck = await app.login('mari@rpe.ee', 'salasona123');
+      assert.strictEqual((await app.call('hange/ylevaade', 'POST', { link }, ck)).status, 403);
+    });
   } finally { await app.stop(); F.srv.close(); F2.srv.close(); }
   done('Lingid');
 })();

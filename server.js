@@ -18,6 +18,11 @@ const SEED = require('./seed.js');
 const { analyse, analyseDoc } = require('./lib/parse');
 const { parseKululoend, fillKululoend, docxText, odfText, xlsxText } = require('./lib/office');
 const { pdfText } = require('./lib/pdf');
+const { xlsText } = require('./lib/xls');
+const hange = require('./lib/hange');
+const { hangeExcel } = require('./lib/hange-excel');
+const rhrFetch = require('./lib/fetchers/rhr');
+const Hget = require('./lib/fetchers/http');
 const signs = require('./lib/signs');
 const { buildQuote } = require('./lib/quote');
 const { countBlocks, decodeText } = require('./lib/blocks');
@@ -273,7 +278,7 @@ async function api(req, res, parts) {
   const noRight = () => send(res, 403, { error: 'Sul pole sellele osale ligipääsu – küsi adminilt' });
   // Õigused osade kaupa (admin määrab kasutajate lehel)
   const P0 = parts[0];
-  if (['pakkumised', 'parsi', 'kustutatud'].includes(P0) && !can('pakkumised')) return noRight();
+  if (['pakkumised', 'parsi', 'kustutatud', 'hange'].includes(P0) && !can('pakkumised')) return noRight();
   if ((P0 === 'margid' || (P0 === 'mall' && method === 'GET')) && !can('margid')) return noRight();
   if (P0 === 'tooajad' && !can('tooajad')) return noRight();
   if (P0 === 'hinnakiri' && method === 'GET' && !can('hinnakiri') && !can('pakkumised')) return noRight();
@@ -284,6 +289,46 @@ async function api(req, res, parts) {
   // Outlook (Microsoft 365) postkastist päringu valimine (lib/outlook.js)
   { const r = await outlook.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
   { const r = await lingid.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
+
+  // Hanke ülevaade (PDF): riigihangete registri link ja/või failid → põhiandmed, kohustused, mahud, tehnika, riskid (lib/hange.js)
+  if (parts[0] === 'hange' && parts[1] === 'ylevaade' && method === 'POST') {
+    const b = await readBody(req);
+    const st = readJSON(SETTINGS_FILE, {});
+    const files = []; let info = {}; const teated = [];
+    for (const f of (Array.isArray(b.files) ? b.files : []).slice(0, 40)) if (f && f.name && f.data) files.push({ name: String(f.name).split(/[\\/]/).pop(), buf: Buffer.from(String(f.data), 'base64') });
+    const link = String(b.link || '').trim();
+    if (link) {
+      const m = /procurement\/(\d{5,})/.exec(link);
+      if (!m) return send(res, 400, { error: 'Lingist ei leitud hanke numbrit – kopeeri link riigihangete registrist (…/#/procurement/<number>/…).' });
+      const r = await rhrFetch.list({ id: m[1], url: link });
+      if (r.olek !== 'valmis') return send(res, 502, { error: r.teade || 'Registrist ei saanud andmeid' });
+      info = r.info || {};
+      if (r.teade) teated.push(r.teade);
+      if (r.pakett && !files.length) {
+        const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rpe-hange-'));
+        try {
+          const got = await Hget.download(r.pakett.url, tmp, { name: r.pakett.name, maxBytes: 300e6 });
+          files.push({ name: got.name, buf: fs.readFileSync(got.file) });
+        } catch (e) { teated.push('Dokumendipaketti ei saanud alla laadida (' + Hget.netMsg(e) + ') – lisa failid käsitsi.'); }
+        finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+      }
+    }
+    if (!files.length && !info.nimi) return send(res, 400, { error: 'Lisa hanke link või dokumendid.' });
+    let S;
+    try {
+      const docs = hange.readDocs(files);
+      S = hange.summarize({ info: Object.assign({ nimi: String(b.nimi || '') }, info), docs });
+      if (st.ai_key && st.ai_on && b.ai) S.ai = await hange.aiSummary({ key: st.ai_key, model: st.ai_model, text: docs.map(d => `### ${d.name}\n${d.text}`).join('\n\n') });
+    } catch (e) { return send(res, 500, { error: 'Dokumentide lugemine ebaõnnestus: ' + e.message }); }
+    S.teated = teated;
+    A('Hanke ülevaade', `${info.viitenumber || ''} ${info.nimi || S.docs.length + ' faili'}`.trim());
+    if (b.fmt === 'json') return send(res, 200, S);
+    const xl = b.fmt === 'xlsx';
+    const fn = ('Hanke_ulevaade_' + (info.viitenumber || '') + '_' + (info.nimi || '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').replace(/_+$/, '').slice(0, 90) + (xl ? '.xlsx' : '.pdf');
+    let out; try { out = xl ? hangeExcel(S) : hange.hangePdf(S); } catch (e) { return send(res, 500, { error: (xl ? 'Exceli' : 'PDF-i') + ' koostamine ebaõnnestus: ' + e.message }); }
+    res.setHeader('Content-Disposition', `attachment; filename="${fn.replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fn)}`);
+    return send(res, 200, out, xl ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf');
+  }
 
   if (parts[0] === 'mina' && method === 'PUT') {
     const b = await readBody(req); const ch = {};
@@ -584,7 +629,7 @@ async function api(req, res, parts) {
     const groups = step('E-kirja lahtilugemine', () => analyse(text, { ownDomain: st.domeen || 'rpe.ee' })) || [{ rh: '', found: ['E-kirja lugemine ebaõnnestus'], sentences: [], links: [], la: 'Töömaa tähistus' }];
     const files = [];
     // Sisendfailid; ZIP-manused (nt riigihanke dokumentide pakk) pakitakse lahti ja iga sobiv fail loetakse eraldi
-    const READABLE = /\.(xlsx|xlsm|docx|odt|ods|pdf|txt|md|csv|dxf|dwg|png|jpe?g|webp)$/i;
+    const READABLE = /\.(xlsx|xlsm|xls|docx|odt|ods|pdf|txt|md|csv|dxf|dwg|png|jpe?g|webp)$/i;
     const inputs = [];
     const maxInputBytes = 120e6;
     let inputBytes = 0;
@@ -638,6 +683,7 @@ async function api(req, res, parts) {
         } else if (ext === '.docx' && ole) r.note = 'Wordi fail on parooliga kaitstud või vanas .doc vormingus – salvesta .docx-ina.';
         else if (ext === '.docx') Object.assign(r, { kind: 'doc', doc: analyseDoc(docxText(buf)) });
         else if (ext === '.odt' || ext === '.ods') Object.assign(r, { kind: 'doc', doc: analyseDoc(odfText(buf)) });
+        else if (ext === '.xls' && ole) Object.assign(r, { kind: 'doc', doc: analyseDoc(xlsText(buf)), note: 'Vana Exceli vorming (.xls) – loetud tekstina. Kollaste ridade hindade täitmiseks salvesta .xlsx-ina.' });
         else if (ext === '.pdf') {
           const drawing = /asendiplaan|märgiskeem|liikluskorralduse[-_ ]?skeem|ümbersõidu[-_ ]?skeem/i.test(name);
           const runs = drawing ? [] : null;

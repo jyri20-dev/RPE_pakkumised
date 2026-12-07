@@ -61,7 +61,7 @@ const can = m => !!(ME && (ME.roll === 'admin' || (ME.oigused || []).includes(m)
 const extCtx = () => ({ api, toast, esc, $, app, me: ME, smtpOk: !!SET.smtpOk }); // ext.js vaadetele
 // Ülemine menüü = osad; iga osa all oma alamvahekaardid
 const SECTIONS = {
-  pak: { t: 'Pakkumised', tabs: [['#/', 'Nimekiri', () => can('pakkumised')], ['#/uus', 'Uus päringust', () => can('pakkumised')], ['#/kliendid', 'Kliendid', () => can('pakkumised')], ['#/statistika', 'Statistika', () => can('pakkumised')], ['#/hinnakiri', 'Hinnakiri', () => can('hinnakiri') || can('pakkumised')], ['#/pseaded', 'Kaaskirja seaded', () => isAdmin()]] },
+  pak: { t: 'Pakkumised', tabs: [['#/', 'Nimekiri', () => can('pakkumised')], ['#/uus', 'Uus päringust', () => can('pakkumised')], ['#/hange', 'Hanke ülevaade', () => can('pakkumised')], ['#/kliendid', 'Kliendid', () => can('pakkumised')], ['#/statistika', 'Statistika', () => can('pakkumised')], ['#/hinnakiri', 'Hinnakiri', () => can('hinnakiri') || can('pakkumised')], ['#/pseaded', 'Kaaskirja seaded', () => isAdmin()]] },
   mar: { t: 'Märgiloend', tabs: [['#/margid', 'Skeemi lugemine', () => can('margid')], ['#/mall', 'Exceli mall', () => isAdmin()]] },
   too: { t: 'Tööajad', tabs: [['#/tooajad', 'Kuu ülevaade', () => can('tooajad')], ['#/tooajad/import', 'Impordi WhatsAppist', () => can('tooajad')], ['#/tooajad/nimed', 'Seo töötajate nimed', () => can('tooajad')], ['#/tooajad/reeglid', 'Reeglid', () => isAdmin()], ['#/tooajad/telegram', 'Telegram', () => isAdmin()]] },
   set: { t: 'Seaded', tabs: [['#/seaded', 'Ülevaade', () => isAdmin()], ['#/haldus', 'Rakenduse seisund', () => isAdmin()], ['#/kasutajad', 'Kasutajad', () => isAdmin()], ['#/seaded/epost', 'E-post', () => isAdmin()], ['#/seaded/paringud', 'Sissetulevad päringud', () => isAdmin()], ['#/seaded/teavitused', 'Teavitused', () => isAdmin()], ['#/seaded/ai', 'Tehisaru', () => isAdmin()], ['#/seaded/susteem', 'Varukoopiad ja uuendused', () => isAdmin()], ['#/logi', 'Logid', () => can('logi')]] }
@@ -147,7 +147,7 @@ async function routeOnce() {
   const [view, id, part] = h.split('/');
   app.oninput = app.onchange = app.onclick = null;
   // vaated, kuhu kasutajal pole õigust → esimene lubatud vaade
-  const need = { p: 'pakkumised', uus: 'pakkumised', '': 'pakkumised', list: 'pakkumised', kliendid: 'pakkumised', statistika: 'pakkumised', logi: 'logi', margid: 'margid', tooajad: 'tooajad' }[view || ''];
+  const need = { p: 'pakkumised', uus: 'pakkumised', hange: 'pakkumised', '': 'pakkumised', list: 'pakkumised', kliendid: 'pakkumised', statistika: 'pakkumised', logi: 'logi', margid: 'margid', tooajad: 'tooajad' }[view || ''];
   const admOnly = ['seaded', 'kasutajad', 'pseaded', 'mall', 'haldus'].includes(view);
   if (view === 'hinnakiri' && ME && !can('hinnakiri') && !can('pakkumised')) { location.hash = '#/' + firstView(); return; }
   if (ME && ((need && !can(need)) || (admOnly && !isAdmin()))) { const f = firstView(); if ((f || '') !== (view || '')) { location.hash = '#/' + f; return; } }
@@ -163,6 +163,7 @@ async function routeOnce() {
     if (view === 'pseaded') return await offerSettingsView();
     if (view === 'mall') return await mallView();
     if (view === 'uus') return await importView();
+    if (view === 'hange') return hangeView();
     if (view === 'logi') return await logView(id);
     if (view === 'hinnakiri') return await pricesView();
     if (view === 'kliendid') return await clientsView(id);
@@ -1916,6 +1917,38 @@ async function createBlankOffer(button) {
     button.disabled = false;
   }
 }
+// Hanke ülevaade: riigihangete registri link ja/või dokumendid → PDF või Excel (kohustused, mahud, tehnika, riskid, hinnaarvutus)
+function hangeView() {
+  app.innerHTML = `<div class="wrap"><div class="phead"><h1>Hanke ülevaade</h1></div>
+  <p class="hint lead">Kleebi riigihangete registri link või lisa hanke dokumendid. Rakendus loeb kõik failid (docx, pdf, xls, xlsx, odt, ZIP, hankepass) ja koostab ülevaate: tähtajad, kvalifikatsioon ja referentsid, kohustused, mahud ja sagedused, tehnika, raha ja riskid. Excelis on ka mahtude, masinate ja hinna arvutus.</p>
+  <div class="card"><label>Riigihangete registri link<input id="hg_link" placeholder="https://riigihanked.riik.ee/rhr-web/#/procurement/…/general-info" autocomplete="off"></label>
+    <div class="drop" id="hg_drop" style="margin-top:12px"><input type="file" id="hg_files" multiple accept=".zip,.docx,.pdf,.xls,.xlsx,.xlsm,.odt,.ods,.xml,.txt" aria-label="Hanke dokumendid"><p class="hint" style="margin:8px 0 0">või lohista hanke dokumendid / registrist alla laaditud ZIP siia (kui lisad failid, kasutatakse lingist ainult hanke andmeid)</p></div>
+    <div class="row" style="margin-top:14px;gap:10px;flex-wrap:wrap"><button class="pri" id="hg_pdf">Laadi PDF</button><button id="hg_xls">Laadi Excel</button>${SET.hasAiKey && SET.ai_on ? '<label class="ck"><input type="checkbox" id="hg_ai">Lisa tehisaru kokkuvõte ja tehnikasoovitus</label>' : ''}<span class="saved" id="hg_st" role="status" aria-live="polite"></span></div>
+    <p class="hint">Ülevaade on koostatud dokumentide tekstist reeglite järgi – kontrolli olulised tingimused alati originaalist. Masinate arv ja niitmise maht on hinnang (eeldusi saab Excelis muuta).</p></div></div>`;
+  const dz = $('hg_drop');
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
+  dz.ondragleave = () => dz.classList.remove('over');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) $('hg_files').files = e.dataTransfer.files; };
+  const go = async (fmt, btn) => {
+    const link = $('hg_link').value.trim(), fl = [...$('hg_files').files];
+    if (!link && !fl.length) { toast('Lisa hanke link või dokumendid.'); return; }
+    btn.disabled = true; $('hg_st').textContent = link && !fl.length ? 'Loen registrist ja laen dokumente…' : 'Loen dokumente…';
+    try {
+      const files = await Promise.all(fl.map(f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f); })));
+      const r = await fetch('/api/hange/ylevaade', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link, files, fmt, ai: !!($('hg_ai') && $('hg_ai').checked) }) });
+      if (r.status === 401) { showLogin(); return; }
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Viga ' + r.status)); }
+      const cd = r.headers.get('Content-Disposition') || ''; const m = /filename\*=UTF-8''([^;]+)/.exec(cd);
+      const name = m ? decodeURIComponent(m[1]) : 'Hanke_ulevaade.' + (fmt === 'xlsx' ? 'xlsx' : 'pdf');
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      $('hg_st').textContent = 'Valmis: ' + name;
+    } catch (e) { $('hg_st').textContent = ''; toast('Ülevaadet ei saanud teha: ' + e.message); }
+    finally { btn.disabled = false; }
+  };
+  $('hg_pdf').onclick = () => go('pdf', $('hg_pdf'));
+  $('hg_xls').onclick = () => go('xlsx', $('hg_xls'));
+}
 async function importView() {
   if (saveT) await saveNow();
   app.innerHTML = `<div class="wrap request-import"><div class="phead"><h1>Uus pakkumine päringust</h1><button type="button" id="im_blank">Loo tühi mustand</button><a class="btn" href="#/abi/pakkumine">Abi</a></div>
@@ -1923,7 +1956,7 @@ async function importView() {
   <div class="card request-source"><h2><span class="stepn">1</span>Lisa päringu tekst või fail</h2><p class="hint">Kleebi siia kogu kirjavahetus või vali allpool päringu failid. Võid kasutada mõlemat.</p>
     <textarea id="im_txt" rows="10" aria-label="Päringu e-kiri" placeholder="Kleebi päringu tekst siia"></textarea>
     <h3 class="request-files-title">E-kiri ja manused</h3>
-    <div class="drop" id="im_drop"><input type="file" id="im_files" multiple accept=".xlsx,.xlsm,.docx,.odt,.ods,.txt,.pdf,.dxf,.dwg,.zip,.png,.jpg,.jpeg,.webp,.eml,.msg" aria-label="Päringu e-kiri ja manused"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
+    <div class="drop" id="im_drop"><input type="file" id="im_files" multiple accept=".xlsx,.xlsm,.xls,.docx,.odt,.ods,.txt,.pdf,.dxf,.dwg,.zip,.png,.jpg,.jpeg,.webp,.eml,.msg" aria-label="Päringu e-kiri ja manused"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
     <details class="upload-guide"><summary>Milliseid faile saab lugeda?</summary><p class="hint" id="im_hint"></p>
       <p class="hint">Ajutiste märkide koguste jaoks lisa ehitusaegne märgiskeem või plokkide loend. Püsiv asendiplaan ja ümbersõidu marsruut näitavad eri asju.</p></details>
     <div id="im_extra_w"><details id="im_extra_d" class="upload-guide"><summary>Lisa märkus (valikuline)</summary><label style="margin-top:8px">Lisatekst (nt joonise märkused või muu info)<textarea id="im_extra" rows="3"></textarea></label></details></div></div>

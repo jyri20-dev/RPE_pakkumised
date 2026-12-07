@@ -13,6 +13,10 @@ Ajutiste märkide kinnitamiseks kasuta ehitusaegset skeemi või kontrollitud loe
 
 Kaardiotsing vajab võrguühendust. Tark Tee arvutab marsruudi päringu ajal kehtivate kaardiandmete järgi. Oma OSRM-i aadressi saab seadistada keskkonnamuutujaga `RPE_OSRM_URL`. Kontrolli pakkumise jaoks kavandatud ligipääsu algselt projekti- või kaardilingilt.
 
+## Hanke ülevaade
+
+Menüü **Pakkumised → Hanke ülevaade**: kleebi riigihangete registri link (rakendus laeb hanke andmed ja dokumendipaketi ise) või lisa dokumendid (ZIP, docx, pdf, xls, xlsx, odt, hankepass XML). Tulemus on PDF või Excel: põhiandmed, tähtajad, kvalifikatsioon ja referentsid, kohustused teemade kaupa, sagedused, mahud, tehnika nõuded, raha ja riskid ning küsimused hankijale. Kui dokumentides on pindalad hooldusklassiti ja niitmise sagedus, arvutatakse niitmise maht, töötunnid ja niidukite arv (hinnang, eeldusi saab Excelis muuta) ning Exceli „Hinna arvutus“ leht. Tehisaru sisse lülitamisel lisandub lühikokkuvõte ja tehnikasoovitus.
+
 ## Mida see teeb
 
 1. **Uus pakkumine päringust.** Kleebi Outlookist kogu kirjavahetus ja lisa manused. Rakendus leiab neist:
@@ -23,7 +27,7 @@ Kaardiotsing vajab võrguühendust. Tark Tee arvutab marsruudi päringu ajal keh
 
    Kui ühes kirjavahetuses on mitu hanget, tehakse igaühe jaoks eraldi pakkumine.
 2. **Kliendi kululoend (.xlsx).** Kollasega märgitud read loetakse pakkumise ridadeks. Kui kollaseid lahtreid pole (peatöövõtja koondkululoend), võetakse liikluskorralduse peatüki read ja 70xxx artiklid. Hiljem saad sama faili alla laadida nii, et ühikhinnad ja maksumused on sisse kirjutatud.
-3. **Word (.docx), OpenDocument (.odt, .ods), PDF ja .txt** loetakse tekstina. Neist leitakse näiteks sulgemise kestus, ümbersõidu pikkus ja teed, jalakäijate ja ühistranspordi nõuded ning liikluskorralduse peatükk. DXF-ist loetakse plokke ja tekste. Toetatud DWG-failidest loetakse plokke ja tekste otse. Skaneeringuid ja pilte loeb valikuline tehisaru.
+3. **Word (.docx), OpenDocument (.odt, .ods), vana Excel (.xls), PDF ja .txt** loetakse tekstina. Neist leitakse näiteks sulgemise kestus, ümbersõidu pikkus ja teed, jalakäijate ja ühistranspordi nõuded ning liikluskorralduse peatükk. DXF-ist loetakse plokke ja tekste. Toetatud DWG-failidest loetakse plokke ja tekste otse. Skaneeringuid ja pilte loeb valikuline tehisaru.
 4. **Küsimused kliendile.** Küsimused koostatakse puuduva info ja vastuolude põhjal. Näiteks kui kululoendis on tähiseid 23 tk ja projektis 21 tk, tehakse selle kohta küsimus. Küsimuste kirja saab Outlooki kleepida.
 5. **Logi.** Iga analüüs salvestatakse: näha on etapid, loetud failid, leitud ja puuduv info ning vead. „Kopeeri logi“ annab teksti, mida saab edasi saata. Logi lehel on ka serveri logi.
 6. **Tehisaru (valikuline).** Kui lisad seadetes Anthropic API võtme, loeb Claude kirja ja kõik manused läbi (PDF-id saadetakse otse). Seejärel täidab ta väljad, soovitab vahendid ja koostab küsimused. Võti on ainult NAS-is. Kui tehisaru analüüs ebaõnnestub, kasutatakse reegleid.
@@ -96,6 +100,7 @@ docker compose up -d --build
 node server.js          # http://localhost:8573, andmed ./data
 node test/run.js        # e-kirja, märgiloendaja ja Exceli testid
 node test/users.js      # kasutajad, sisselogimine, parooli taastamine (võlts-SMTP)
+node test/hange.js      # hanke ülevaade: .xls, hankepass, liigitus, mahud, PDF ja Excel
 node test/office.js     # kululoendi (xlsx) lugemine/täitmine, docx ja pdf tekst (soffice olemasolul ka valemite kontroll)
 node test/parse.js      # päringu lahtilugemise täpsus kuldstandardi vastu (-v erinevused, --update uus piir)
 node test/offer.js      # pakkumise arvutus ja kaaskiri
