@@ -245,4 +245,12 @@ t('Saatmise kontroll leiab puuduva kataloogihinna ja nulliga üle kirjutatud ren
   c.kl_rows[0].on = false;
   assert.ok(!RC.draftChecks(c, RC.calc(c, partial), partial).some(w => w.k === 'price' || w.k === 'skeem'));
 });
+t('C2: kululoendi rida – teadlik 0 € ei võta hinnakirjast (p0)', () => {
+  const pr = prices.concat([{ id: 'pm', nm: 'Püsimärk', k: 'tk', p: 95 }]);
+  const c = { ku: 1, km: 0, ph: 0, dh: 0, hk: 0, br: 1, kk: 70, it: 0, mk: 0, rent: [], kl_rows: [
+    { on: true, art: '70107', q: 4, u: 'tk', p: 0, pid: 'pm' }, { on: true, art: '70107', q: 4, u: 'tk', p: 0, pid: 'pm', p0: true }] };
+  const r = RC.calc(c, pr);
+  assert.strictEqual(r.rows[0].pp, 95, 'hind puudub → hinnakiri');
+  assert.strictEqual(r.rows[1].pp, 0, 'käsitsi 0 jääb 0'); assert.ok(!r.rows[1].zero, 'teadlik 0 ei ole hoiatus');
+});
 console.log(`Pakkumise testid OK (${n})`);

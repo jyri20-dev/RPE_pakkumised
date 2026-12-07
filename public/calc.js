@@ -63,9 +63,10 @@
     const rows = kl.map(r => {
       const q0 = num(r.q) || 0; const q = r.auto && q0 <= 0 ? 1 : q0;
       // käsitsi hind; kui puudub, hinnakirja vaste (ka hiljem lisatud hind jõuab vanadesse pakkumistesse)
-      const own = num(r.p) || (r.auto ? 0 : r.pid ? pp(r.pid) : num((matchPrice(r, prices) || {}).p));
+      // p0 = kasutaja sisestas teadlikult 0 € (nt tellija enda rida) – siis hinnakirjast ei võeta
+      const own = r.p0 ? 0 : num(r.p) || (r.auto ? 0 : r.pid ? pp(r.pid) : num((matchPrice(r, prices) || {}).p));
       const p = r2(r.auto ? lk / q : own); const s = r.on ? r2(p * q) : 0; tot += s;
-      return Object.assign({}, r, { pp: p, s, zero: !!(r.on && !r.auto && !p) });
+      return Object.assign({}, r, { pp: p, s, zero: !!(r.on && !r.auto && !p && !r.p0) });
     });
     return { rent, transport, labour, once, lisa, mk, lk, ext, callout, visitCost, monthRent, monthMaint, visits, trips, crewTrips, drive, tripH, travelH, workH, hb, et, rows, tot: r2(tot) };
   }

@@ -22,8 +22,8 @@ Kaardiotsing vajab võrguühendust. Tark Tee arvutab marsruudi päringu ajal keh
    - liikluskorralduse kohta käivad olulised laused ja lingid.
 
    Kui ühes kirjavahetuses on mitu hanget, tehakse igaühe jaoks eraldi pakkumine.
-2. **Kliendi kululoend (.xlsx).** Kollasega märgitud read loetakse pakkumise ridadeks. Hiljem saad sama faili alla laadida nii, et ühikhinnad ja maksumused on sisse kirjutatud.
-3. **Word (.docx), PDF ja .txt** loetakse tekstina. Neist leitakse näiteks sulgemise kestus, ümbersõidu pikkus ja teed, jalakäijate ja ühistranspordi nõuded ning liikluskorralduse peatükk. DXF-ist loetakse plokke ja tekste. Toetatud DWG-failidest loetakse plokke ja tekste otse. Skaneeringuid ja pilte loeb valikuline tehisaru.
+2. **Kliendi kululoend (.xlsx).** Kollasega märgitud read loetakse pakkumise ridadeks. Kui kollaseid lahtreid pole (peatöövõtja koondkululoend), võetakse liikluskorralduse peatüki read ja 70xxx artiklid. Hiljem saad sama faili alla laadida nii, et ühikhinnad ja maksumused on sisse kirjutatud.
+3. **Word (.docx), OpenDocument (.odt, .ods), PDF ja .txt** loetakse tekstina. Neist leitakse näiteks sulgemise kestus, ümbersõidu pikkus ja teed, jalakäijate ja ühistranspordi nõuded ning liikluskorralduse peatükk. DXF-ist loetakse plokke ja tekste. Toetatud DWG-failidest loetakse plokke ja tekste otse. Skaneeringuid ja pilte loeb valikuline tehisaru.
 4. **Küsimused kliendile.** Küsimused koostatakse puuduva info ja vastuolude põhjal. Näiteks kui kululoendis on tähiseid 23 tk ja projektis 21 tk, tehakse selle kohta küsimus. Küsimuste kirja saab Outlooki kleepida.
 5. **Logi.** Iga analüüs salvestatakse: näha on etapid, loetud failid, leitud ja puuduv info ning vead. „Kopeeri logi“ annab teksti, mida saab edasi saata. Logi lehel on ka serveri logi.
 6. **Tehisaru (valikuline).** Kui lisad seadetes Anthropic API võtme, loeb Claude kirja ja kõik manused läbi (PDF-id saadetakse otse). Seejärel täidab ta väljad, soovitab vahendid ja koostab küsimused. Võti on ainult NAS-is. Kui tehisaru analüüs ebaõnnestub, kasutatakse reegleid.

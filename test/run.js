@@ -112,5 +112,11 @@ assert.ok(sh.some(x => x[0] === 'Mart Kask' && x[2] === '2026-12-04' && x[3] ===
   assert.ok(cad.dxfText(b).includes('Tallinna Strateegiakeskus'), 'DXF tekst');
   assert.strictEqual(cad.cleanText('{\\fArial|b0;\\H2.5;Tulika tn}\\PLiiklus'), 'Tulika tn Liiklus');
   assert.ok(cad.isDwg(Buffer.from('AC1032xxxx'), 'a.dwg'));
+  // piketaaži numbrid (125, 150 …), kõverusraadiused (R 300, PR-500.00m) ja läbimõõdud (D 500) ei ole märgid
+  const T = (txt, x) => `0\nTEXT\n8\n0\n10\n${x}\n20\n0\n40\n2.5\n1\n${txt}\n`;
+  const dx = '0\nSECTION\n2\nENTITIES\n' + ['125', '150', '175', '200', '225', '250', 'R 300', 'L5.2\\PR-500.00m', 'D 500', '158'].map((v, i) => T(v, i * 400)).join('') + '0\nENDSEC\n0\nEOF\n';
+  const rc = cad.countDxf(Buffer.from(dx), 'pk.dxf', {});
+  assert.deepStrictEqual(rc.rows.map(x => x.code + ':' + x.count), ['158:1'], 'piketaaž/raadius ei ole märk');
+  assert.match(rc.note, /Piketaaži, raadiuse ja läbimõõdu numbreid \(9\)/);
 }
 console.log('OK – testid läbitud');

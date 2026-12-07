@@ -325,6 +325,34 @@ if (REAL_PDF) check('pdf päris seletuskiri: LK peatükk terviklik ja järjekorr
 });
 else results.push(['--  ', 'päris seletuskirja PDF puudub – vahele jäetud']);
 
+check('odt/ods: lõigud, loendid, tabelid, tühikud (text:s), muudatuste ajalugu välja', () => {
+  const { writeZip } = require('../lib/zip');
+  const { odfText } = require('../lib/office');
+  const ns = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="t" xmlns:table="tb"';
+  const odt = writeZip(new Map([['mimetype', 'application/vnd.oasis.opendocument.text'], ['content.xml', `<?xml version="1.0"?><office:document-content ${ns}><office:body><office:text>`
+    + '<text:tracked-changes><text:changed-region><text:p>KUSTUTATUD</text:p></text:changed-region></text:tracked-changes>'
+    + '<text:h>4. Tööde korraldus</text:h><text:p>Piirdeaedade ja<text:s/>väravaautomaatika &amp; märgid</text:p>'
+    + '<text:list><text:list-item><text:p>Liiklusmärgid 4 tk</text:p></text:list-item></text:list>'
+    + '<table:table table:name="Tabel1"><table:table-row><table:table-cell><text:p>70101</text:p></table:table-cell><table:table-cell office:value="4"><text:p>4</text:p></table:table-cell></table:table-row></table:table>'
+    + '</office:text></office:body></office:document-content>']]));
+  const t = odfText(odt);
+  assert.ok(t.includes('Piirdeaedade ja väravaautomaatika & märgid'), t);
+  assert.ok(t.includes('• Liiklusmärgid 4 tk')); assert.ok(t.includes('70101 | 4')); assert.ok(!t.includes('KUSTUTATUD')); assert.ok(!t.includes('[Tabel1]'), 'odt tabeli nime ei näita');
+  const ods = writeZip(new Map([['content.xml', `<office:document-content ${ns}><office:body><office:spreadsheet><table:table table:name="Kululoend"><table:table-row><table:table-cell><text:p>Märgid</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="21"/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>`]]));
+  assert.strictEqual(odfText(ods), '[Kululoend]\nMärgid | 21');
+  assert.throws(() => odfText(writeZip(new Map([['x.txt', 'a']]))), /content\.xml/);
+});
+check('kululoend ilma kollaseta: LK peatüki read, „Spets.nr.“/„Üh. Hind“ päis, veerunumbrite rida vahele', () => {
+  const { writeXlsx } = require('../lib/xlsxw');
+  const buf = writeXlsx([{ name: '2.TL', header: false, rows: [
+    ['KULUDE LOEND NR 2: TL TEEDE OSA'], ['KULUTUSED Nr. 4: KATEND'], ['Spets.nr.', 'Tööde kirjeldus', 'Mõõtühik', 'Maht', 'Üh. Hind', 'Summa'], [1, 2, 3, 4, 5, 6],
+    ['4.1', 'Killustikalus', 'm²', 3611], [], ['KULUTUSED Nr.6: LIIKLUSKORRALDUS- JA OHUTUSVAHENDID'], ['Spets.nr.', 'Tööde kirjeldus', 'Mõõtühik', 'Maht', 'Üh. Hind', 'Summa'], [1, 2, 3, 4, 5, 6],
+    ['6.1', 'Liiklusmärgid (I gr)', 'tk', 4], ['', 'postid', 'tk', 2], ['6.2', 'Markeering (valuplast)', 'm²', 29.03], ['6.3', 'Ajutine liikluskorraldus', 'tk', 1]] }]);
+  const k = parseKululoend(buf);
+  assert.deepStrictEqual(k.rows.map(r => [r.art, r.nm, r.q, r.pc]), [['6.1', 'Liiklusmärgid (I gr)', 4, 'E10'], ['6.1', 'postid', 2, 'E11'], ['6.2', 'Markeering (valuplast)', 29.03, 'E12'], ['6.3', 'Ajutine liikluskorraldus', 1, 'E13']]);
+  assert.match(k.note, /Kollaseid lahtreid ei ole – võetud ainult liikluskorralduse peatüki read \(2\.TL\)/);
+  assert.strictEqual(k.col.p, 'E');
+});
 for (const [s, n] of results) console.log(s, n);
 const okN = results.filter(r => r[0] === 'OK  ').length;
 console.log(`\n${okN}/${okN + failed} kontrolli läbitud`);

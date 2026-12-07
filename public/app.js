@@ -1430,7 +1430,7 @@ async function editView(id, step = 'info') {
     }
     if (d.f) { C[d.f] = t.type === 'checkbox' ? t.checked : NUMF.includes(d.f) ? num(t.value) : RPEUI.val(t); if (d.f === 'staatus') { t.className = 'stsel st-' + t.value; snapUI(); } }
     else if (d.ri !== undefined) { if (d.k === 'hind') { const v = t.value.trim(); if (v === '') delete C.rent[d.ri].hind; else C.rent[d.ri].hind = num(v.replace(',', '.')); t.classList.toggle('own', v !== ''); t.classList.toggle('zero', !num(v.replace(',', '.')) && !num(P(C.rent[d.ri].pid).p)); } else C.rent[d.ri][d.k] = d.k === 'q' || d.k === 'm' ? num(t.value) : t.value; if (d.k === 'pid') rentUI(); }
-    else if (d.ki !== undefined) { C.kl_rows[d.ki][d.k] = t.type === 'checkbox' ? t.checked : (d.k === 'q' || d.k === 'p') ? num(t.value) : t.value; }
+    else if (d.ki !== undefined) { C.kl_rows[d.ki][d.k] = t.type === 'checkbox' ? t.checked : (d.k === 'q' || d.k === 'p') ? num(t.value) : t.value; if (d.k === 'p') { if (String(t.value).trim() !== '' && !num(t.value)) C.kl_rows[d.ki].p0 = true; else delete C.kl_rows[d.ki].p0; } }
     else if (d.li !== undefined) { if (d.k === 'hind') { const v = t.value.trim(); if (v === '') delete C.lisa[d.li].hind; else C.lisa[d.li].hind = num(v.replace(',', '.')); t.classList.toggle('own', v !== ''); } else C.lisa[d.li][d.k] = d.k === 'q' ? num(t.value) : t.value; if (d.k === 'pid') lisaUI(); }
     else if (d.vf !== undefined) {
       const v = C.variandid[d.vi]; if (!v) return; const f = d.vf;
@@ -1923,7 +1923,7 @@ async function importView() {
   <div class="card request-source"><h2><span class="stepn">1</span>Lisa päringu tekst või fail</h2><p class="hint">Kleebi siia kogu kirjavahetus või vali allpool päringu failid. Võid kasutada mõlemat.</p>
     <textarea id="im_txt" rows="10" aria-label="Päringu e-kiri" placeholder="Kleebi päringu tekst siia"></textarea>
     <h3 class="request-files-title">E-kiri ja manused</h3>
-    <div class="drop" id="im_drop"><input type="file" id="im_files" multiple accept=".xlsx,.xlsm,.docx,.txt,.pdf,.dxf,.dwg,.zip,.png,.jpg,.jpeg,.webp,.eml,.msg" aria-label="Päringu e-kiri ja manused"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
+    <div class="drop" id="im_drop"><input type="file" id="im_files" multiple accept=".xlsx,.xlsm,.docx,.odt,.ods,.txt,.pdf,.dxf,.dwg,.zip,.png,.jpg,.jpeg,.webp,.eml,.msg" aria-label="Päringu e-kiri ja manused"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
     <details class="upload-guide"><summary>Milliseid faile saab lugeda?</summary><p class="hint" id="im_hint"></p>
       <p class="hint">Ajutiste märkide koguste jaoks lisa ehitusaegne märgiskeem või plokkide loend. Püsiv asendiplaan ja ümbersõidu marsruut näitavad eri asju.</p></details>
     <div id="im_extra_w"><details id="im_extra_d" class="upload-guide"><summary>Lisa märkus (valikuline)</summary><label style="margin-top:8px">Lisatekst (nt joonise märkused või muu info)<textarea id="im_extra" rows="3"></textarea></label></details></div></div>

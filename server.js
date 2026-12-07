@@ -16,7 +16,7 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'seaded.json');
 const PRICES_FILE = path.join(DATA_DIR, 'hinnakiri.json');
 const SEED = require('./seed.js');
 const { analyse, analyseDoc } = require('./lib/parse');
-const { parseKululoend, fillKululoend, docxText, xlsxText } = require('./lib/office');
+const { parseKululoend, fillKululoend, docxText, odfText, xlsxText } = require('./lib/office');
 const { pdfText } = require('./lib/pdf');
 const signs = require('./lib/signs');
 const { buildQuote } = require('./lib/quote');
@@ -584,7 +584,7 @@ async function api(req, res, parts) {
     const groups = step('E-kirja lahtilugemine', () => analyse(text, { ownDomain: st.domeen || 'rpe.ee' })) || [{ rh: '', found: ['E-kirja lugemine ebaõnnestus'], sentences: [], links: [], la: 'Töömaa tähistus' }];
     const files = [];
     // Sisendfailid; ZIP-manused (nt riigihanke dokumentide pakk) pakitakse lahti ja iga sobiv fail loetakse eraldi
-    const READABLE = /\.(xlsx|xlsm|docx|pdf|txt|md|csv|dxf|dwg|png|jpe?g|webp)$/i;
+    const READABLE = /\.(xlsx|xlsm|docx|odt|ods|pdf|txt|md|csv|dxf|dwg|png|jpe?g|webp)$/i;
     const inputs = [];
     const maxInputBytes = 120e6;
     let inputBytes = 0;
@@ -637,6 +637,7 @@ async function api(req, res, parts) {
           }
         } else if (ext === '.docx' && ole) r.note = 'Wordi fail on parooliga kaitstud või vanas .doc vormingus – salvesta .docx-ina.';
         else if (ext === '.docx') Object.assign(r, { kind: 'doc', doc: analyseDoc(docxText(buf)) });
+        else if (ext === '.odt' || ext === '.ods') Object.assign(r, { kind: 'doc', doc: analyseDoc(odfText(buf)) });
         else if (ext === '.pdf') {
           const drawing = /asendiplaan|märgiskeem|liikluskorralduse[-_ ]?skeem|ümbersõidu[-_ ]?skeem/i.test(name);
           const runs = drawing ? [] : null;
@@ -658,7 +659,7 @@ async function api(req, res, parts) {
             r.note = ext.slice(1).toUpperCase() + ': ' + e.message + ' Salvesta AutoCADis DXF- või PDF-koopia ja lisa see.';
           }
         }
-        else r.note = ext === '.xls' ? 'Vana Exceli vorming (.xls) – ava Excelis ja salvesta .xlsx-ina, siis loen kollased read.' : ext === '.doc' ? 'Vana Wordi vorming (.doc) – salvesta .docx-ina.' : 'Seda failitüüpi ei loe.';
+        else r.note = ext === '.xls' ? 'Vana Exceli vorming (.xls) – ava Excelis ja salvesta .xlsx-ina, siis loen kollased read.' : ext === '.doc' ? 'Vana Wordi vorming (.doc) – salvesta .docx-ina.' : ext === '.odp' ? 'OpenDocumenti esitlust (.odp) ei loe – salvesta PDF-ina.' : 'Seda failitüüpi ei loe.';
         if (r.doc && r.kind === 'doc' && !r.note) r.note = `Loetud ${r.doc.text.length} märki teksti${r.doc.lk ? ', leitud liikluskorralduse peatükk' : ''}.`;
         return true;
       });
