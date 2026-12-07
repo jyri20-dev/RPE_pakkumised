@@ -53,4 +53,14 @@ assert.deepStrictEqual(cnt('24_units.pdf'), { '158': 1, '351': 1 }, '200 m, 150m
 // katkine PDF ei tohi serverit kinni panna
 const bad = Buffer.concat([fs.readFileSync(path.join(__dirname, 'pdf', '02_xobject.pdf')).slice(0, 400), Buffer.from('x'.repeat(300))]);
 const t0 = Date.now(); try { pdfText(bad, 300, []); } catch (e) { /* viga on lubatud */ } assert.ok(Date.now() - t0 < 3000, 'katkine PDF');
+// Märkide hinnapakkumine RPE Exceli põhjas: ridade lisamine ja kokkuvõtte valemid
+const { buildQuote } = require('../lib/quote');
+const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'hinnapakkumine.xlsx'));
+const many = Array.from({ length: 25 }, (_, i) => ({ kood: '351', teenus: 'Liiklusmärk', kogus: 1, hind: 10 }));
+const qz = require('../lib/zip').readZip(buildQuote(tpl, many, { nr: '202610', objekt: 'Test' }));
+const sx = qz.get('xl/worksheets/sheet1.xml').toString();
+assert.ok(/SUM\(K15:K40\)/.test(sx), 'vahesumma laieneb');
+assert.ok(sx.includes('<c r="K39"') && sx.includes('I39*J39'), '25. rida');
+assert.ok(sx.includes('Hinnapakkumine nr. 202610') && sx.includes('OBJEKT: Test'));
+assert.ok(!qz.has('xl/calcChain.xml'));
 console.log('OK – testid läbitud');

@@ -108,7 +108,7 @@ async function signsView() {
     try {
       const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
       const d = await api('margid', { method: 'POST', body: { data } });
-      SG = { rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, kat: d.kataloog || [] };
+      SG = { mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta ? Object.assign({}, SG.meta, { objekt: f.name.replace(/\.pdf$/i, '') }) : null, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, kat: d.kataloog || [] };
       drawSigns();
     } catch (e) { if (e.message !== 'login') toast('Viga: ' + e.message); }
     finally { const b = $('sg_go'); if (b) b.disabled = false; const st = $('sg_st'); if (st) st.textContent = ''; }
@@ -126,7 +126,9 @@ function drawSigns() {
       <td><input type="checkbox" data-f="use"${r.use ? ' checked' : ''} aria-label="Arvesta"></td>
       <td><input data-f="code" value="${esc(r.code)}" style="width:90px"></td><td><input data-f="name" value="${esc(r.name)}" style="min-width:200px"></td><td data-grp>${esc(r.group)}</td>
       <td><input data-f="count" type="number" min="0" step="1" value="${esc(r.count)}"></td><td><input data-f="info" value="${esc(r.info)}" style="min-width:200px"></td><td><button class="x" data-del="${i}" title="Eemalda" aria-label="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>
-    ${SG.check && SG.check.length ? `<details style="margin-top:12px"><summary>Välja jäetud numbrid, mida kontrollida (${SG.check.length})</summary><ul>${SG.check.map(c => `<li>${esc(c.text)} – leht ${esc(c.page)}, ${esc(c.reason)}</li>`).join('')}</ul></details>` : ''}</div>`;
+    ${SG.check && SG.check.length ? `<details style="margin-top:12px"><summary>Välja jäetud numbrid, mida kontrollida (${SG.check.length})</summary><ul>${SG.check.map(c => `<li>${esc(c.text)} – leht ${esc(c.page)}, ${esc(c.reason)}</li>`).join('')}</ul></details>` : ''}</div>
+    <div id="sg_quote"></div>`;
+  drawQuote();
   labelCells();
   const tb = $('sg_tb');
   tb.oninput = e => {
@@ -145,6 +147,7 @@ function drawSigns() {
     if (f === 'name') r.nameManual = true;
     if (f !== 'use') r.manual = true;
     $('sg_tot').textContent = total();
+    clearTimeout(SG.qt); SG.qt = setTimeout(drawQuote, 400);
   };
   tb.onchange = e => { if (e.target.type === 'checkbox') tb.oninput(e); };
   tb.onclick = e => { const b = e.target.closest('[data-del]'); if (b) { SG.rows.splice(+b.dataset.del, 1); drawSigns(); } };
@@ -158,6 +161,85 @@ function drawSigns() {
       const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
       a.href = url; a.download = 'Margid_' + SG.file.replace(/\.pdf$/i, '') + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (e) { toast('Viga: ' + e.message); }
+  };
+}
+
+// ---------- märkide hinnapakkumine (RPE Exceli põhi) ----------
+const DEFAULT_EXTRAS = [
+  { teenus: 'Kujundus', mood: '', materjal: '', hind: 15 }, { teenus: 'Klamber', mood: '', materjal: '', hind: 3.5 },
+  { teenus: 'Post', mood: '', materjal: '', hind: 62.4 }, { teenus: 'Vundament', mood: '10kg', materjal: 'betoon', hind: 24.2 },
+  { teenus: 'Paigaldus', mood: '', materjal: '', hind: 55 }, { teenus: 'Transport', mood: '', materjal: '', hind: 25 }];
+async function quoteMem() {
+  if (SG.mem) return SG.mem;
+  const d = await api('margid/hinnad');
+  SG.mem = d; SG.q = SG.q || {};
+  SG.extras = SG.extras || ((d.hinnad && d.hinnad.lisad) || DEFAULT_EXTRAS).map(x => Object.assign({ kogus: 0 }, x));
+  SG.meta = SG.meta || { nr: d.jargmine_nr, kuupaev: fmtDate(today()), objekt: (SG.file || '').replace(/\.pdf$/i, ''), km: SET.km };
+  try { SG.offers = await api('pakkumised'); } catch (e) { SG.offers = []; }
+  return d;
+}
+function quoteLine(r) {
+  const code = String(r.code || '').trim().toLowerCase();
+  if (!SG.q[code]) {
+    const m = ((SG.mem.hinnad || {}).koodid || {})[code] || {};
+    const isPlate = /^8\d\d/.test(code);
+    SG.q[code] = { teenus: m.teenus || (isPlate ? 'Lisatahvel' : 'Liiklusmärk') + (r.name && !/Tundmatu/.test(r.name) && !m.teenus ? ' – ' + r.name : ''), mood: m.mood || '', materjal: m.materjal || 'tsink', hind: m.hind || 0 };
+  }
+  return SG.q[code];
+}
+async function drawQuote() {
+  const el = $('sg_quote'); if (!el) return;
+  try { await quoteMem(); } catch (e) { el.innerHTML = ''; return; }
+  const signs = SG.rows.filter(r => r.use && String(r.code || '').trim() && Math.round(num(r.count)) > 0);
+  const lines = signs.map(r => Object.assign({ kood: String(r.code).trim(), kogus: Math.round(num(r.count)) }, quoteLine(r)));
+  const sum = lines.reduce((t, l) => t + l.kogus * num(l.hind), 0) + SG.extras.reduce((t, l) => t + num(l.kogus) * num(l.hind), 0);
+  const km = num(SG.meta.km);
+  const inp = (k, lab, extra = '') => `<label>${lab}<input data-m="${k}" value="${esc(SG.meta[k] ?? '')}" ${extra}></label>`;
+  el.innerHTML = `<div class="card"><div class="row"><h2 class="sp">Hinnapakkumine (RPE Exceli põhi)</h2><span class="saved">${SG.mem.oma_mall ? 'Oma põhi' : 'Vaikimisi põhi'} · <a href="#/seaded">muuda</a></span></div>
+    <p class="hint">Märgid tulevad ülal olevast tabelist (linnukesega read). Hinnad, mõõdud ja materjal jäävad iga märgi kohta meelde. Lisaridadest lähevad Excelisse need, mille kogus on üle 0.</p>
+    <div class="g">${inp('nr', 'Pakkumise nr')}<label>Andmed pakkumisest<select id="qo"><option value="">– vali –</option>${(SG.offers || []).map(o => `<option value="${esc(o.id)}">${esc(o.nr + ' ' + (o.nm || '').slice(0, 40))}</option>`).join('')}</select></label>${inp('klient', 'Klient')}${inp('regkood', 'Registrikood')}${inp('kontakt', 'Kontaktisik')}${inp('kuupaev', 'Kuupäev')}${inp('km', 'Käibemaks, %', 'type="number" min="0"')}</div>
+    <label style="margin-top:12px">Objekt<input data-m="objekt" value="${esc(SG.meta.objekt || '')}"></label>
+    <h3 style="margin:16px 0 8px;font-size:18px">Märgid</h3>
+    <div class="scroll"><table class="stack" id="q_signs"><thead><tr><th>Kood</th><th>Teenus / toode</th><th>Mõõt</th><th>Materjal</th><th class="n">Kogus</th><th class="n">Hind, €</th><th class="n">Summa</th></tr></thead><tbody>${lines.map(l => `<tr data-c="${esc(l.kood.toLowerCase())}"><td>${esc(l.kood)}</td>
+      <td><input data-q="teenus" value="${esc(l.teenus)}" style="min-width:200px"></td><td><input data-q="mood" value="${esc(l.mood)}" style="width:90px" placeholder="15GP"></td><td><input data-q="materjal" value="${esc(l.materjal)}" style="width:90px"></td>
+      <td class="n">${l.kogus}</td><td class="n"><input class="w-p${num(l.hind) ? '' : ' zero'}" data-q="hind" type="number" min="0" step="0.01" value="${esc(l.hind)}"></td><td class="n">${eur(l.kogus * num(l.hind))}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Märke pole valitud.</td></tr>'}</tbody></table></div>
+    <h3 style="margin:16px 0 8px;font-size:18px">Lisaread</h3>
+    <div class="scroll"><table class="stack" id="q_extra"><thead><tr><th>Teenus / toode</th><th>Mõõt</th><th>Materjal</th><th class="n">Kogus</th><th class="n">Hind, €</th><th class="n">Summa</th><th></th></tr></thead><tbody>${SG.extras.map((x, i) => `<tr data-i="${i}">
+      <td><input data-x="teenus" value="${esc(x.teenus)}" style="min-width:160px"></td><td><input data-x="mood" value="${esc(x.mood)}" style="width:90px"></td><td><input data-x="materjal" value="${esc(x.materjal)}" style="width:90px"></td>
+      <td class="n"><input class="w-q" data-x="kogus" type="number" min="0" step="any" value="${esc(x.kogus)}"></td><td class="n"><input class="w-p" data-x="hind" type="number" min="0" step="0.01" value="${esc(x.hind)}"></td><td class="n">${eur(num(x.kogus) * num(x.hind))}</td><td><button class="x" data-xdel="${i}" aria-label="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:12px"><button id="q_add">+ Lisarida</button><span class="sp"></span><b>Vahesumma ${eur(sum)} · km ${eur(sum * km / 100)} · kokku ${eur(sum * (1 + km / 100))}</b><button class="pri" id="q_dl">Laadi hinnapakkumine (Excel)</button></div></div>`;
+  labelCells();
+  el.oninput = e => {
+    const t = e.target, d = t.dataset;
+    if (d.m) SG.meta[d.m] = t.value;
+    else if (d.q) { const c = t.closest('tr').dataset.c; SG.q[c][d.q] = d.q === 'hind' ? num(t.value) : t.value; if (d.q === 'hind') t.classList.toggle('zero', !num(t.value)); }
+    else if (d.x) { SG.extras[+t.closest('tr').dataset.i][d.x] = (d.x === 'hind' || d.x === 'kogus') ? num(t.value) : t.value; }
+    else return;
+    if (d.q === 'hind' || d.x === 'hind' || d.x === 'kogus' || d.m === 'km') { clearTimeout(SG.qt); SG.qt = setTimeout(() => { const f = document.activeElement; const key = f && (f.dataset.q || f.dataset.x); const row = f && f.closest('tr'); const rid = row && (row.dataset.c || row.dataset.i); drawQuote().then(() => { if (!key) return; const sel = row && row.dataset.c !== undefined ? `#q_signs tr[data-c="${CSS.escape(rid)}"] [data-q="${key}"]` : `#q_extra tr[data-i="${rid}"] [data-x="${key}"]`; const n = document.querySelector(sel); if (n) { n.focus(); const v = n.value; n.value = ''; n.value = v; } }); }, 700); }
+  };
+  el.onclick = e => { const b = e.target.closest('[data-xdel]'); if (b) { SG.extras.splice(+b.dataset.xdel, 1); drawQuote(); } };
+  $('qo').onchange = async e => {
+    const id = e.target.value; if (!id) return;
+    const o = await api('pakkumised/' + id);
+    Object.assign(SG.meta, { klient: o.kl || SG.meta.klient, kontakt: o.ki || SG.meta.kontakt, objekt: o.nm || SG.meta.objekt });
+    drawQuote();
+  };
+  $('q_add').onclick = () => { SG.extras.push({ teenus: '', mood: '', materjal: '', kogus: 1, hind: 0 }); drawQuote(); };
+  $('q_dl').onclick = async () => {
+    const items = lines.map(l => ({ kood: l.kood, teenus: SG.q[l.kood.toLowerCase()].teenus, mood: SG.q[l.kood.toLowerCase()].mood, materjal: SG.q[l.kood.toLowerCase()].materjal, kogus: l.kogus, hind: num(SG.q[l.kood.toLowerCase()].hind) }))
+      .concat(SG.extras.filter(x => num(x.kogus) > 0 && x.teenus).map(x => ({ kood: '', teenus: x.teenus, mood: x.mood, materjal: x.materjal, kogus: num(x.kogus), hind: num(x.hind) })));
+    if (!items.length) { toast('Pakkumises pole ridu.'); return; }
+    const b = $('q_dl'); b.disabled = true;
+    try {
+      const r = await fetch('/api/margid/pakkumine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ items, meta: SG.meta, lisad: SG.extras.map(({ teenus, mood, materjal, hind }) => ({ teenus, mood, materjal, hind })) }) });
+      if (r.status === 401) { showLogin(); return; }
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Viga ' + r.status); }
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = url; a.download = `Hinnapakkumine_${(SG.meta.nr || '')}${SG.meta.objekt ? '_' + SG.meta.objekt : ''}.xlsx`.replace(/[\\/:*?"<>|]+/g, '_'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast('Hinnapakkumine salvestatud. Hinnad jäid meelde.');
+      if (/^\d+$/.test(String(SG.meta.nr))) { SG.meta.nr = String(+SG.meta.nr + 1); SG.mem = null; await quoteMem(); }
+    } catch (er) { toast('Viga: ' + er.message); }
+    finally { const bb = $('q_dl'); if (bb) bb.disabled = false; }
   };
 }
 
@@ -180,16 +262,28 @@ async function listView() {
   app.innerHTML = `<div class="wrap">
     <div class="row" style="margin-bottom:16px"><h1 class="sp">Pakkumised</h1><a class="btn pri" href="#/uus">+ Uus pakkumine päringust</a></div>
     <div class="card"><div class="row" style="margin-bottom:12px"><input id="q" placeholder="Otsi objekti, hanke nr või klienti" style="flex:1 1 260px" value="${esc(filt.q)}">
-      <div class="chips" id="chips">${[['', 'Kõik'], ...Object.entries(STAT)].map(([k, v]) => `<button data-st="${k}" class="${filt.st === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
-      <div class="scroll"><table class="list stack"><thead><tr><th>Nr</th><th>Objekt</th><th>Klient</th><th>Tähtaeg</th><th>Staatus</th><th class="n">Summa</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <div class="chips" id="chips">${[['', 'Kõik'], ...Object.entries(STAT), ['_trash', 'Kustutatud']].map(([k, v]) => `<button data-st="${k}" class="${filt.st === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+      <div class="row" id="selbar" style="margin-bottom:8px" hidden><span id="selcnt" class="hint" style="margin:0"></span><button class="dang" id="seldel">Kustuta valitud</button><button id="selnone">Tühista valik</button></div>
+      <div class="scroll"><table class="list stack"><thead><tr><th style="width:36px"><input type="checkbox" id="selall" aria-label="Vali kõik"></th><th>Nr</th><th>Objekt</th><th>Klient</th><th>Tähtaeg</th><th>Staatus</th><th class="n">Summa</th></tr></thead><tbody id="tb"></tbody></table></div>
       <div id="sum" class="hint" style="margin-top:10px"></div></div></div>`;
-  const draw = () => {
+  const sel = new Set(); let trash = null;
+  const selUi = () => { $('selbar').hidden = !sel.size; $('selcnt').textContent = `Valitud ${sel.size}`; $('seldel').textContent = 'Kustuta valitud'; delete $('seldel').dataset.ok; };
+  const draw = async () => {
     const q = filt.q.toLowerCase();
+    const th = $('tb').closest('table').tHead.rows[0].cells; th[4].textContent = filt.st === '_trash' ? 'Kustutatud' : 'Tähtaeg'; th[5].textContent = filt.st === '_trash' ? '' : 'Staatus';
+    document.querySelectorAll('#tb td[data-l]').forEach(td => td.removeAttribute('data-l'));
+    if (filt.st === '_trash') {
+      if (!trash) trash = await api('kustutatud');
+      const rows = trash.filter(o => !q || [o.nr, o.nm, o.rh, o.kl].join(' ').toLowerCase().includes(q));
+      $('tb').innerHTML = rows.length ? rows.map(o => `<tr><td></td><td>${esc(o.nr)}</td><td>${esc(o.rh ? 'RH ' + o.rh + ' · ' : '')}${esc(o.nm || 'Nimetu')}</td><td>${esc(o.kl)}</td><td>${o.kustutatud ? esc(fmtDate(new Date(o.kustutatud).toISOString())) : ''}</td><td><button data-restore="${esc(o.fail)}">Taasta</button></td><td class="n">${eur(num(o.summa))}</td></tr>`).join('') : `<tr><td colspan="7" class="empty">Kustutatud pakkumisi pole.</td></tr>`;
+      $('sum').textContent = 'Kustutatud pakkumised jäävad serverisse; siit saad need tagasi tuua.'; $('selall').hidden = true; labelCells(); return;
+    }
+    $('selall').hidden = false;
     const rows = list.filter(o => (!filt.st || o.staatus === filt.st) && (!q || [o.nr, o.nm, o.rh, o.kl].join(' ').toLowerCase().includes(q)));
     $('tb').innerHTML = rows.length ? rows.map(o => {
       const late = o.dl && o.staatus === 'mustand' && o.dl < today();
-      return `<tr data-id="${esc(o.id)}"><td>${esc(o.nr)}</td><td>${esc(o.rh ? 'RH ' + o.rh + ' · ' : '')}${esc(o.nm || 'Nimetu')}</td><td>${esc(o.kl)}</td><td class="${late ? 'late' : ''}">${esc(fmtDate(o.dl))}</td><td><span class="badge b-${esc(o.staatus)}">${esc(STAT[o.staatus] || o.staatus)}</span></td><td class="n">${eur(num(o.summa))}</td></tr>`;
-    }).join('') : `<tr><td colspan="6" class="empty">Pakkumisi ei leitud.</td></tr>`;
+      return `<tr data-id="${esc(o.id)}"><td><input type="checkbox" data-sel="${esc(o.id)}"${sel.has(o.id) ? ' checked' : ''} aria-label="Vali"></td><td>${esc(o.nr)}</td><td>${esc(o.rh ? 'RH ' + o.rh + ' · ' : '')}${esc(o.nm || 'Nimetu')}</td><td>${esc(o.kl)}</td><td class="${late ? 'late' : ''}">${esc(fmtDate(o.dl))}</td><td><span class="badge b-${esc(o.staatus)}">${esc(STAT[o.staatus] || o.staatus)}</span></td><td class="n">${eur(num(o.summa))}</td></tr>`;
+    }).join('') : `<tr><td colspan="7" class="empty">Pakkumisi ei leitud.</td></tr>`;
     const won = list.filter(o => o.staatus === 'voidetud').reduce((s, o) => s + num(o.summa), 0);
     const open = list.filter(o => o.staatus === 'saadetud').reduce((s, o) => s + num(o.summa), 0);
     $('sum').textContent = `Kokku ${list.length} pakkumist · ootel ${eur(open)} · võidetud ${eur(won)}`;
@@ -197,8 +291,24 @@ async function listView() {
   };
   draw();
   $('q').oninput = e => { filt.q = e.target.value; draw(); };
-  $('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; filt.st = b.dataset.st; $('chips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
-  $('tb').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#/p/' + tr.dataset.id; };
+  $('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; filt.st = b.dataset.st; sel.clear(); selUi(); $('chips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  $('tb').onclick = async e => {
+    const rs = e.target.closest('[data-restore]');
+    if (rs) { await api('kustutatud/' + encodeURIComponent(rs.dataset.restore), { method: 'POST' }); toast('Pakkumine taastatud.'); trash = null; list.splice(0, list.length, ...(await api('pakkumised'))); draw(); return; }
+    const cb = e.target.closest('[data-sel]');
+    if (cb) { cb.checked ? sel.add(cb.dataset.sel) : sel.delete(cb.dataset.sel); selUi(); return; }
+    if (e.target.closest('td') && e.target.closest('td').cellIndex === 0) return;
+    const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#/p/' + tr.dataset.id;
+  };
+  $('selall').onchange = e => { document.querySelectorAll('[data-sel]').forEach(c => { c.checked = e.target.checked; e.target.checked ? sel.add(c.dataset.sel) : sel.delete(c.dataset.sel); }); selUi(); };
+  $('selnone').onclick = () => { sel.clear(); $('selall').checked = false; draw(); selUi(); };
+  $('seldel').onclick = async () => {
+    const b = $('seldel');
+    if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = `Kinnita: kustuta ${sel.size} pakkumist`; setTimeout(() => { if ($('seldel')) selUi(); }, 4000); return; }
+    for (const id of [...sel]) { try { await api('pakkumised/' + id, { method: 'DELETE' }); } catch (er) { /* jätka */ } }
+    toast(`Kustutatud ${sel.size} – taastamiseks vali „Kustutatud“.`); sel.clear(); trash = null;
+    list.splice(0, list.length, ...(await api('pakkumised'))); $('selall').checked = false; selUi(); draw();
+  };
 }
 
 // ---------- redaktor ----------
@@ -597,6 +707,8 @@ async function settingsView() {
     <div class="g" style="margin-top:12px"><label>API võti ${SET.hasAiKey ? '(määratud – jäta tühjaks, et mitte muuta)' : '(puudub)'}<input type="password" name="ai_key" autocomplete="off" placeholder="sk-ant-…"></label>
     <label>Mudel<input name="ai_model" value="${esc(SET.ai_model || 'claude-sonnet-5-5')}"></label></div>
     <div class="row" style="margin-top:12px"><button class="pri">Salvesta</button><button type="button" id="aitest"${SET.hasAiKey ? '' : ' disabled'}>Testi ühendust</button>${SET.hasAiKey ? '<button type="button" class="dang" id="aidel">Eemalda võti</button>' : ''}<span class="saved" id="aist"></span></div></form>
+  <div class="card"><h2>Hinnapakkumise Exceli põhi</h2><p class="hint">Märgiloendaja hinnapakkumine tehakse selle põhja järgi: logo, rekvisiidid ja kokkuvõtte valemid jäävad, tabeli read täidetakse alates reast 15. Kui muudad põhja, hoia sama paigutust (Kood A, Teenus B–F, Mõõt G, Materjal H, Kogus I, Hind J, Summa K).</p>
+    <div class="row"><a class="btn" href="/api/mall">Laadi praegune põhi alla</a><input type="file" id="mall_f" accept=".xlsx" style="max-width:300px"><button id="mall_up">Laadi üles uus põhi</button><button id="mall_rs">Taasta vaikimisi põhi</button></div></div>
   <div class="card" id="portc"><h2>Port</h2><p class="hint">Laen…</p></div>
   <form class="card" id="pf"><h2>Parool</h2><p class="hint">${SET.hasPassword ? 'Parool on määratud. Jäta uus tühjaks, et parool eemaldada.' : 'Parool puudub – rakendus on kõigile kohtvõrgus avatud. Soovitav on parool määrata.'}</p>
     <div class="g">${SET.hasPassword ? '<label>Praegune parool<input type="password" name="old" autocomplete="current-password"></label>' : ''}<label>Uus parool<input type="password" name="new" autocomplete="new-password"></label></div>
@@ -604,6 +716,12 @@ async function settingsView() {
   <div class="card"><h2>Varukoopia</h2><p class="hint">Kõik pakkumised, hinnakiri ja seaded ühe JSON-failina. Andmed on ka NAS-is kaustas, mida Hyper Backup saab varundada.</p><a class="btn" href="/api/varukoopia">Laadi varukoopia alla</a></div></div>`;
   $('sf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const b = Object.fromEntries(f); b.km = num(b.km); b.kehtivus = num(b.kehtivus); SET = await api('seaded', { method: 'PUT', body: b }); toast('Seaded salvestatud.'); };
   portCard();
+  $('mall_up').onclick = async () => {
+    const f = $('mall_f').files[0]; if (!f) { toast('Vali xlsx-fail.'); return; }
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+    try { await api('mall', { method: 'PUT', body: { data } }); SG.mem = null; toast('Uus põhi on kasutusel.'); } catch (er) { if (er.message !== 'login') toast(er.message); }
+  };
+  $('mall_rs').onclick = async () => { await api('mall', { method: 'DELETE' }); SG.mem = null; toast('Vaikimisi põhi taastatud.'); };
   $('af').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); SET = await api('seaded', { method: 'PUT', body: { ai_on: !!f.get('ai_on'), ai_model: f.get('ai_model') || 'claude-sonnet-5-5', ai_key: f.get('ai_key') || '' } }); toast('Tehisaru seaded salvestatud.'); settingsView(); };
   if ($('aitest')) $('aitest').onclick = async () => { $('aist').textContent = 'Testin…'; try { const r = await api('ai-test', { method: 'POST' }); $('aist').textContent = `Töötab (${r.mudel}, ${Math.round(r.ms / 100) / 10} s)`; } catch (er) { $('aist').textContent = 'Viga: ' + er.message; } };
   if ($('aidel')) $('aidel').onclick = async () => { SET = await api('seaded', { method: 'PUT', body: { ai_key_remove: true, ai_on: false } }); toast('Võti eemaldatud.'); settingsView(); };

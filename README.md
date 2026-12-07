@@ -26,6 +26,9 @@ RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NA
 
 11. **Märgiloendaja** (leht „Märgid“). Lae üles liikluskorralduse skeem (vektor-PDF): rakendus loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a …), loendab need kokku ja annab tabeli (märk, nimetus, rühm, kogus, info), mida saab muuta ja Excelina alla laadida. Legend ja tiitliplokk jäetakse välja. Märki, mille juures tähist pole, ja ühe tähise all virnastatud märke ei saa eristada – kontrolli arvud skeemi vastu. Märkide nimesid saab täiendada failiga `margikataloog.json` andmekaustas: `[{"kood":"351","nimi":"Kiiruspiirang","info":"…"}]`.
 
+12. **Märkide hinnapakkumine.** Märgiloendaja tabelist saab koostada hinnapakkumise RPE Exceli põhjal: logo, rekvisiidid ja kokkuvõte jäävad alles, märgiread ja lisaread (kujundus, klamber, post, vundament, paigaldus, transport) täidetakse ja vajadusel lisatakse ridu. Iga märgi hind, mõõt ja materjal jäävad meelde. Põhja saab vahetada lehel Seaded.
+13. **Pakkumiste kustutamine.** Nimekirjas saab märkida mitu pakkumist ja need kustutada. Kustutatud pakkumised leiad filtrist „Kustutatud“ ja saad need taastada.
+
 Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine; tehisaru kasutatakse ainult siis, kui see on seadetes sisse lülitatud.
 
 ## Paigaldamine Synology NAS-i (SPK)
