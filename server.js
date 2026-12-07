@@ -76,6 +76,25 @@ function nextNr(offset) {
 
 // ---------- kasutajad ----------
 const users = makeUsers(DATA_DIR);
+// ---------- tegevuste logi (kes, mida, millal) ----------
+const AUDIT = path.join(DATA_DIR, 'tegevused.jsonl');
+function audit(u, ip, act, info) {
+  try {
+    const line = JSON.stringify({ t: new Date().toISOString(), k: u ? u.nimi : '', e: u ? u.email : '', ip: String(ip || '').replace(/^::ffff:/, ''), a: act, i: info === undefined ? '' : String(info).slice(0, 300) }) + '\n';
+    try { if (fs.statSync(AUDIT).size > 3e6) fs.renameSync(AUDIT, AUDIT + '.1'); } catch (e) { /* esimene */ }
+    fs.appendFileSync(AUDIT, line);
+  } catch (e) { /* logi ei tohi rakendust peatada */ }
+}
+function auditRead(q, n) {
+  let lines = [];
+  for (const f of [AUDIT + '.1', AUDIT]) { try { lines = lines.concat(fs.readFileSync(f, 'utf8').split('\n').filter(Boolean)); } catch (e) { /* */ } }
+  const out = []; const ql = String(q || '').toLowerCase();
+  for (let i = lines.length - 1; i >= 0 && out.length < n; i--) { let r; try { r = JSON.parse(lines[i]); } catch (e) { continue; } if (ql && !JSON.stringify(r).toLowerCase().includes(ql)) continue; out.push(r); }
+  return out;
+}
+// Serveri logi ka mälus (kui LOG_FILE puudub, nt Dockeris)
+const RING = [];
+for (const lvl of ['log', 'error']) { const orig = console[lvl].bind(console); console[lvl] = (...a) => { try { RING.push((lvl === 'error' ? 'VIGA ' : '') + a.map(x => x instanceof Error ? (x.stack || x.message) : typeof x === 'string' ? x : JSON.stringify(x)).join(' ')); if (RING.length > 600) RING.splice(0, RING.length - 600); } catch (e) { /* */ } orig(...a); }; }
 const failed = new Map(); // ip/e-post -> valed sisselogimised
 setInterval(() => { const t = Date.now(); for (const [k, v] of failed) if (t - v.t > 15 * 60000) failed.delete(k); }, 5 * 60000).unref();
 const cookieTok = req => (/(?:^|;\s*)rpe_sid=([a-f0-9]+)/.exec(req.headers.cookie || '') || [])[1] || '';
@@ -169,19 +188,19 @@ async function api(req, res, parts) {
     if (!st.app_url && req.headers.host) st.app_url = 'http://' + String(req.headers.host).replace(/[^\w.:\-\[\]]/g, '');
     writeJSON(SETTINGS_FILE, st);
     const l = users.login(u.email, b.password); setCookie(l.tok, l.maxAge);
-    console.log(new Date().toISOString(), 'Loodi esimene admin', u.email);
+    console.log(new Date().toISOString(), 'Loodi esimene admin', u.email); audit(u, ip, 'Esimene admin loodud', u.email);
     return send(res, 200, { kasutaja: users.pub(u) });
   }
   if (parts[0] === 'login' && method === 'POST') {
     const b = await readBody(req, SMALL); const em = String(b.email || '').toLowerCase().slice(0, 254); const key = 'l:' + ip, ekey = 'e:' + em;
     if (limited(key, 10) || limited(ekey, 10)) return send(res, 429, { error: 'Liiga palju valesid katseid – oota 5 minutit.' });
     const l = users.login(em, String(b.password || '').slice(0, 200));
-    if (!l) { fail(key); fail(ekey); await new Promise(r => setTimeout(r, 700)); return send(res, 401, { error: 'Vale e-post või parool' }); }
-    failed.delete(key); failed.delete(ekey);
+    if (!l) { audit(null, ip, 'Sisselogimine ebaõnnestus', em); fail(key); fail(ekey); await new Promise(r => setTimeout(r, 700)); return send(res, 401, { error: 'Vale e-post või parool' }); }
+    failed.delete(key); failed.delete(ekey); audit(l.user, ip, 'Sisselogimine');
     setCookie(l.tok, l.maxAge);
     return send(res, 200, { kasutaja: users.pub(l.user) });
   }
-  if (parts[0] === 'logout' && method === 'POST') { users.logout(tok); setCookie('', 0); return send(res, 200, { ok: true }); }
+  if (parts[0] === 'logout' && method === 'POST') { const lu = users.session(tok); if (lu) audit(lu, ip, 'Väljalogimine'); users.logout(tok); setCookie('', 0); return send(res, 200, { ok: true }); }
   if (parts[0] === 'unustasin' && method === 'POST') {
     const b = await readBody(req, SMALL); const key = 'r:' + ip;
     if (limited(key)) return send(res, 429, { error: 'Liiga palju päringuid – oota 5 minutit.' });
@@ -190,6 +209,7 @@ async function api(req, res, parts) {
     const msg = { ok: true, teade: 'Kui selle e-postiga kasutaja on olemas, saadeti sinna parooli taastamise link.' };
     if (!publicSettings(false).smtpOk || !appUrl(req, false)) return send(res, 400, { error: 'E-posti saatmine pole seadistatud – palu adminil parool lähtestada.' });
     // vastus ei oota kirja saatmist (muidu näitaks vastuse aeg, kas kasutaja on olemas)
+    audit(u, ip, 'Parooli taastamise kiri tellitud', String(b.email || '').slice(0, 100));
     if (u && u.aktiivne !== false) mailResetLink(req, u, false).catch(e => console.error(new Date().toISOString(), 'Taastamiskirja saatmine ebaõnnestus:', e.message));
     return send(res, 200, msg);
   }
@@ -197,6 +217,7 @@ async function api(req, res, parts) {
     const b = await readBody(req, SMALL);
     const u = users.useReset(String(b.token || '').slice(0, 100), String(b.password || '').slice(0, 200));
     const l = users.login(u.email, b.password); if (!l) return send(res, 403, { error: 'Konto on välja lülitatud' });
+    audit(u, ip, 'Parool määratud lingiga');
     setCookie(l.tok, l.maxAge);
     return send(res, 200, { kasutaja: users.pub(u) });
   }
@@ -207,6 +228,7 @@ async function api(req, res, parts) {
   req.user = me;
   const isAdmin = me.roll === 'admin';
   const adminOnly = () => send(res, 403, { error: 'Selleks on vaja admini õigusi' });
+  const A = (act, info) => audit(me, ip, act, info);
   const can = mod => users.can(me, mod);
   const noRight = () => send(res, 403, { error: 'Sul pole sellele osale ligipääsu – küsi adminilt' });
   // Õigused osade kaupa (admin määrab kasutajate lehel)
@@ -233,11 +255,13 @@ async function api(req, res, parts) {
       const u = users.create({ nimi: b.nimi, email: b.email, roll: b.roll, password: b.password || null, oigused: Array.isArray(b.oigused) ? b.oigused : undefined });
       let kiri = null;
       if (b.kutse) { try { await mailResetLink(req, u, true, true); kiri = 'saadetud'; } catch (e) { kiri = 'Kutse saatmine ebaõnnestus: ' + e.message; } }
+      A('Kasutaja lisatud', `${u.nimi} <${u.email}> ${u.roll}${b.kutse ? ', kutse ' + kiri : ''}`);
       return send(res, 201, { kasutaja: users.pub(u), kiri });
     }
     if (id && !/^[a-f0-9]{12}$/.test(id)) return send(res, 400, { error: 'Vigane id' });
     if (id && parts[2] === 'kutse' && method === 'POST') {
       const u = users.byId(id); if (!u) return send(res, 404, { error: 'Ei leitud' });
+      A('Kutse/taastamislink saadetud', u.email);
       try { await mailResetLink(req, u, !u.pw, true); } catch (e) { return send(res, 502, { error: 'Kirja saatmine ebaõnnestus: ' + e.message }); }
       return send(res, 200, { ok: true });
     }
@@ -245,9 +269,10 @@ async function api(req, res, parts) {
       const b = await readBody(req);
       if (id === me.id && (b.roll === 'kasutaja' || b.aktiivne === false)) return send(res, 400, { error: 'Enda admini õigusi ega kontot ei saa siin eemaldada' });
       const u = users.update(id, { nimi: b.nimi, email: b.email, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined, oigused: Array.isArray(b.oigused) ? b.oigused : undefined });
+      A('Kasutajat muudeti', `${u.nimi} <${u.email}>: ` + ['nimi', 'email', 'roll', 'aktiivne', 'oigused'].filter(k => b[k] !== undefined).map(k => k + '=' + (Array.isArray(b[k]) ? b[k].join('+') : b[k])).join(', ') + (b.password ? ' parool' : ''));
       return send(res, 200, { kasutaja: users.pub(u) });
     }
-    if (id && method === 'DELETE') { if (id === me.id) return send(res, 400, { error: 'Iseennast ei saa kustutada' }); users.remove(id); return send(res, 200, { ok: true }); }
+    if (id && method === 'DELETE') { if (id === me.id) return send(res, 400, { error: 'Iseennast ei saa kustutada' }); const du = users.byId(id); users.remove(id); A('Kasutaja kustutatud', du ? du.email : id); return send(res, 200, { ok: true }); }
   }
   if (parts[0] === 'smtp-test' && method === 'POST') {
     if (!isAdmin) return adminOnly();
@@ -270,6 +295,7 @@ async function api(req, res, parts) {
       if (typeof b.smtp_pass === 'string' && b.smtp_pass) s.smtp_pass = b.smtp_pass;
       if (b.smtp_pass_remove) delete s.smtp_pass;
       writeJSON(SETTINGS_FILE, s);
+      A('Seaded muudetud', Object.keys(b).filter(k => !/pass|key/.test(k) || b[k]).map(k => /pass|key/.test(k) ? k + ' (salajane)' : k).join(', '));
       return send(res, 200, publicSettings(true));
     }
   }
@@ -307,13 +333,14 @@ async function api(req, res, parts) {
         cur.kirjed = keep.concat(add);
         cur.failid = [...new Set((cur.failid || []).concat(files.map(f => String(f.name).slice(0, 200))))].slice(-200);
         cur.imporditud = new Date().toISOString(); cur.importija = me.nimi; cur.ver = (cur.ver || 0) + 1;
+        A('Tööajad imporditud', `${k}: ${add.length} vahetust (${chats.map(c => c.group).join(', ')})`);
         writeJSON(monthFile(k), cur); summary.push({ kuu: k, kirjeid: add.length, hoiatusi: add.filter(e => e.warn).length });
       }
       return send(res, 200, { grupid: chats.map(c => ({ grupp: c.group, fail: c.file, sonumeid: c.messages.length })), kuud: summary.sort((x, y) => y.kuu.localeCompare(x.kuu)), vahetusi: shifts.length });
     }
     if (parts[1] === 'tootajad') {
       if (method === 'GET') return send(res, 200, { aliases: aliases() });
-      if (method === 'PUT') { const b = await readBody(req); const a = {}; for (const [k, v] of Object.entries(b.aliases || {})) if (k.trim()) a[k.trim().slice(0, 80)] = String(v).trim().slice(0, 80); writeJSON(TT_ALIAS, { aliases: a }); return send(res, 200, { aliases: a }); }
+      if (method === 'PUT') { const b = await readBody(req); const a = {}; for (const [k, v] of Object.entries(b.aliases || {})) if (k.trim()) a[k.trim().slice(0, 80)] = String(v).trim().slice(0, 80); writeJSON(TT_ALIAS, { aliases: a }); A('Tööaegade nimeseosed muudetud', Object.keys(a).length + ' seost'); return send(res, 200, { aliases: a }); }
     }
     const k = parts[1];
     if (!k && method === 'GET') return send(res, 200, { kuud: months() });
@@ -345,9 +372,9 @@ async function api(req, res, parts) {
         return n;
       });
       cur.muudetud = new Date().toISOString(); cur.muutja = me.nimi; cur.ver = (cur.ver || 0) + 1;
-      writeJSON(monthFile(k), cur); return send(res, 200, { ok: true, ver: cur.ver });
+      writeJSON(monthFile(k), cur); A('Tööaegu muudeti', k + ', ' + cur.kirjed.length + ' rida'); return send(res, 200, { ok: true, ver: cur.ver });
     }
-    if (k && !parts[2] && method === 'DELETE') { try { fs.renameSync(monthFile(k), monthFile(k) + '.kustutatud-' + Date.now()); } catch (e) { /* */ } return send(res, 200, { ok: true }); }
+    if (k && !parts[2] && method === 'DELETE') { try { fs.renameSync(monthFile(k), monthFile(k) + '.kustutatud-' + Date.now()); A('Tööaegade kuu kustutatud', k); } catch (e) { /* */ } return send(res, 200, { ok: true }); }
     if (k && parts[2] === 'xlsx' && method === 'GET') {
       const cur = readJSON(monthFile(k), { kirjed: [] }); const al = aliases();
       const list = cur.kirjed.filter(e => al[e.worker] !== '-').map(e => al[e.worker] ? Object.assign({}, e, { worker: al[e.worker] }) : e).sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
@@ -415,6 +442,7 @@ async function api(req, res, parts) {
     writeJSON(MARGI_HINNAD, mem);
     if (/^\d+$/.test(meta.nr)) { const st = readJSON(SETTINGS_FILE, {}); st.margi_nr = meta.nr; writeJSON(SETTINGS_FILE, st); }
     const fname = ('Hinnapakkumine_' + (meta.nr || '') + (meta.objekt ? '_' + meta.objekt : '')).replace(/[^\w.\- äöüõÄÖÜÕšžŠŽ]+/g, '_').slice(0, 80) + '.xlsx';
+    A('Märkide hinnapakkumine (Excel)', `${meta.nr || ''} ${meta.objekt || ''}, ${items.length} rida`);
     res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fname)}`, 'Cache-Control': 'no-store' });
     return res.end(out);
   }
@@ -424,9 +452,9 @@ async function api(req, res, parts) {
     if (method === 'PUT') {
       const b = await readBody(req); const buf = Buffer.from(String(b.data || ''), 'base64');
       try { buildQuote(buf, [{ kood: '351', teenus: 'test', kogus: 1, hind: 1 }], {}); } catch (e) { return send(res, 400, { error: 'See fail ei sobi põhjaks: ' + e.message }); }
-      fs.mkdirSync(MALL_DIR, { recursive: true }); fs.writeFileSync(f, buf); return send(res, 200, { ok: true });
+      fs.mkdirSync(MALL_DIR, { recursive: true }); fs.writeFileSync(f, buf); A('Exceli põhi vahetatud'); return send(res, 200, { ok: true });
     }
-    if (method === 'DELETE') { try { fs.unlinkSync(f); } catch (e) { /* polnud */ } return send(res, 200, { ok: true }); }
+    if (method === 'DELETE') { try { fs.unlinkSync(f); } catch (e) { /* polnud */ } A('Exceli põhi taastatud vaikimisi'); return send(res, 200, { ok: true }); }
   }
   // Kustutatud pakkumised: nimekiri ja taastamine
   if (parts[0] === 'kustutatud') {
@@ -439,7 +467,7 @@ async function api(req, res, parts) {
       const src = path.join(TRASH_DIR, parts[1]); if (!fs.existsSync(src)) return send(res, 404, { error: 'Ei leitud' });
       const o = readJSON(src, null); if (!o || !validId(o.id)) return send(res, 400, { error: 'Vigane fail' });
       if (fs.existsSync(offerFile(o.id))) return send(res, 409, { error: 'Sama pakkumine on juba olemas' });
-      fs.renameSync(src, offerFile(o.id)); return send(res, 200, { ok: true, id: o.id });
+      fs.renameSync(src, offerFile(o.id)); A('Pakkumine taastatud', o.nr + ' ' + (o.nm || '')); return send(res, 200, { ok: true, id: o.id });
     }
   }
   // Märgiloendur: PDF-skeem (base64) -> märkide tabel; ?xlsx -> Exceli fail tabeli põhjal
@@ -538,6 +566,7 @@ async function api(req, res, parts) {
       sisend: { kirja_pikkus: text.length, kiri: text.slice(0, 20000), failid: files.map(f => ({ nimi: f.name, liik: f.kind, baite: f.bytes, markus: f.note || '', tekst: f.doc ? f.doc.text.slice(0, 6000) : undefined, read: f.kl ? f.kl.rows : undefined })) },
       tulemus: groups.map(g => ({ rh: g.rh, nm: g.nm, kl: g.kl, ki: g.ki, email: g.email, tl: g.tl, dl: g.dl, ku: g.ku, sulg: g.sulg, la: g.la, puudu: g.found.filter(f => /^Ei leidnud/.test(f)), kysimused: g.kysimused, ai: g.ai }))
     });
+    A('Päring analüüsitud', String(logId));
     return send(res, 200, { groups, files, logId, ai: { kasutatud: aiInfo.kasutatud, ok: aiInfo.ok, viga: aiInfo.viga } });
   }
   if (parts[0] === 'ai-test' && method === 'POST') {
@@ -556,6 +585,7 @@ async function api(req, res, parts) {
       if (!(p >= 1024 && p <= 65535)) return send(res, 400, { error: 'Port peab olema vahemikus 1024–65535' });
       if (p === currentPort) return send(res, 200, { port: p });
       if (!(await portFree(p))) return send(res, 409, { error: `Port ${p} on juba kasutusel` });
+      A('Port muudetud', currentPort + ' → ' + p);
       try { await switchPort(p); } catch (e) { return send(res, 500, { error: 'Porti ei saanud vahetada: ' + e.message }); }
       return send(res, 200, { port: p, salvestatud: !!PORT_FILE });
     }
@@ -563,8 +593,13 @@ async function api(req, res, parts) {
   if (parts[0] === 'logi') {
     if (parts[1] === 'server') {
       const lf = process.env.LOG_FILE;
-      let t = ''; try { t = lf ? fs.readFileSync(lf, 'utf8') : ''; } catch (e) { t = 'Logifaili ei saa lugeda: ' + e.message; }
-      return send(res, 200, { tekst: t.split('\n').slice(-300).join('\n') || '(logi on tühi või puudub)' });
+      let t = ''; if (lf) { try { const st = fs.statSync(lf); const fd = fs.openSync(lf, 'r'); const len = Math.min(st.size, 400e3); const buf = Buffer.alloc(len); fs.readSync(fd, buf, 0, len, st.size - len); fs.closeSync(fd); t = buf.toString('utf8'); } catch (e) { t = 'Logifaili ei saa lugeda: ' + e.message; } } else t = RING.join('\n');
+      return send(res, 200, { tekst: t.split('\n').slice(-1000).join('\n') || '(logi on tühi)', fail: lf || null });
+    }
+    if (parts[1] === 'tegevused') {
+      if (!isAdmin) return adminOnly();
+      const q = new URL(req.url, 'http://x').searchParams;
+      return send(res, 200, auditRead(q.get('q') || '', Math.min(2000, +q.get('n') || 500)));
     }
     if (parts[1]) { const r = log.get(parts[1]); return r ? send(res, 200, r) : send(res, 404, { error: 'Logi ei leitud' }); }
     return send(res, 200, log.list());
@@ -574,7 +609,7 @@ async function api(req, res, parts) {
     if (method === 'PUT') {
       const b = await readBody(req);
       if (!Array.isArray(b)) return send(res, 400, { error: 'Vigane hinnakiri' });
-      writeJSON(PRICES_FILE, b); return send(res, 200, b);
+      writeJSON(PRICES_FILE, b); A('Hinnakiri muudetud', b.length + ' rida'); return send(res, 200, b);
     }
   }
   if (parts[0] === 'pakkumised') {
@@ -590,7 +625,7 @@ async function api(req, res, parts) {
         const nid = crypto.randomBytes(6).toString('hex');
         const now = new Date().toISOString();
         const o = Object.assign({}, b, { id: nid, nr: nextNr(), created: now, updated: now, staatus: b.staatus || 'mustand', koostaja: req.user ? req.user.nimi : '' });
-        writeJSON(offerFile(nid), o); return send(res, 201, o);
+        writeJSON(offerFile(nid), o); A('Pakkumine loodud', o.nr + ' ' + (o.nm || '')); return send(res, 201, o);
       }
     } else {
       if (!validId(id)) return send(res, 400, { error: 'Vigane id' });
@@ -612,9 +647,10 @@ async function api(req, res, parts) {
         if (b.updated && old.updated && b.updated !== old.updated && !b.force) return send(res, 409, { error: `${old.muutja || 'Keegi teine'} muutis vahepeal seda pakkumist – lae leht uuesti.` });
         delete b.force;
         const o = Object.assign({}, b, { id, created: old.created, nr: b.nr || old.nr, koostaja: old.koostaja || '', muutja: req.user ? req.user.nimi : '', updated: new Date().toISOString() });
+        if (old.staatus !== o.staatus) A('Pakkumise staatus', `${o.nr}: ${old.staatus || '-'} → ${o.staatus}`);
         writeJSON(f, o); return send(res, 200, o);
       }
-      if (method === 'DELETE') { fs.renameSync(f, path.join(TRASH_DIR, id + '-' + Date.now() + '.json')); return send(res, 200, { ok: true }); }
+      if (method === 'DELETE') { const od = readJSON(f, {}); A('Pakkumine kustutatud', (od.nr || id) + ' ' + (od.nm || '')); fs.renameSync(f, path.join(TRASH_DIR, id + '-' + Date.now() + '.json')); return send(res, 200, { ok: true }); }
     }
   }
   // Täielik varukoopia: kogu andmekaust zip-failina (pakkumised, kliendi failid, kasutajad, tööajad, märkide mälu, põhjad, seaded)
@@ -625,6 +661,7 @@ async function api(req, res, parts) {
     walk(DATA_DIR, '');
     files.set('VARUKOOPIA.txt', `RPE Pakkumised ${require('./package.json').version} varukoopia ${new Date().toISOString()}\nTaastamine: Seaded → Varukoopia → Taasta varukoopiast.\nNB! Sisaldab kasutajate paroolide räsisid ning e-posti ja tehisaru võtmeid – hoia turvaliselt.\n`);
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="rpe-pakkumised-varukoopia-${new Date().toISOString().slice(0, 10)}.zip"`, 'Cache-Control': 'no-store' });
+    A('Varukoopia alla laaditud', files.size + ' faili');
     return res.end(writeZip(files));
   }
   if (parts[0] === 'varukoopia' && parts[1] === 'taasta' && method === 'POST') {
@@ -638,7 +675,7 @@ async function api(req, res, parts) {
     const keep = path.join(DATA_DIR, '..', 'enne-taastamist-' + Date.now());
     try { fs.mkdirSync(keep, { recursive: true }); for (const n of ['kasutajad.json', 'seaded.json', 'hinnakiri.json']) if (fs.existsSync(path.join(DATA_DIR, n))) fs.copyFileSync(path.join(DATA_DIR, n), path.join(keep, n)); } catch (e) { /* NAS-i õigused: jätka */ }
     for (const n of names) { const fp = path.join(DATA_DIR, ...n.split('/')); if (!fp.startsWith(DATA_DIR + path.sep)) continue; fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(fp + '.tmp', z.get(n)); fs.renameSync(fp + '.tmp', fp); }
-    console.log(new Date().toISOString(), 'Varukoopia taastatud,', names.length, 'faili, taastaja', me.email);
+    console.log(new Date().toISOString(), 'Varukoopia taastatud,', names.length, 'faili, taastaja', me.email); A('Varukoopia taastatud', names.length + ' faili');
     return send(res, 200, { ok: true, faile: names.length });
   }
   return send(res, 404, { error: 'Tundmatu päring' });
