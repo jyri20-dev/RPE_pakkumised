@@ -202,7 +202,9 @@
     if (!sug || !o) return [];
     const out = [{ f: 'la', from: sug.la, to: o.la }];
     for (const k of Object.keys(LEARN_NUM)) if (sug[k] !== undefined) out.push({ f: k, from: num(sug[k]), to: num(o[k]) });
-    for (const [f, cur] of [['rent', sumBy(o.rent)], ['lisa', sumBy(o.lisa)]]) {
+    // Märgiloendist lisatud read (allikas: 'margid') tulevad skeemist, mitte soovituse parandusest – õppimisse ei lähe
+    const own = rows => (Array.isArray(rows) ? rows : []).filter(r => !r || r.allikas !== 'margid');
+    for (const [f, cur] of [['rent', sumBy(own(o.rent))], ['lisa', sumBy(own(o.lisa))]]) {
       const a = sug[f] || {};
       for (const pid of [...new Set([...Object.keys(a), ...Object.keys(cur)])]) out.push({ f, pid, from: num(a[pid]), to: num(cur[pid]) });
     }

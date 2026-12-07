@@ -69,7 +69,7 @@
     const st = !s.tv_on ? status(false, 'Tähtaegade meeldetuletused on välja lülitatud', 'Pakkumiste nimekirja kohal näidatakse lähenevaid ja möödunud tähtaegu siiski kõigile.')
       : o.error ? status('half', 'Viimane meeldetuletus ebaõnnestus', E(o.error))
         : status(true, `Meeldetuletus saadetakse igal päeval kell ${E(s.tv_kell)}`, o.last ? `Viimati ${E(fmtDT(o.last))}${o.info && o.info.saadetud ? ': ' + E(o.info.saadetud.length ? o.info.saadetud.join(', ') : 'polnud midagi saata') : ''}.` : 'Veel pole saadetud.');
-    return `${st}${ctx.smtpOk ? '' : '<p class="note warnn" style="list-style:none">E-posti saatmine on seadistamata – meeldetuletused vajavad seda. <a href="#/seaded/epost">Seadista e-post</a></p>'}
+    return `${st}${ctx.smtpOk ? '' : '<p class="note warnn nwarn">E-posti saatmine on seadistamata – meeldetuletused vajavad seda. <a href="#/seaded/epost">Seadista e-post →</a></p>'}
     <form class="card" id="tv_f"><h2>Tähtaegade meeldetuletused</h2>
       <p class="hint">Igal hommikul saadetakse kiri pakkumistest, mille tähtaeg on lähiajal: <b>mustandid</b>, mille tähtaeg on N päeva jooksul või juba möödas (kuni 30 päeva), ja <b>saadetud</b> pakkumised, mille tähtaeg on N päeva jooksul. Kui nimekiri on tühi, kirja ei saadeta.</p>
       <label class="ck"><input type="checkbox" name="tv_on"${s.tv_on ? ' checked' : ''}>Saada meeldetuletused e-postiga</label>
@@ -189,8 +189,9 @@
     if (!it.length) return '';
     const late = it.filter(o => o.d < 0).length;
     const w = d => d < 0 ? `möödas ${-d} p` : d === 0 ? 'täna' : d === 1 ? 'homme' : `${d} p pärast`;
-    return `<div class="note dlban${late ? ' dlate' : ''}" role="status"><b>${late ? `${late} pakkumise tähtaeg on möödas` : ''}${late && it.length > late ? ', ' : ''}${it.length > late ? `${it.length - late} pakkumise tähtaeg ${days ? `${days} päeva jooksul` : 'täna'}` : ''}:</b>
-      ${it.slice(0, 6).map(o => `<span class="dli"><a href="#/p/${E(o.id)}">${E(o.nr)} ${E(String(o.nm || 'Nimetu').slice(0, 50))}</a> (${E(fmtD(o.dl))}, ${w(o.d)})</span>`).join(' · ')}${it.length > 6 ? ` · … ja veel ${it.length - 6}` : ''}</div>`;
+    // Üks rida pakkumise kohta: märk (sama stiil nagu nimekirja tähtaja veerus), number + objekt, kuupäev – kitsal ekraanil murdub
+    return `<div class="note dlban${late ? ' dlate' : ''}" role="status"><b class="dlh">${late ? `${late} pakkumise tähtaeg on möödas` : ''}${late && it.length > late ? ', ' : ''}${it.length > late ? `${it.length - late} pakkumise tähtaeg ${days ? `${days} päeva jooksul` : 'täna'}` : ''}:</b>
+      <ul class="dll">${it.slice(0, 6).map(o => `<li class="dli"><span class="${o.d < 0 ? 'dlwarn' : 'dlsoon'}">${w(o.d)}</span> <a href="#/p/${E(o.id)}"><span class="dln">${E(o.nr)}</span> ${E(String(o.nm || 'Nimetu').slice(0, 60))}</a> <span class="dld">${E(fmtD(o.dl))}</span></li>`).join('')}${it.length > 6 ? `<li class="dli dlmore">… ja veel ${it.length - 6}</li>` : ''}</ul></div>`;
   }
 
   // ---------- „Uus päringust“: .eml → tekst + manused, .msg → selgitus ----------

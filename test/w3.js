@@ -317,7 +317,7 @@ async function integration() {
 
     // 12: DWG
     r = await call('m', 'margid/plokid', 'POST', { data: Buffer.concat([Buffer.from('AC1032'), Buffer.alloc(300)]).toString('base64'), name: 'a.dwg' });
-    eq(r.s, 400); ok(r.j.dwg && /2018/.test(r.j.versioon) && r.j.eelvaade === null && /DXF/.test(r.j.juhis), 'DWG info');
+    eq(r.s, 200); ok(r.j.dwg && /2018/.test(r.j.versioon) && r.j.eelvaade === null && /DXF/.test(r.j.juhis), 'DWG info');
 
     // 21: reeglid
     eq((await call('t', 'tooajad/reeglid')).j.reeglid.maxVahetus, 16);

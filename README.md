@@ -84,6 +84,7 @@ node test/w4imap.js     # IMAP-klient võlts-serveri vastu, päringud e-postist 
 node test/w4sched.js    # ajastaja (võltskell), tähtaegade meeldetuletused (võlts-SMTP)
 node test/w4backup.js   # automaatne varukoopia, uuenduste kontroll (võlts-GitHub)
 node test/w4index.js    # pakkumiste indeks: 3000 pakkumist enne/pärast
+node test/e2e.js        # läbiv test: kogu rakendus võlts-välisteenustega (õigused, päring → saatmine → versioon/õppimine, märgid, e-post, varukoopia, Telegram, taaskäivitus)
 sh build-spk.sh         # dist/RPEPakkumised-<versioon>.spk
 ```
 

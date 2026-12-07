@@ -832,3 +832,102 @@ button.mg-aic{cursor:pointer}
 input.dbad{border-color:var(--red)!important;box-shadow:0 0 0 1px var(--red)}
 .dlban{margin:0 0 14px;font-size:14px;line-height:1.6}.dlban b{margin-right:4px}.dlban a{color:inherit;font-weight:600}.dli{white-space:nowrap}
 .dlban.dlate{border-left-color:var(--red);background:light-dark(#fdf0ec,#2e140c);border-color:light-dark(#f3c7bb,#5a2418)}
+
+/* ===== UX-ülevaatus v0.13 uued vaated ===== */
+/* tähtaegade bänner: üks rida pakkumise kohta, märk ees (sama mis nimekirja tähtaja veerus); kitsal ekraanil murdub */
+.dlban .dlh{display:block;margin:0 0 6px}
+.dll{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.dlban .dli{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;white-space:normal;line-height:1.4}
+.dli .dlwarn,.dli .dlsoon{margin-left:0;flex:none;min-width:84px;text-align:center;box-sizing:border-box}
+.dli .dln{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dli .dld{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.dli.dlmore{color:var(--mut);padding-left:2px}
+.list td.obj .b-epost{margin-left:4px}
+/* mobiili nimekiri: tähtaeg (koos märgiga) üle kahe veeru, et number ei lõiguks („RPE-2026-…“) */
+@media(max-width:600px){
+  .list.stack:not(.lgen) td:nth-child(4){grid-column:2/3}
+  .list.stack:not(.lgen) td:nth-child(5){grid-column:3/5;white-space:nowrap}
+  .list.stack:not(.lgen) td:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dli .dlwarn,.dli .dlsoon{min-width:0}
+}
+/* muud .list tabelid (kliendid, logid, tagasiside): tavaline sildiga kaart, mitte pakkumiste nimekirja paigutus */
+@media(max-width:600px){
+  .list.stack.lgen tr{display:grid;grid-template-columns:none;gap:0;padding:12px 0;border-bottom:1px solid var(--line)}
+  .list.stack.lgen td{display:flow-root;grid-column:auto!important;grid-row:auto!important;padding:3px 0;padding-inline-start:112px;text-align:start;font-size:14px;white-space:normal;overflow:visible;color:inherit;border:0}
+  .list.stack.lgen td::before{display:block;content:attr(data-l);float:inline-start;width:104px;margin-inline-start:-112px;color:var(--mut);font-size:13px}
+  .list.stack.lgen td:empty{display:none}
+  .list.stack.lgen td.empty{padding:24px 8px}.list.stack.lgen td.empty::before{display:none}
+  .list.stack.lgen td.xc{position:absolute;right:0;top:6px;width:auto;padding:0}.list.stack.lgen td.xc::before{display:none}
+  .list.stack.lgen tr{position:relative}
+  .list.stack.lgen td{font-weight:400}
+  .list.stack.cltb td:nth-child(1),.list.stack.cltb td:nth-child(2){padding-inline-start:0}
+  .list.stack.cltb td:nth-child(1)::before,.list.stack.cltb td:nth-child(2)::before{display:none}
+  .list.stack.cltb td:nth-child(1){font-size:16px;padding-bottom:2px}
+  .list.stack.cltb td:nth-child(2){padding-bottom:6px}
+}
+/* staatilised KPI-d (statistika, versioon): pole klõpsatavad – hover ei muuda äärist */
+div.kpi:hover{border-color:var(--line)}
+/* dialoogi täislaiuses väli */
+.g2 .span2{grid-column:1/-1}
+/* statistika: graafik mahub kaardi laiusesse; võiduprotsendi read kitsal ekraanil kahel real */
+.schart{min-width:0}
+.stfilt select{display:block;width:auto;min-width:170px;margin-top:4px}
+@media(max-width:600px){
+  .stfilt label{flex:1 1 140px;min-width:0}.stfilt select{width:100%;min-width:0}
+  .hbar{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}
+  .hb-l{grid-column:1;white-space:normal}.hb-v{grid-column:2;grid-row:1;min-width:0}.hb-t{grid-column:1/-1}
+}
+/* versiooni dialoog: üks kerimisala (kiri ei keri eraldi) */
+.dlg-wide .dbody{display:block}
+.dlg-wide .dbody>details{margin-top:12px}
+/* variandid: iga variant oma plokis, kokkusumma päises */
+.vblk{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;margin:0 0 12px;background:var(--soft2)}
+.vblk.voff{background:none;border-style:dashed}
+.vblk.voff .vbn,.vblk.voff .vbt{opacity:.7}
+.vbh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.vbh label.ck{flex:1 1 220px;font-size:15px;gap:8px;min-width:0}
+.vbn{font-weight:600;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbn:empty{display:none}.vbn::before{content:"– "}
+.vbs{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px dashed var(--line);color:var(--mut)}
+.vblk:not(.voff) .vbs{display:none}
+.vbt{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;font-variant-numeric:tabular-nums}
+.vbt b{font-size:17px;color:var(--head)}.vbt small{color:var(--mut);font-size:12.5px}
+.vblk .erows{margin-top:6px}
+#varBox>.hint:first-child{margin-top:0}
+/* etapid: nimetus võtab vaba laiuse */
+.ettb td.nmc{width:100%;min-width:180px}
+@media(max-width:600px){.ettb.stack td.nmc{min-width:0}}
+/* „Uus päringust“: väli, mille kohta reeglid ja tehisaru erinevad */
+label.cfl input{border-color:light-dark(#e0a345,#a8701c)}
+.cflag{display:inline-block;font-size:11px;font-weight:700;padding:0 7px;border-radius:999px;background:var(--soft);color:light-dark(#8a4f00,#ffc56b);border:1px solid light-dark(#f6d49b,#5a3d14);vertical-align:1px;margin-left:2px}
+.cfbox{margin-top:12px;display:grid;gap:10px}
+.cfrow .chips{margin-top:4px!important}
+.cfk{font-weight:600;font-size:14px}
+/* DWG: eelvaade ja juhis kõrvuti */
+.mg-dwg .note.mg-bad{margin:0 0 12px}
+.mg-dwgb{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:8px 24px;align-items:start}
+.mg-dwgb .mg-pv{margin:0;max-width:min(100%,520px)}.mg-dwgb figcaption{margin:6px 0 0}
+.mg-dwgb .steps{margin:6px 0 10px}
+@media(max-width:700px){.mg-dwgb{grid-template-columns:1fr}}
+/* .wiz sammude pealkiri on 16px, aga vihjeteksti sees olev rasvane jääb teksti suuruseks */
+.wiz .hint b{font-size:inherit}
+/* valikukaardid (reeglid, kasutaja roll): pealkiri tumedam ja loetav, 3 valikut mahuvad ühele reale */
+.seg{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.segopt span{color:var(--ink);font-size:14px;font-weight:400;letter-spacing:0;line-height:1.35}
+.segopt b{font-size:15px;color:var(--head)}
+.g.g-fill{grid-template-columns:repeat(auto-fill,minmax(180px,240px))}
+@media(max-width:600px){.g.g-fill{grid-template-columns:1fr 1fr}}
+/* kaardi sees olev olekukaart (nt automaatne varukoopia): ilma topeltvarjuta */
+.card .card.aistat{box-shadow:none;background:var(--soft2);margin:0 0 14px;padding:12px 16px}
+/* teavitused: hoiatuse link samal real */
+.note.warnn.nwarn{display:block;list-style:none}
+.note.warnn.nwarn a{font-weight:600;white-space:nowrap}
+/* hinnakiri: rühma päis (pealkiri + „Lisa rida“) */
+#t_pr tr.grp td .grph{display:flex;align-items:flex-end;gap:8px 12px;flex-wrap:wrap}
+#t_pr tr.grp td .grph>div{flex:1 1 260px;min-width:0}
+#t_pr tr.grp td .grpadd{float:none;margin:0}
+.phead>.saved{margin-left:auto}
+@media(max-width:600px){.stfilt select{padding-inline:10px 4px;font-size:15px}}
+/* dialoogi jalus kitsal ekraanil: nupud murduvad, mitte tekst nupu sees */
+.dfoot{flex-wrap:wrap}
+@media(max-width:480px){.dfoot{padding:12px 16px}.dfoot>button{white-space:nowrap}#cldlg #cl_off{flex:1 1 100%;order:-1}#cldlg .dfoot .sp{display:none}#cldlg .dfoot>button:not(#cl_off){flex:1 1 0}}

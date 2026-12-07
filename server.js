@@ -407,7 +407,7 @@ async function api(req, res, parts) {
       if (b.ver !== undefined && +b.ver !== (cur.ver || 0)) return send(res, 409, { error: 'Kuu andmeid on vahepeal muudetud (uus import või teine kasutaja). Lae leht uuesti.' });
       const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
       const al = aliases(); const oldList = cur.kirjed; const old = new Map(cur.kirjed.map(e => [e.id, e]));
-      cur.kirjed = (Array.isArray(b.kirjed) ? b.kirjed : []).slice(0, 5000).map(e => {
+      cur.kirjed = (Array.isArray(b.kirjed) ? b.kirjed : []).filter(e => e && typeof e === 'object').slice(0, 5000).map(e => {
         const o = old.get(e.id) || {};
         const shown = String(e.worker || '').slice(0, 80), raw = o.raw || o.worker;
         // kui nime ei muudetud (kuvatav nimi = seose tulemus), hoitakse vestluse nimi alles
@@ -430,6 +430,7 @@ async function api(req, res, parts) {
     }
     if (k && !parts[2] && method === 'DELETE') { try { fs.renameSync(monthFile(k), monthFile(k) + '.kustutatud-' + Date.now()); A('Tööaegade kuu kustutatud', k); } catch (e) { /* */ } return send(res, 200, { ok: true }); }
     if (k && parts[2] === 'xlsx' && method === 'GET') {
+      try { tooajad.syncMonth(k); } catch (e) { console.error('Telegram → tööajad:', e.message); } // Excelis samad read mis kuu ülevaates
       const cur = readJSON(monthFile(k), { kirjed: [] }); const al = aliases();
       const list = cur.kirjed.filter(e => al[e.worker] !== '-').map(e => al[e.worker] ? Object.assign({}, e, { worker: al[e.worker] }) : e).sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
       const workers = [...new Set(list.map(e => e.worker))], groups = [...new Set(list.map(e => e.group))].sort();
@@ -468,7 +469,7 @@ async function api(req, res, parts) {
     signs.setUserFile(path.join(DATA_DIR, 'margikataloog.json'));
     const mapping = readJSON(path.join(DATA_DIR, 'plokid.json'), {});
     const nm = String(b.name || '');
-    if (cad.isDwg(buf, nm)) { const i = cad.dwgInfo(buf); return send(res, 400, { error: `DWG-fail (${i.versioon}). ${i.juhis}`, dwg: true, versioon: i.versioon, juhis: i.juhis, eelvaade: i.eelvaade || null }); }
+    if (cad.isDwg(buf, nm)) { const i = cad.dwgInfo(buf); return send(res, 200, { error: `DWG-fail (${i.versioon}). ${i.juhis}`, dwg: true, versioon: i.versioon, juhis: i.juhis, eelvaade: i.eelvaade || null }); }
     if (cad.isDxf(buf, nm)) { try { const r = cad.countDxf(buf, nm, mapping); delete r.tekstid; return send(res, 200, Object.assign(r, { kataloog: signs.catalogList() })); } catch (e) { return send(res, 400, { error: 'DXF-i lugemine ebaõnnestus: ' + e.message }); } }
     try { const r = countBlocks(buf, nm, mapping); return send(res, 200, Object.assign(r, { kataloog: signs.catalogList(), allikas: 'plokid' })); }
     catch (e) { return send(res, 400, { error: e.message }); }
@@ -702,9 +703,10 @@ async function api(req, res, parts) {
     }
   }
   // Tehisaru automaatne seadistus: kontrollib võtit, valib mudeli, teeb testpäringu ja lülitab sisse
+  const AI_BASE = String(process.env.RPE_AI_BASE || 'https://api.anthropic.com').replace(/\/+$/, '');
   const aiHeaders = key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' });
   const aiModels = async key => {
-    const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: aiHeaders(key), signal: AbortSignal.timeout(20000) });
+    const r = await fetch(AI_BASE + '/v1/models?limit=100', { headers: aiHeaders(key), signal: AbortSignal.timeout(20000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const m = (j.error && j.error.message) || ('HTTP ' + r.status); const e = new Error(r.status === 401 ? 'Võti ei kehti (vale või kustutatud võti). Kopeeri võti uuesti.' : r.status === 403 ? 'Võtmel pole õigust: ' + m : 'Anthropicu vastus: ' + m); e.code = r.status === 401 ? 400 : 502; throw e; }
     return (j.data || []).map(x => ({ id: x.id, nimi: x.display_name || x.id, loodud: x.created_at || '' }));
@@ -724,7 +726,7 @@ async function api(req, res, parts) {
     const model = b.model && list.some(m => m.id === b.model) ? b.model : pickModel(list);
     sammud.push('Mudel valitud: ' + ((list.find(m => m.id === model) || {}).nimi || model));
     const t0 = Date.now();
-    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: aiHeaders(key), body: JSON.stringify({ model, max_tokens: 5, messages: [{ role: 'user', content: 'Vasta: OK' }] }), signal: AbortSignal.timeout(30000) }).catch(e => ({ ok: false, status: 0, json: async () => ({ error: { message: e.message } }) }));
+    const r = await fetch(AI_BASE + '/v1/messages', { method: 'POST', headers: aiHeaders(key), body: JSON.stringify({ model, max_tokens: 5, messages: [{ role: 'user', content: 'Vasta: OK' }] }), signal: AbortSignal.timeout(30000) }).catch(e => ({ ok: false, status: 0, json: async () => ({ error: { message: e.message } }) }));
     if (!r.ok) {
       const j = await r.json().catch(() => ({})); const m = (j.error && j.error.message) || ('HTTP ' + r.status);
       const raha = /credit|balance|billing/i.test(m);
@@ -779,7 +781,7 @@ async function api(req, res, parts) {
       writeJSON(PRICES_FILE, b); A('Hinnakiri muudetud', b.length + ' rida'); return send(res, 200, b);
     }
   }
-  if (await W1.handle(req, res, parts, { send, readBody, me, isAdmin, A, offerFile: id => validId(id) ? offerFile(id) : path.join(OFFERS_DIR, '-') })) return;
+  if (await W1.handle(req, res, parts, { send, readBody, me, isAdmin, A, offerFile: id => validId(id) ? offerFile(id) : path.join(OFFERS_DIR, '-'), indexPut: o => idx.put(o) })) return;
   // Märgiloend → pakkumine: loendatud märgid rendivahenditeks, postid/alused lisateenusteks (uus või olemasolev pakkumine)
   if (parts[0] === 'pakkumised' && parts[2] === 'margid' && method === 'POST') {
     if (!can('margid')) return noRight();
@@ -795,9 +797,11 @@ async function api(req, res, parts) {
       f = offerFile(parts[1]); if (!fs.existsSync(f)) return send(res, 404, { error: 'Pakkumist ei leitud' });
       o = readJSON(f, null); if (!o) return send(res, 500, { error: 'Pakkumise faili ei saa lugeda' });
     }
-    let r; try { r = require('./lib/margid-pakkumisse').addSignsToOffer(o, b, prices); } catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.message }); }
+    // saadetud/võidetud/kaotatud pakkumine arvutatakse saatmise hetke hindadega (nagu redaktor), kui kasutaja pole valinud praegust hinnakirja
+    const calcPrices = o.snap && Array.isArray(o.snap.hinnad) && !o.snapLive && ['saadetud', 'voidetud', 'kaotatud'].includes(o.staatus) ? o.snap.hinnad : prices;
+    let r; try { r = require('./lib/margid-pakkumisse').addSignsToOffer(o, b, calcPrices); } catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.message }); }
     if (!r.rent && !r.lisa) return send(res, 400, { error: 'Lisatavaid märke pole (vali märgid, mille kogus on üle 0).' });
-    try { const cr = RCalc.calc(o, prices); o.summa = cr.tot; (o.kl_rows || []).forEach((x, i) => { if (cr.rows[i]) x.pp = cr.rows[i].pp; }); } catch (e) { /* summa arvutatakse redaktoris */ }
+    try { const cr = RCalc.calc(o, calcPrices); o.summa = cr.tot; (o.kl_rows || []).forEach((x, i) => { if (cr.rows[i]) x.pp = cr.rows[i].pp; }); } catch (e) { /* summa arvutatakse redaktoris */ }
     o.updated = new Date().toISOString(); o.muutja = me.nimi;
     writeJSON(f, o); idx.put(o);
     A(isNew ? 'Pakkumine loodud märgiloendist' : 'Märgid lisatud pakkumisse', `${o.nr} ${o.nm || ''}: ${r.marke} märki (${r.rent} rida), ${r.lisa} lisarida, ${r.m} kuud`);
@@ -864,6 +868,7 @@ async function api(req, res, parts) {
     try { fs.mkdirSync(keep, { recursive: true }); for (const n of ['kasutajad.json', 'seaded.json', 'hinnakiri.json']) if (fs.existsSync(path.join(DATA_DIR, n))) fs.copyFileSync(path.join(DATA_DIR, n), path.join(keep, n)); } catch (e) { /* NAS-i õigused: jätka */ }
     for (const n of names) { const fp = path.join(DATA_DIR, ...n.split('/')); if (!fp.startsWith(DATA_DIR + path.sep)) continue; fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(fp + '.tmp', z.get(n)); fs.renameSync(fp + '.tmp', fp); }
     idx.rebuild();
+    try { tooajad.telegram.reload(); } catch (e) { /* bot käivitub järgmisel kontrollil */ } // taastatud telegram.json (token, sees/väljas) kohe kasutusse
     console.log(new Date().toISOString(), 'Varukoopia taastatud,', names.length, 'faili, taastaja', me.email); A('Varukoopia taastatud', names.length + ' faili');
     return send(res, 200, { ok: true, faile: names.length });
   }
@@ -876,8 +881,8 @@ function apiCall(method, p, body, user) {
   return new Promise((resolve, reject) => {
     const req = require('stream').Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
     Object.assign(req, { method, url: '/api/' + p, headers: { 'content-type': 'application/json' }, socket: { remoteAddress: 'e-post' }, sisemine: user });
-    const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, writeHead(c, h) { this.statusCode = c; Object.assign(this.headers, h || {}); return this; },
-      end(d) { let v = d; try { v = JSON.parse(Buffer.isBuffer(d) ? d.toString('utf8') : String(d)); } catch (e) { /* mitte-JSON */ } resolve({ status: this.statusCode, data: v, headers: this.headers }); } };
+    const res = { statusCode: 200, headers: {}, headersSent: false, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, writeHead(c, h) { this.statusCode = c; this.headersSent = true; Object.assign(this.headers, h || {}); return this; },
+      end(d) { this.headersSent = true; let v = d; try { v = JSON.parse(Buffer.isBuffer(d) ? d.toString('utf8') : String(d)); } catch (e) { /* mitte-JSON */ } resolve({ status: this.statusCode, data: v, headers: this.headers }); } };
     api(req, res, p.split('/').filter(Boolean)).catch(e => resolve({ status: e.code || 500, data: { error: e.message } }));
   });
 }
@@ -925,7 +930,8 @@ const handler = async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Keelatud', 'text/plain');
     return serveStatic(req, res, u.pathname);
   } catch (e) {
-    console.error(new Date().toISOString(), req.method, req.url, e);
+    // oodatud kasutajavead (400/403/404/409/413) ei ole serveri vead – logisse ainult ootamatud
+    if (![400, 403, 404, 409, 413].includes(e.code)) console.error(new Date().toISOString(), req.method, req.url, e);
     if (res.headersSent) { try { res.end(); } catch (er) { /* */ } return; }
     if (e.code === 413) { res.setHeader('Connection', 'close'); return send(res, 413, { error: e.message }); }
     if ([400, 403, 404, 409, 500].includes(e.code)) return send(res, e.code, { error: e.message });
