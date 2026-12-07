@@ -16,7 +16,7 @@ let toastT;
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 3200); }
 
 async function api(path, opt = {}) {
-  const r = await fetch('/api/' + path, { method: opt.method || 'GET', headers: opt.body ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin' });
+  const r = await fetch('/api/' + path, { method: opt.method || 'GET', headers: (opt.method || 'GET') !== 'GET' ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin' });
   if (r.status === 401 && path !== 'login') { showLogin(); throw new Error('login'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || ('Viga ' + r.status));
@@ -70,7 +70,8 @@ function calc(c) {
   const monthMaint = num(c.hk) * (2 * num(c.km) * kmp + (tripH + num(c.hh)) * num(c.br) * to);
   const ext = (monthRent + monthMaint) * (1 + num(c.mk) / 100);
   let tot = 0;
-  const rows = c.kl_rows.map(r => { const p = r.auto ? lk : num(r.p); const s = r.on ? p * num(r.q) : 0; tot += s; return Object.assign({}, r, { pp: p, s }); });
+  const r2 = v => Math.round(v * 100) / 100;
+  const rows = c.kl_rows.map(r => { const q = num(r.q) || 0; const p = r2(r.auto ? (q > 0 ? lk / q : lk) : num(r.p)); const s = r.on ? r2(p * q) : 0; tot += s; return Object.assign({}, r, { pp: p, s }); });
   return { rent, transport, labour, once, mk, lk, ext, visits, trips, drive, travelH, workH, rows, tot };
 }
 
@@ -93,39 +94,66 @@ window.addEventListener('hashchange', route);
 
 
 // ---------- märgiloendaja ----------
-let SG = { rows: [], file: '' };
+let SG = { rows: [], file: '', kat: [] };
 async function signsView() {
   if (saveT) await saveNow();
   app.innerHTML = `<div class="wrap"><div class="row" style="margin-bottom:16px"><a class="btn" href="#/">← Nimekiri</a><h1 class="sp">Märgiloendaja</h1></div>
-  <div class="card"><h2>Lae üles liikluskorralduse skeem (PDF)</h2><p class="hint">Programm loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a …) ja loendab need kokku. Legend ja tiitliplokk jäetakse välja. Töötab vektor-PDF-iga; skaneeritud joonist ei saa lugeda. Märgi, mille juures tähist pole, ei loeta – kontrolli arvud skeemi vastu ja paranda tabelis.</p>
+  <div class="card"><h2>Lae üles liikluskorralduse skeem (PDF)</h2><p class="hint">Programm loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a, 2x158 …) ja loendab need kokku, ka CAD-plokkide sees. Legend, legendi veerg ja tiitliplokk jäetakse välja, samuti kaugused (200 m). Töötab vektor-PDF-iga; skaneeritud joonist ei saa lugeda. Märki, mille juures tähist pole, ei loeta – kontrolli arvud skeemi vastu.</p>
     <div class="row"><input type="file" id="sg_file" accept=".pdf,application/pdf" style="max-width:420px"><button class="pri" id="sg_go">Loe märgid</button><span class="saved" id="sg_st"></span></div></div>
   <div id="sg_res"></div></div>`;
   $('sg_go').onclick = async () => {
     const f = $('sg_file').files[0]; if (!f) { toast('Vali PDF-fail.'); return; }
-    $('sg_st').textContent = 'Loen…';
-    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
-    try { const d = await api('margid', { method: 'POST', body: { data } }); SG = { rows: d.rows || [], file: f.name, note: d.note, legend: d.legend, other: d.other, pages: d.pages }; $('sg_st').textContent = ''; drawSigns(); }
-    catch (e) { $('sg_st').textContent = ''; if (e.message !== 'login') toast('Viga: ' + e.message); }
+    if (f.size > 80e6) { toast('Fail on liiga suur (max 80 MB).'); return; }
+    const btn = $('sg_go'); btn.disabled = true; $('sg_st').textContent = 'Loen…';
+    try {
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+      const d = await api('margid', { method: 'POST', body: { data } });
+      SG = { rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, kat: d.kataloog || [] };
+      drawSigns();
+    } catch (e) { if (e.message !== 'login') toast('Viga: ' + e.message); }
+    finally { const b = $('sg_go'); if (b) b.disabled = false; const st = $('sg_st'); if (st) st.textContent = ''; }
   };
   if (SG.rows.length) drawSigns();
 }
 function drawSigns() {
   const el = $('sg_res'); if (!el) return;
-  const total = () => SG.rows.reduce((s, r) => s + (Number(r.count) || 0), 0);
+  const total = () => SG.rows.reduce((s, r) => s + (r.use ? Math.max(0, Math.round(Number(r.count) || 0)) : 0), 0);
   if (!SG.rows.length) { el.innerHTML = `<div class="card"><p>${esc(SG.note || 'Märke ei leitud.')}</p></div>`; return; }
+  const unknown = SG.rows.filter(r => !r.known && !r.manual).length;
   el.innerHTML = `<div class="card"><div class="row"><h2 class="sp">${esc(SG.file)} – kokku <span id="sg_tot">${total()}</span> märki</h2><button id="sg_add">+ Rida</button><button id="sg_cp">Kopeeri</button><button class="pri" id="sg_xl">Salvesta Excel</button></div>
-    <p class="hint">${SG.legend ? `Legendist välja jäetud ${SG.legend} tähist. ` : ''}${SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja (nt majanumbrid). ` : ''}Mitu märki ühe tähise all (virnas) loetakse ühena – kontrolli. Kogust, nime ja infot saab muuta.</p>
-    <table id="sg_tb"><thead><tr><th>Märk</th><th>Nimetus</th><th>Rühm</th><th style="width:90px">Kogus</th><th>Info</th><th></th></tr></thead><tbody>${SG.rows.map((r, i) => `<tr data-i="${i}">
-      <td><input data-f="code" value="${esc(r.code)}" style="width:90px"></td><td><input data-f="name" value="${esc(r.name)}"></td><td>${esc(r.group)}</td>
-      <td><input data-f="count" type="number" min="0" value="${esc(r.count)}"></td><td><input data-f="info" value="${esc(r.info)}"></td><td><button class="x" data-del="${i}" title="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>`;
+    <p class="hint">${SG.pages ? `Lehti: ${SG.pages}. ` : ''}${SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist. ` : ''}${SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja. ` : ''}${unknown ? `<b style="color:var(--red)">${unknown} tähist pole kataloogis – kontrolli, kas need on märgid (nt majanumber).</b> ` : ''}Linnukeseta rida Excelisse ei lähe.</p>
+    <div class="scroll"><table id="sg_tb" class="stack"><thead><tr><th>Arvesta</th><th>Märk</th><th>Nimetus</th><th>Rühm</th><th style="width:90px">Kogus</th><th>Info</th><th></th></tr></thead><tbody>${SG.rows.map((r, i) => `<tr data-i="${i}"${!r.known && !r.manual ? ' style="background:light-dark(#fdecea,#3a1c19)"' : ''}>
+      <td><input type="checkbox" data-f="use"${r.use ? ' checked' : ''} aria-label="Arvesta"></td>
+      <td><input data-f="code" value="${esc(r.code)}" style="width:90px"></td><td><input data-f="name" value="${esc(r.name)}" style="min-width:200px"></td><td data-grp>${esc(r.group)}</td>
+      <td><input data-f="count" type="number" min="0" step="1" value="${esc(r.count)}"></td><td><input data-f="info" value="${esc(r.info)}" style="min-width:200px"></td><td><button class="x" data-del="${i}" title="Eemalda" aria-label="Eemalda">✕</button></td></tr>`).join('')}</tbody></table></div>
+    ${SG.check && SG.check.length ? `<details style="margin-top:12px"><summary>Välja jäetud numbrid, mida kontrollida (${SG.check.length})</summary><ul>${SG.check.map(c => `<li>${esc(c.text)} – leht ${esc(c.page)}, ${esc(c.reason)}</li>`).join('')}</ul></details>` : ''}</div>`;
+  labelCells();
   const tb = $('sg_tb');
-  tb.oninput = e => { const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.f) return; const r = SG.rows[+tr.dataset.i]; r[e.target.dataset.f] = e.target.dataset.f === 'count' ? num(e.target.value) : e.target.value; r.manual = true; $('sg_tot').textContent = total(); };
+  tb.oninput = e => {
+    const tr = e.target.closest('tr'), f = e.target.dataset.f; if (!tr || !f) return;
+    const r = SG.rows[+tr.dataset.i];
+    if (f === 'use') r.use = e.target.checked;
+    else if (f === 'count') r.count = Math.max(0, Math.round(num(e.target.value)));
+    else r[f] = e.target.value;
+    if (f === 'code') {
+      const c = String(r.code).trim().toLowerCase(); let k = c, hit = null;
+      while (k.length >= 3 && !hit) { hit = SG.kat.find(x => x.code === k); k = k.slice(0, -1); }
+      r.group = hit ? hit.group : ({ 1: 'Hoiatusmärgid', 2: 'Eesõigusmärgid', 3: 'Keelu- ja mõjualamärgid', 4: 'Kohustusmärgid', 5: 'Osutusmärgid', 6: 'Juhatusmärgid', 7: 'Teeninduskohamärgid' }[c[0]] || '');
+      if (hit && !r.nameManual) { r.name = hit.name; tr.querySelector('[data-f="name"]').value = hit.name; }
+      tr.querySelector('[data-grp]').textContent = r.group;
+    }
+    if (f === 'name') r.nameManual = true;
+    if (f !== 'use') r.manual = true;
+    $('sg_tot').textContent = total();
+  };
+  tb.onchange = e => { if (e.target.type === 'checkbox') tb.oninput(e); };
   tb.onclick = e => { const b = e.target.closest('[data-del]'); if (b) { SG.rows.splice(+b.dataset.del, 1); drawSigns(); } };
-  $('sg_add').onclick = () => { SG.rows.push({ code: '', name: '', group: '', info: '', count: 1, manual: true }); drawSigns(); };
-  $('sg_cp').onclick = () => { const t = document.createElement('table'); t.innerHTML = SG.rows.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.count)}</td></tr>`).join(''); t.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(t); copyEl(t); t.remove(); };
+  $('sg_add').onclick = () => { SG.rows.push({ code: '', name: '', group: '', info: '', count: 1, manual: true, known: true, use: true }); drawSigns(); };
+  $('sg_cp').onclick = () => { const t = document.createElement('table'); t.innerHTML = SG.rows.filter(r => r.use).map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.count)}</td></tr>`).join(''); t.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(t); copyEl(t); t.remove(); };
   $('sg_xl').onclick = async () => {
     try {
       const r = await fetch('/api/margid/xlsx', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: SG.rows, file: SG.file }), credentials: 'same-origin' });
+      if (r.status === 401) { showLogin(); return; }
       if (!r.ok) throw new Error('Viga ' + r.status);
       const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
       a.href = url; a.download = 'Margid_' + SG.file.replace(/\.pdf$/i, '') + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
@@ -279,7 +307,16 @@ async function editView(id) {
     location.href = `mailto:${encodeURIComponent(C.email || '')}?subject=${encodeURIComponent(subj)}`;
     toast('Kiri on kopeeritud – kleebi see avanenud e-kirja (Ctrl+V).');
   };
-  if ($('xls')) $('xls').onclick = async () => { await saveNow(); location.href = '/api/pakkumised/' + C.id + '/kululoend'; };
+  if ($('xls')) $('xls').onclick = async () => {
+    await saveNow();
+    try {
+      const r = await fetch('/api/pakkumised/' + C.id + '/kululoend', { credentials: 'same-origin' });
+      if (r.status === 401) { showLogin(); return; }
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Viga ' + r.status)); }
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = url; a.download = `${C.nr}_kululoend.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) { toast('Kululoendit ei saanud teha: ' + e.message); }
+  };
   $('cpX').onclick = () => copyText(calc(C).rows.map(x => x.on ? String(Math.round(x.pp * 100) / 100).replace('.', ',') : '').join('\n'));
   $('csv').onclick = () => {
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, f = v => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -340,15 +377,16 @@ function letterHTML(r) {
   const c = C, vat = num(SET.km), lst = t => String(t || '').split('\n').map(s => s.trim()).filter(Boolean);
   const ee = [...lst(c.ee).map(esc), `Hooldus- ja kontrollkäike ${esc(num(c.hk))} korda kuus (kokku ${r.visits})`, `Rendi pikendamine ${eur(r.ext)} kuus (km-ta)`];
   const rows = r.rows.map(x => `<tr><td>${esc(x.art)}</td><td>${esc(x.nm)}</td><td style="text-align:right">${x.on ? esc(x.q) : ''}</td><td>${x.on ? esc(x.u) : ''}</td><td style="text-align:right;white-space:nowrap">${x.on ? eur(x.pp) : 'ei paku'}</td><td style="text-align:right;white-space:nowrap">${x.on ? eur(x.s) : ''}</td></tr>`).join('');
-  const tr = SET.tingimused ? `<a href="${esc(SET.tingimused)}">${esc(SET.tingimused)}</a>` : '';
+  const tr = SET.tingimused ? (/^https?:\/\//i.test(SET.tingimused) ? `<a href="${esc(SET.tingimused)}">${esc(SET.tingimused)}</a>` : esc(SET.tingimused)) : '';
+  const autoRow = r.rows.find(x => x.auto && x.on);
   return `<p>Tere${c.ki ? ' ' + esc(String(c.ki).split(' ')[0]) : ''}!</p>
-<p>Täname hinnapäringu eest. ${esc(SET.firma || 'RPE Liikluskorraldus OÜ')} esitab hinnapakkumise ${c.rh ? 'riigihanke ' + esc(c.rh) + ' ' : ''}„${esc(c.nm)}“ liikluskorraldustöödele. Tellija: ${esc(c.tl)}. Lahendus: ${esc(String(c.la).toLowerCase())}.</p>
-<p style="font-size:13px;color:#555">Pakkumise nr ${esc(c.nr)}, ${fmtDate(today())}</p>
+<p>Täname hinnapäringu eest. ${esc(SET.firma || 'RPE Liikluskorraldus OÜ')} esitab hinnapakkumise ${c.rh ? 'riigihanke ' + esc(c.rh) + ' ' : ''}${c.nm ? '„' + esc(c.nm) + '“ ' : ''}liikluskorraldustöödele.${c.tl ? ' Tellija: ' + esc(c.tl) + '.' : ''}${c.la ? ' Lahendus: ' + esc(String(c.la).toLowerCase()) + '.' : ''}</p>
+<p style="font-size:13px;color:#555">Pakkumise nr ${esc(c.nr)}, ${fmtDate(c.kuupaev || today())}</p>
 <table style="border-collapse:collapse"><tr><th>Art</th><th>Nimetus</th><th>Maht</th><th>Ühik</th><th>Ühikhind</th><th>Maksumus</th></tr>${rows}
 <tr><td colspan="5"><b>Kokku (km-ta)</b></td><td style="text-align:right;white-space:nowrap"><b>${eur(r.tot)}</b></td></tr>
 <tr><td colspan="5">Käibemaks ${vat}%</td><td style="text-align:right;white-space:nowrap">${eur(r.tot * vat / 100)}</td></tr>
 <tr><td colspan="5"><b>Kokku koos km-ga</b></td><td style="text-align:right;white-space:nowrap"><b>${eur(r.tot * (1 + vat / 100))}</b></td></tr></table>
-<p><b>Rida 70901 sisaldab:</b> ajutise liikluskorralduse vahendite renti, paigaldust ja demontaaži, hooldust ja kontrollkäike${c.lkp ? ', liikluskorralduse projekti koostamist' : ''}${c.koo ? ', kooskõlastamist' : ''}${num(c.it) ? `, ehitusobjekti infotahvleid (${num(c.it)} tk)` : ''}.</p>
+${autoRow ? `<p><b>Rida ${esc(autoRow.art)} sisaldab:</b> ajutise liikluskorralduse vahendite renti, paigaldust ja demontaaži, hooldust ja kontrollkäike${c.lkp ? ', liikluskorralduse projekti koostamist' : ''}${c.koo ? ', kooskõlastamist' : ''}${num(c.it) ? `, ehitusobjekti infotahvleid (${num(c.it)} tk)` : ''}.</p>` : ''}
 <p><b>Eeldused:</b></p><ul>${ee.map(s => `<li>${s}</li>`).join('')}</ul>
 ${lst(c.ei).length ? `<p><b>Pakkumine ei sisalda:</b></p><ul>${lst(c.ei).map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
 <p>Pakkumine kehtib ${esc(num(SET.kehtivus) || 30)} päeva.${tr ? ' Hinnapakkumise tingimused: ' + tr : ''}</p>
@@ -381,10 +419,9 @@ function buildOffer(g, files, text) {
   if (!o.nm) o.nm = (docs.find(d => d.nm) || {}).nm || '';
   const xl = files.find(f => f.kind === 'kululoend');
   if (xl) {
-    o.kl_rows = xl.kl.rows.map(r => {
-      const auto = /^70901/.test(r.art) || /ajutine liikluskorraldus/i.test(r.nm);
-      return { on: true, art: r.art, nm: r.nm, q: r.q, u: r.u, p: 0, xr: r.xr, auto };
-    });
+    // Ainult üks rida saab rea 70901 kogusumma (esimene 70901, muidu esimene „ajutine liikluskorraldus“)
+    let ai0 = xl.kl.rows.findIndex(r => /^70901/.test(r.art)); if (ai0 < 0) ai0 = xl.kl.rows.findIndex(r => /ajutine liikluskorraldus/i.test(r.nm));
+    o.kl_rows = xl.kl.rows.map((r, i) => ({ on: true, art: r.art, nm: r.nm, q: r.q, u: r.u, p: 0, xr: r.xr, auto: i === ai0 }));
     if (!o.kl_rows.some(r => r.auto)) o.kl_rows.push(row70901());
     o.xlsx = { fileId: xl.fileId, info: { sheetPath: xl.kl.sheetPath, col: xl.kl.col }, nimi: xl.name };
   }
@@ -396,6 +433,7 @@ function buildOffer(g, files, text) {
   o.kysimused = (g.kysimused || []).join('\n');
   o.logId = IMP && IMP.logId;
   o.markus = [...(ai && ai.kokkuvote ? ['Kokkuvõte (tehisaru): ' + ai.kokkuvote] : []), ...(ai ? (ai.hoiatused || []).map(h => '⚠ ' + h) : []), ...(ai ? (ai.olulised || []).map(x => '• ' + x) : []), ...(g.found || []).filter(f => /^Ei leidnud|kaalu/.test(f)).filter(f => !(sulg && /sulgemise/.test(f))), ...sent.map(s => '• ' + s), ...(g.links || []).map(l => 'Link: ' + l), ai && ai.vahendid && ai.vahendid.length ? 'Vahendid soovitas tehisaru – kontrolli kogused üle ja lisa kaugus baasist.' : 'Vahendite kogused on soovituslikud – kontrolli üle ja lisa kaugus baasist.'].join('\n');
+  o.kuupaev = today();
   o.allikas = { kiri: String(text || '').slice(0, 60000), failid: files.map(f => f.name) };
   return o;
 }
@@ -415,10 +453,14 @@ async function importView() {
   $('im_go').onclick = async () => {
     const text = $('im_txt').value, fl = [...$('im_files').files];
     if (!text.trim() && !fl.length && !$('im_extra').value.trim()) { toast('Kleebi kiri või lisa manus.'); return; }
+    const totalSize = fl.reduce((s, f) => s + f.size, 0);
+    if (totalSize > 80e6) { toast(`Failid kokku ${Math.round(totalSize / 1e6)} MB – lubatud kuni 80 MB.`); return; }
+    $('im_go').disabled = true;
     $('im_st').textContent = $('im_ai') && $('im_ai').checked ? 'Loen ja analüüsin tehisaruga (kuni 1–2 min)…' : 'Loen…';
     const files = await Promise.all(fl.map(f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(f); })));
     try { IMP = await api('parsi', { method: 'POST', body: { text, files, extra: $('im_extra').value, ai: !!($('im_ai') && $('im_ai').checked) } }); IMP.text = text; $('im_st').textContent = ''; drawImport(); }
     catch (e) { $('im_st').textContent = ''; if (e.message !== 'login') toast('Viga: ' + e.message); }
+    finally { const b = $('im_go'); if (b) b.disabled = false; }
   };
 }
 function drawImport() {
@@ -441,12 +483,14 @@ function drawImport() {
   $('im_res').oninput = e => { const d = e.target.dataset; if (d.g !== undefined && d.k === 'kysimused_t') { G[d.g].kysimused = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); return; } if (d.g !== undefined) G[d.g][d.k] = e.target.type === 'number' ? num(e.target.value) : e.target.value; if (d.fj !== undefined) IMP.files[d.fj].guess = +e.target.value; };
   $('im_res').onchange = e => { if (e.target.tagName === 'SELECT') $('im_res').oninput(e); };
   $('im_make').onclick = async () => {
-    const made = [];
-    for (let i = 0; i < G.length; i++) {
-      if (!document.querySelector(`[data-gon="${i}"]`).checked) continue;
-      const o = await api('pakkumised', { method: 'POST', body: buildOffer(G[i], IMP.files.filter(f => f.kind !== 'muu' && f.guess === i), IMP.text) });
-      made.push(o);
-    }
+    const made = []; const btn = $('im_make'); if (btn.disabled) return; btn.disabled = true;
+    try {
+      for (let i = 0; i < G.length; i++) {
+        if (G[i].made || !document.querySelector(`[data-gon="${i}"]`).checked) continue;
+        const o = await api('pakkumised', { method: 'POST', body: buildOffer(G[i], IMP.files.filter(f => f.kind !== 'muu' && f.guess === i), IMP.text) });
+        G[i].made = o.id; made.push(o);
+      }
+    } catch (e) { btn.disabled = false; if (e.message !== 'login') toast('Pakkumise loomine ebaõnnestus: ' + e.message + (made.length ? ` (${made.length} on juba loodud)` : '')); return; }
     if (!made.length) { toast('Vali vähemalt üks päring.'); return; }
     IMP = null;
     toast(made.length === 1 ? 'Pakkumine loodud.' : `Loodud ${made.length} pakkumist.`);

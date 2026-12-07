@@ -14,6 +14,18 @@ assert.strictEqual(kulli.ki, 'Lauri Lodjak');
 assert.strictEqual(uru.ku, 3, 'uuem kiri täpsustab ehitusaja');
 assert.strictEqual(uru.la, 'Ajutised foorid');
 assert.strictEqual(uru.dl, '2026-12-14');
+// E-kirja variandid (Outlook eesti keeles, Gmail, edastatud, mitu hanget ühes kirjas, eri kuupäevavormid)
+const M = f => analyse(fs.readFileSync(path.join(__dirname, 'mails', f), 'utf8'), { now: new Date(2026, 11, 7) });
+assert.strictEqual(M('dl_kuni.txt')[0].dl, '2026-12-16', 'kuni 16.12 (ehituse algus ei ole tähtaeg)');
+assert.strictEqual(M('dl_short.txt')[0].dl, '2026-12-16', 'kuni 16.12.26 vahemiku järel');
+assert.strictEqual(M('dl_short.txt')[0].rh, '318466', 'RHR 318466');
+assert.strictEqual(M('dl_kuni.txt')[0].ki, 'Jaan Tamm', 'Lugupidamisega, nimi samal real');
+assert.strictEqual(M('gmail.txt')[0].ki, 'Lauri Lodjak', 'Gmaili kirjavahetus');
+assert.strictEqual(M('outlook_et.txt')[0].kl, 'Nordecon AS');
+const q = M('quotes.txt'); assert.strictEqual(q.length, 2, 'kaks hanget ühes kirjas');
+assert.strictEqual(q.find(x => x.rh === '318356').nm, 'Uru silla ja selle pealesõitude remont');
+assert.strictEqual(require('../lib/parse').deadlineOf('Pakkumise tähtaeg: 16. detsember 2026'), '2026-12-16');
+assert.strictEqual(M('nosig.txt')[0].ku, 5, 'Ehitus 5 kuud');
 // märgiloendur: skeemi tekstijuppide näidis (Tulika tn); legendi märk 331 ei tohi sisse minna
 const { countSigns, signsXlsx } = require('../lib/signs');
 const sg = countSigns(JSON.parse(fs.readFileSync(path.join(__dirname, 'skeem-margid.json'), 'utf8')));
@@ -25,4 +37,20 @@ assert.strictEqual(sg.rows.find(r => r.code === '158').name, 'Teetööd');
 assert.ok(/kollane taust/i.test(sg.rows.find(r => r.code === '537bk').info));
 const xl = signsXlsx(sg.rows, { file: 'x.pdf' });
 assert.strictEqual(xl.slice(0, 2).toString(), 'PK');
+// Sünteetilised skeemid (test/pdf/cases.py): plokid (XObject), legend, virnastatud tähised, ühikud
+const { pdfText } = require('../lib/pdf');
+const cnt = f => { const runs = []; pdfText(fs.readFileSync(path.join(__dirname, 'pdf', f)), 300, runs); return Object.fromEntries(countSigns(runs).rows.map(r => [r.code, r.count])); };
+assert.deepStrictEqual(cnt('02_xobject.pdf'), { '158': 3, '351': 1 }, 'tähised CAD-plokis');
+assert.deepStrictEqual(cnt('15_nested_xobj.pdf'), { '158': 1, '351': 1 }, 'pesastatud plokk');
+assert.deepStrictEqual(cnt('06_legend.pdf'), { '158': 2, '351': 1 }, 'legend + tiitliplokk eraldi');
+assert.deepStrictEqual(cnt('06c_legend_only.pdf'), { '158': 2, '351': 1 }, 'legendi veerg');
+assert.deepStrictEqual(cnt('06d_two_sheets.pdf'), { '158': 1, '351': 1 }, 'kaks lehte ühel PDF-lehel');
+assert.deepStrictEqual(cnt('09_stacked.pdf'), { '158': 6, '351': 2 }, '2x158, 158(2tk), 351+158');
+assert.deepStrictEqual(cnt('18_tstar.pdf'), { '158': 1, '351': 1, '686a': 1 }, "T* ja ' operaatorid");
+assert.deepStrictEqual(cnt('20_group7.pdf'), { '351': 1, '711': 1, '721': 1 }, 'rühm 7');
+assert.deepStrictEqual(cnt('23_stacked_lines.pdf'), { '158': 3, '351': 2 }, 'üksteise all olevad read');
+assert.deepStrictEqual(cnt('24_units.pdf'), { '158': 1, '351': 1 }, '200 m, 150m on kaugused');
+// katkine PDF ei tohi serverit kinni panna
+const bad = Buffer.concat([fs.readFileSync(path.join(__dirname, 'pdf', '02_xobject.pdf')).slice(0, 400), Buffer.from('x'.repeat(300))]);
+const t0 = Date.now(); try { pdfText(bad, 300, []); } catch (e) { /* viga on lubatud */ } assert.ok(Date.now() - t0 < 3000, 'katkine PDF');
 console.log('OK – testid läbitud');

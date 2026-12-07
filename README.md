@@ -26,7 +26,7 @@ RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NA
 
 11. **Märgiloendaja** (leht „Märgid“). Lae üles liikluskorralduse skeem (vektor-PDF): rakendus loeb joonise tekstikihist iga märgi juures oleva tähise (351, 158, 686a …), loendab need kokku ja annab tabeli (märk, nimetus, rühm, kogus, info), mida saab muuta ja Excelina alla laadida. Legend ja tiitliplokk jäetakse välja. Märki, mille juures tähist pole, ja ühe tähise all virnastatud märke ei saa eristada – kontrolli arvud skeemi vastu. Märkide nimesid saab täiendada failiga `margikataloog.json` andmekaustas: `[{"kood":"351","nimi":"Kiiruspiirang","info":"…"}]`.
 
-Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine, mitte tehisintellekt.
+Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine; tehisaru kasutatakse ainult siis, kui see on seadetes sisse lülitatud.
 
 ## Paigaldamine Synology NAS-i (SPK)
 
@@ -38,7 +38,7 @@ Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine, mitte
 
 Andmed asuvad kaustas `/var/packages/RPEPakkumised/var/data`. Need säilivad uuendamisel. Varukoopia saad alla laadida lehelt **Seaded → Varukoopia**.
 
-Pordi muutmiseks kirjuta uus number faili `/var/packages/RPEPakkumised/var/port` ja taaskäivita pakett.
+Port valitakse paigaldusviisardis: viisard näitab NAS-i vabu porte ja pordi saab ka ise sisestada. Hiljem saab porti muuta lehel **Seaded → Port** ilma taaskäivituseta. Teine võimalus on kirjutada number faili `/var/packages/RPEPakkumised/var/port` ja paketi taaskäivitada.
 
 ## Varuvariant: Container Manager (Docker)
 
