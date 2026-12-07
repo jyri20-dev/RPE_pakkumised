@@ -1288,3 +1288,36 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 #ed_send .xlsq{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px 12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 #ed_send .xlsqr{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:0}
 #ed_send .xlsqr select{width:auto;min-width:0}
+
+/* Outlookist päringu valimine */
+.olbox{border-color:#c8d4e4}
+.olbox .olhead{margin-bottom:6px}
+.olbox .olhead h2{margin:0}
+.olbox .steps{margin:8px 0 0;padding-left:20px}
+.olbox .steps li{margin:4px 0}
+.olcode p{margin:10px 0 6px}
+.olcodev{font:700 26px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;background:var(--soft2);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.olacc{align-items:center;margin-bottom:10px}
+.olsearch{align-items:flex-end;gap:8px 10px;margin-bottom:12px}
+.olsearch label{margin:0}
+.olsearch .olk{flex:0 1 220px}
+.olsearch .olq{flex:1 1 260px}
+.ollist{max-height:min(60vh,560px);overflow:auto;border:1px solid var(--line);border-radius:12px}
+.ollist>.hint,.ollist>.err{padding:14px}
+.olmsgs{list-style:none;margin:0;padding:0}
+.olmsgs li+li{border-top:1px solid var(--line)}
+.olmsg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:10px 14px;min-height:0;box-shadow:none;font-weight:400;color:var(--ink)}
+.olmsg:hover,.olmsg:focus-visible{background:var(--soft)}
+.olmsg.loading{opacity:.55;cursor:progress}
+.olfrom{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.olmsg.unread .olfrom,.olmsg.unread .olsubj{font-weight:700}
+.oldate{color:var(--mut);font-size:13px;white-space:nowrap}
+.olsubj{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.olprev{grid-column:1/-1;color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.olatt{margin-right:6px}
+@keyframes olpulse{0%,100%{box-shadow:0 0 0 0 rgb(250 162 28/.0)}50%{box-shadow:0 0 0 6px rgb(250 162 28/.35)}}
+#im_go.pulse{animation:olpulse .8s ease-in-out 3}
+@media(prefers-reduced-motion:reduce){#im_go.pulse{animation:none}}
+.olbox{scroll-margin-top:calc(var(--toph,0px) + 80px)}
+#ol_cfg{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.olcode .spin,.olbox .hint .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--or);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-1px;margin-right:4px}

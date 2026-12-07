@@ -41,6 +41,8 @@ const learn = require('./lib/learn').makeLearn(DATA_DIR);
 const backup = require('./lib/backup');
 const { makeIndex } = require('./lib/index');
 const { makeAutomation } = require('./lib/automaatika');
+const { makeOutlook } = require('./lib/outlook');
+const { mailToInput } = require('./lib/intake');
 const FILES_DIR = path.join(DATA_DIR, 'failid');
 const { makeW1 } = require('./lib/w1api');
 const { maskSecrets } = require('./lib/links');
@@ -189,7 +191,7 @@ function serveStatic(req, res, urlPath) {
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Ei leitud', 'text/plain');
     // Uuenduse järel peab brauser laadima uue app.js/app.css (versioon aadressis)
-    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
+    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid|outlook)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
     res.end(data);
   });
@@ -277,6 +279,8 @@ async function api(req, res, parts) {
   if (['kaugus', 'kliendid', 'statistika'].includes(P0) && !can('pakkumised')) return noRight();
   // Taustatööde ja e-posti päringute teed (lib/automaatika.js)
   { const r = await auto.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
+  // Outlook (Microsoft 365) postkastist päringu valimine (lib/outlook.js)
+  { const r = await outlook.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
   { const r = await lingid.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
 
   if (parts[0] === 'mina' && method === 'PUT') {
@@ -906,6 +910,7 @@ function apiCall(method, p, body, user) {
     api(req, res, p.split('/').filter(Boolean)).catch(e => resolve({ status: e.code || 500, data: { error: e.message } }));
   });
 }
+const outlook = makeOutlook({ dataDir: DATA_DIR, mailToInput });
 const auto = makeAutomation({ dataDir: DATA_DIR, version: APP_VERSION, pakett: PAKETT, readJSON, writeJSON, settingsFile: SETTINGS_FILE, pricesFile: PRICES_FILE, users, index: idx, audit, sendMail, smtpCfg,
   call: (m, p, b) => apiCall(m, p, b, { id: 'epost', nimi: 'E-post', email: '', roll: 'admin', aktiivne: true }) });
 

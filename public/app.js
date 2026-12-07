@@ -687,10 +687,12 @@ function helpView(open) {
   const sec = (id, title, body, show = true) => show ? `<details class="card" id="abi_${id}"${open === id ? ' open' : ''}><summary><h2>${title}</h2></summary><div class="abi">${body}</div></details>` : '';
   app.innerHTML = `<div class="wrap"><div class="phead"><h1>Abi</h1></div><p class="hint lead">Lühijuhendid programmi osade kohta. Klõpsa pealkirjal, et juhend avada.</p>
   ${sec('pakkumine', 'Pakkumise koostamine päringust', `<ol>
-    <li><b>Pakkumised → + Uus päringust</b>. Kleebi e-kirja tekst (kogu kirjavahetus, ka edasisaadetud osa) ja lisa manused: kululoend (.xlsx), eritingimused (.docx), seletuskiri ja joonised (.pdf).</li>
+    <li><b>Pakkumised → + Uus päringust</b>. Vajuta <b>Võta Outlookist</b>, vali kaust ja kiri – tekst ja manused lisatakse ise. Või kleebi e-kirja tekst (kogu kirjavahetus, ka edasisaadetud osa) ja lisa manused: kululoend (.xlsx), eritingimused (.docx), seletuskiri ja joonised (.pdf).</li>
     <li>Programm leiab RH numbri(d), tähtaja, kliendi, tööde kestuse, teed ja kollased read kululoendis. Mitu hanget ühes kirjas → igaühest eraldi pakkumine.</li>
     <li>Kontrolli analüüsi (punased märkused ja <b>küsimused kliendile</b>), vajuta <b>Koosta pakkumine</b>. Kaaskiri ja täidetud kliendi kululoend tulevad pakkumise lehelt.</li>
-    <li>Kui midagi jäi leidmata: <b>Logi</b> näitab, mida igast failist loeti ja miks.</li></ol>`, can('pakkumised'))}
+    <li>Kui midagi jäi leidmata: <b>Logi</b> näitab, mida igast failist loeti ja miks.</li></ol>
+    <h3>Outlooki ühendus (Microsoft 365)</h3>
+    <p>Admin registreerib ühe korra Microsoft Entra ID-s rakenduse (juhend avaneb, kui vajutad esimest korda <b>Võta Outlookist</b>) ja sisestab selle ID-d. Iga kasutaja logib seejärel ühe korra oma Microsofti kontoga sisse: programm näitab koodi, see sisestatakse lehel microsoft.com/devicelogin. Igaüks näeb ainult oma postkasti. Programm ainult loeb kirju – midagi ei saadeta, muudeta ega kustutata. Ühenduse saab katkestada samas aknas („Katkesta ühendus“).</p>`, can('pakkumised'))}
   ${sec('margid', 'Märgiloendaja ja märkide hinnapakkumine', `<ol>
     <li><b>Märgid</b> → lae liikluskorralduse skeem (PDF). Tähised loetakse joonise tekstist; legend ja tiitliplokk jäetakse välja.</li>
     <li>Täpseim: AutoCADis <b>DATAEXTRACTION</b> → plokkide nimed ja kogused CSV/Excelina → lae sama koha peal. Tundmatu ploki nimele määra tähis üks kord – see jääb meelde.</li>
@@ -1851,6 +1853,7 @@ async function importView() {
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (!e.dataTransfer.files.length) return; $('im_files').files = e.dataTransfer.files; $('im_files').dispatchEvent(new Event('change')); };
   RPEExt.emlHook($('im_files'), $('im_txt'), extCtx()); // salvestatud kiri (.eml) → tekst + manused
   RPELingid.importInit(extCtx()); // kirja lingid → taustal allalaadimine (lingid.js)
+  if (window.RPEOutlook) RPEOutlook.importInit(extCtx()); // kirja valimine Outlooki postkastist (outlook.js)
   $('im_blank').onclick = () => createBlankOffer($('im_blank'));
   // Tehisaruga loeb tehisaru kõik manused ise (ka joonised ja pildid) – lisateksti kast on siis peidetud valikulise lingi taha
   const aiOn = () => !!($('im_ai') && $('im_ai').checked);
