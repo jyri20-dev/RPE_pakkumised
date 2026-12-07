@@ -7,6 +7,8 @@ PIDF="$VAR/rpe.pid"
 LOG="$VAR/rpe.log"
 PORT=8573
 [ -f "$VAR/port" ] && PORT="$(cat "$VAR/port")"
+case "$PORT" in ""|*[!0-9]*) PORT=8573 ;; esac
+[ "$PORT" -lt 1024 ] || [ "$PORT" -gt 65535 ] && PORT=8573
 
 find_node() {
   for n in /var/packages/Node.js_v22/target/usr/local/bin/node \

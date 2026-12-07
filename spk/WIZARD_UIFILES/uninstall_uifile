@@ -1,0 +1,8 @@
+[{
+  "step_title": "Andmed kustutatakse",
+  "items": [{
+    "type": "multiselect",
+    "desc": "<b>NB!</b> Paketi eemaldamisel kustutab DSM kõik RPE Pakkumiste andmed (pakkumised, kasutajad, tööajad, märkide mälu, seaded). Kui andmeid on vaja, katkesta ja lae enne alla varukoopia: RPE Pakkumised → Seaded → Varukoopia → Laadi varukoopia alla. Uuendamisel (uue versiooni paigaldamisel) jäävad andmed alles.",
+    "subitems": [{ "key": "wizard_backup_ok", "desc": "Sain aru, varukoopia on tehtud või andmeid pole vaja", "defaultValue": false, "validator": { "fn": "{var v=arguments[0]; if(!v) return 'Märgi linnuke või katkesta eemaldamine'; return true;}" } }]
+  }]
+}]

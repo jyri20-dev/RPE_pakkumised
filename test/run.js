@@ -82,4 +82,24 @@ const wf = fs.readdirSync(path.join(__dirname, 'whatsapp')).map(n => ({ name: n,
 const sh = wt.buildShifts(wt.readExports(wf)).map(x => [x.worker, x.group, x.date, x.start, x.end, x.hours]);
 assert.deepStrictEqual(sh.filter(x => x[0] === 'Aadu'), [['Aadu', 'Viimsi', '2026-12-03', '12:58', '20:01', 7.05], ['Aadu', 'Viimsi', '2026-12-04', '13:00', '20:00', 7], ['Aadu', 'Keila', '2026-12-05', '19:00', '00:00', 5], ['Aadu', 'Keila', '2026-12-07', '18:00', '01:15', 7.25]]);
 assert.ok(sh.some(x => x[0] === 'Mart Kask' && x[2] === '2026-12-04' && x[3] === '17:00' && x[5] === 5), 'eile 17-22');
+
+{ // üksiksõnumid: mis loetakse tööajaks ja mis mitte
+  const mkT = (d, h, m) => new Date(Date.UTC(2026, 11, d, h, m));
+  const R = ['Aadu', 'Mart Kask', 'Jüri'];
+  const ev = (d, h, m, s, t) => wt.classify({ time: mkT(d, h, m), sender: s, text: t }, R).map(e => e.worker + ':' + e.kind + ':' + ((e.start || e.at).toISOString().slice(5, 16)) + (e.end ? '>' + e.end.toISOString().slice(5, 16) : ''));
+  for (const t of ['Pärnu mnt 15-17 töö tehtud', 'Tööd 10.12-12.12', 'Tee suletud 9.00-15.00', 'STOP märk on puudu', 'Märgid valmis', 'Tellisin 2-3 alust', 'kas sa alustad?', 'Lõpetan, homme alustan 7.00', 'Lõuna 12.00-12.30']) assert.deepStrictEqual(ev(3, 9, 0, 'Aadu', t), [], t);
+  assert.deepStrictEqual(ev(4, 0, 15, 'Aadu', 'Lõpetasin 23.30'), ['Aadu:end:12-03T23:30']);
+  assert.deepStrictEqual(ev(5, 9, 0, 'Aadu', '3.12 tegin 8.00-17.00'), ['Aadu:range:12-03T08:00>12-03T17:00']);
+  assert.deepStrictEqual(ev(20, 9, 0, 'Aadu', 'Lõpetasin 19.12 kell 17'), ['Aadu:end:12-19T17:00']);
+  assert.deepStrictEqual(ev(4, 20, 5, 'Jüri', 'Aadu töötas kella 20.30ni'), ['Aadu:end:12-04T20:30']);
+  assert.deepStrictEqual(ev(3, 8, 0, 'Jüri', 'Aadu ja Mart alustasid 8.00'), ['Aadu:start:12-03T08:00', 'Mart Kask:start:12-03T08:00']);
+  assert.deepStrictEqual(ev(3, 8, 0, 'Aadu', 'Alustan Pärnu mnt 15, kell 8.00'), ['Aadu:start:12-03T08:00']);
+  // dubleeritud sõnumid, süsteemiread ja USA kuupäevad
+  const chat = '12/3/26, 7:58 AM - Aadu: Alustan\n12/3/26, 7:58 AM - Aadu: Alustan\n12/3/26, 9:00 AM - Jüri added Mart\n12/3/26, 4:30 PM - Aadu: Lõpetan\n12/13/26, 8:00 AM - Aadu: Alustan';
+  const s2 = wt.buildShifts([{ group: 'G', messages: wt.parseChat(chat) }]);
+  assert.strictEqual(s2[0].date, '2026-12-03'); assert.strictEqual(s2[0].hours, 8.53); assert.strictEqual(s2.length, 2);
+  // kattuvad vahetused arvestatakse üks kord
+  const s3 = wt.buildShifts([{ group: 'A', messages: wt.parseChat('03.12.2026, 18:00 - Aadu: tegin 8-16\n03.12.2026, 18:05 - Aadu: Täna tegin 12-17') }]);
+  assert.strictEqual(s3.reduce((t, x) => t + x.hours, 0), 9);
+}
 console.log('OK – testid läbitud');

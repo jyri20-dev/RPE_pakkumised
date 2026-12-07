@@ -19,7 +19,7 @@ async function api(path, opt = {}) {
   const r = await fetch('/api/' + path, { method: opt.method || 'GET', headers: (opt.method || 'GET') !== 'GET' ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin' });
   if (r.status === 401 && !['login', 'mina', 'seadistus', 'taasta', 'unustasin'].includes(path)) { ME = null; showLogin(); throw new Error('login'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || ('Viga ' + r.status));
+  if (!r.ok) throw Object.assign(new Error(d.error || ('Viga ' + r.status)), { status: r.status });
   return d;
 }
 
@@ -49,6 +49,10 @@ function labelCells() {
 // ---------- olek ----------
 let SET = {}, PRICES = [], ME = null;
 const isAdmin = () => !!(ME && ME.roll === 'admin');
+// Osad, kuhu kasutaja ligi pääseb (admin määrab)
+const MODS = [['pakkumised', 'Pakkumised'], ['margid', 'Märgiloendaja'], ['tooajad', 'Tööajad'], ['hinnakiri', 'Hinnakiri'], ['logi', 'Analüüsi logi']];
+const can = m => !!(ME && (ME.roll === 'admin' || (ME.oigused || []).includes(m)));
+const firstView = () => can('pakkumised') ? '' : can('margid') ? 'margid' : can('tooajad') ? 'tooajad' : can('hinnakiri') ? 'hinnakiri' : can('logi') ? 'logi' : 'konto';
 const P = id => PRICES.find(p => p.id === id) || { p: 0, nm: '?' };
 
 // ---------- arvutus ----------
@@ -72,7 +76,7 @@ function calc(c) {
   const ext = (monthRent + monthMaint) * (1 + num(c.mk) / 100);
   let tot = 0;
   const r2 = v => Math.round(v * 100) / 100;
-  const rows = c.kl_rows.map(r => { const q = num(r.q) || 0; const p = r2(r.auto ? (q > 0 ? lk / q : lk) : num(r.p)); const s = r.on ? r2(p * q) : 0; tot += s; return Object.assign({}, r, { pp: p, s }); });
+  const rows = c.kl_rows.map(r => { const q0 = num(r.q) || 0; const q = r.auto && q0 <= 0 ? 1 : q0; const p = r2(r.auto ? lk / q : num(r.p)); const s = r.on ? r2(p * q) : 0; tot += s; return Object.assign({}, r, { pp: p, s }); });
   return { rent, transport, labour, once, mk, lk, ext, visits, trips, drive, travelH, workH, rows, tot };
 }
 
@@ -81,20 +85,27 @@ async function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [view, id] = h.split('/');
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (view || 'list') || (view === 'p' && a.dataset.nav === 'list')));
+  // vaated, kuhu kasutajal pole õigust → esimene lubatud vaade
+  const need = { p: 'pakkumised', uus: 'pakkumised', '': 'pakkumised', list: 'pakkumised', logi: 'logi', hinnakiri: 'hinnakiri', margid: 'margid', tooajad: 'tooajad' }[view || ''];
+  const admOnly = view === 'seaded' || view === 'kasutajad';
+  if (ME && ((need && !can(need)) || (admOnly && !isAdmin()))) { const f = firstView(); if ((f || '') !== (view || '')) { location.hash = '#/' + f; return; } }
   try {
     if (view === 'p' && id) return await editView(id);
     if (view === 'uus') return await importView();
     if (view === 'logi') return await logView(id);
     if (view === 'hinnakiri') return await pricesView();
     if (view === 'margid') return await signsView();
-    if (view === 'seaded') return isAdmin() ? await settingsView() : await listView();
-    if (view === 'kasutajad') return isAdmin() ? await usersView() : await listView();
+    if (view === 'seaded') return await settingsView();
+    if (view === 'kasutajad') return await usersView();
+    if (view === 'abi') return helpView(id);
     if (view === 'konto') return await accountView();
-    if (view === 'tooajad') return isAdmin() ? await workView(id) : await listView();
+    if (view === 'tooajad') return await workView(id);
     return await listView();
   } catch (e) { if (e.message !== 'login') app.innerHTML = `<p class="pad">Viga: ${esc(e.message)}</p>`; }
 }
 window.addEventListener('hashchange', route);
+// Nuppude ja vormide vead, mida käsitleja ise ei püüa, näidatakse teatena (muidu jääks kasutaja teadmatusse)
+window.addEventListener('unhandledrejection', e => { const m = e.reason && e.reason.message; if (m && m !== 'login') { toast(m); e.preventDefault(); } });
 
 
 // ---------- märgiloendaja ----------
@@ -119,7 +130,7 @@ async function signsView() {
     try {
       const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
       const d = isPdf ? await api('margid', { method: 'POST', body: { data } }) : await api('margid/plokid', { method: 'POST', body: { data, name: f.name } });
-      SG = { lastBlocks: isPdf ? null : { data, name: f.name }, unmapped: d.unmapped || [], ignored: d.ignored || [], allikas: d.allikas || 'pdf', columns: d.columns, mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta ? Object.assign({}, SG.meta, { objekt: f.name.replace(/\.(pdf|csv|xlsx?|txt)$/i, '') }) : null, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, postid: d.postid || 0, postidelMarke: d.postidelMarke || 0, kat: d.kataloog || [] };
+      SG = { lastBlocks: isPdf ? null : { data, name: f.name }, unmapped: d.unmapped || [], ignored: d.ignored || [], allikas: d.allikas || 'pdf', columns: d.columns, warnings: d.warnings || [], mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta ? Object.assign({}, SG.meta, { objekt: f.name.replace(/\.(pdf|csv|xlsx?|txt)$/i, '') }) : null, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: f.name, note: d.note, legend: d.legend, other: d.other, check: d.check || [], pages: d.pages, postid: d.postid || 0, postidelMarke: d.postidelMarke || 0, kat: d.kataloog || [] };
       drawSigns();
     } catch (e) { if (e.message !== 'login') toast('Viga: ' + e.message); }
     finally { const b = $('sg_go'); if (b) b.disabled = false; const st = $('sg_st'); if (st) st.textContent = ''; }
@@ -132,7 +143,7 @@ function drawSigns() {
   if (!SG.rows.length) { el.innerHTML = `<div class="card"><p>${esc(SG.note || 'Märke ei leitud.')}</p></div>`; return; }
   const unknown = SG.rows.filter(r => !r.known && !r.manual).length;
   el.innerHTML = `<div class="card"><div class="row"><h2 class="sp">${esc(SG.file)} – kokku <span id="sg_tot">${total()}</span> märki</h2><button id="sg_add">+ Rida</button><button id="sg_cp">Kopeeri</button><button class="pri" id="sg_xl">Salvesta Excel</button></div>
-    <p class="hint">${SG.allikas === 'plokid' ? `AutoCADi plokkide loendist (veerud: ${esc(Object.values(SG.columns || {}).filter(Boolean).join(', '))}). ` : ''}${SG.pages ? `Lehti: ${SG.pages}. ` : ''}${SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist. ` : ''}${SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja. ` : ''}${unknown ? `<b style="color:var(--red)">${unknown} tähist pole kataloogis – kontrolli, kas need on märgid (nt majanumber).</b> ` : ''}Linnukeseta rida Excelisse ei lähe.</p>
+    <p class="hint">${SG.allikas === 'plokid' ? `AutoCADi plokkide loendist (veerud: ${esc(Object.values(SG.columns || {}).filter(Boolean).join(', '))}). ` : ''}${SG.pages ? `Lehti: ${SG.pages}. ` : ''}${SG.legend ? `Legendist/tiitliplokist välja jäetud ${SG.legend} tähist. ` : ''}${SG.other ? `Teise kirjasuurusega ${SG.other} numbrit jäeti välja. ` : ''}${unknown ? `<b style="color:var(--red)">${unknown} tähist pole kataloogis – kontrolli, kas need on märgid (nt majanumber).</b> ` : ''}Linnukeseta rida Excelisse ei lähe.</p>${(SG.warnings || []).map(w => `<p class="hint" style="color:var(--red)">${esc(w)}</p>`).join('')}
     <div class="scroll"><table id="sg_tb" class="stack"><thead><tr><th>Arvesta</th><th>Märk</th><th>Nimetus</th><th>Rühm</th><th style="width:90px">Kogus</th><th>Info</th><th></th></tr></thead><tbody>${SG.rows.map((r, i) => `<tr data-i="${i}"${!r.known && !r.manual ? ' style="background:light-dark(#fdecea,#3a1c19)"' : ''}>
       <td><input type="checkbox" data-f="use"${r.use ? ' checked' : ''} aria-label="Arvesta"></td>
       <td><input data-f="code" value="${esc(r.code)}" style="width:90px"></td><td><input data-f="name" value="${esc(r.name)}" style="min-width:200px"></td><td data-grp>${esc(r.group)}</td>
@@ -149,7 +160,7 @@ function drawSigns() {
       await api('margid/plokk', { method: 'PUT', body: { nimi: u.name, kood } });
       const keep = { mem: SG.mem, q: SG.q, extras: SG.extras, offers: SG.offers, meta: SG.meta, lastBlocks: SG.lastBlocks };
       const d = await api('margid/plokid', { method: 'POST', body: SG.lastBlocks });
-      SG = Object.assign(keep, { unmapped: d.unmapped || [], ignored: d.ignored || [], allikas: 'plokid', columns: d.columns, rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: SG.file, kat: d.kataloog || [], check: [], pages: 0 });
+      SG = Object.assign(keep, { unmapped: d.unmapped || [], ignored: d.ignored || [], allikas: 'plokid', columns: d.columns, warnings: d.warnings || [], rows: (d.rows || []).map(r => Object.assign(r, { use: true })), file: SG.file, kat: d.kataloog || [], check: [], pages: 0 });
       drawSigns(); toast(kood === '-' ? 'Plokk jäetakse edaspidi välja.' : `Plokk „${u.name}“ = ${kood}.`);
     } catch (er) { if (er.message !== 'login') toast(er.message); }
   };
@@ -350,6 +361,46 @@ async function accountView() {
   };
 }
 
+// ---------- abi ----------
+function helpView(open) {
+  const sec = (id, title, body, show = true) => show ? `<details class="card" id="abi_${id}"${open === id ? ' open' : ''}><summary><h2 style="display:inline">${title}</h2></summary><div class="abi">${body}</div></details>` : '';
+  app.innerHTML = `<div class="wrap"><h1 style="margin-bottom:16px">Abi</h1>
+  ${sec('pakkumine', 'Pakkumise koostamine päringust', `<ol>
+    <li><b>Pakkumised → + Uus päringust</b>. Kleebi e-kirja tekst (kogu kirjavahetus, ka edasisaadetud osa) ja lisa manused: kululoend (.xlsx), eritingimused (.docx), seletuskiri ja joonised (.pdf).</li>
+    <li>Programm leiab RH numbri(d), tähtaja, kliendi, tööde kestuse, teed ja kollased read kululoendis. Mitu hanget ühes kirjas → igaühest eraldi pakkumine.</li>
+    <li>Kontrolli analüüsi (punased märkused ja <b>küsimused kliendile</b>), vajuta <b>Koosta pakkumine</b>. Kaaskiri ja täidetud kliendi kululoend tulevad pakkumise lehelt.</li>
+    <li>Kui midagi jäi leidmata: <b>Logi</b> näitab, mida igast failist loeti ja miks.</li></ol>`, can('pakkumised'))}
+  ${sec('margid', 'Märgiloendaja ja märkide hinnapakkumine', `<ol>
+    <li><b>Märgid</b> → lae liikluskorralduse skeem (PDF). Tähised loetakse joonise tekstist; legend ja tiitliplokk jäetakse välja.</li>
+    <li>Täpseim: AutoCADis <b>DATAEXTRACTION</b> → plokkide nimed ja kogused CSV/Excelina → lae sama koha peal. Tundmatu ploki nimele määra tähis üks kord – see jääb meelde.</li>
+    <li>Kontrolli read, sisesta hinnad (jäävad meelde) ja <b>Laadi hinnapakkumine (Excel)</b> – täidetakse ettevõtte Exceli põhi.</li></ol>`, can('margid'))}
+  ${sec('tooajad', 'Tööajad WhatsAppi gruppidest (ilma botita)', `<p>Töötab ilma igasuguse botita – piisab kord kuus vestluste eksportimisest.</p><ol>
+    <li>Telefonis ava objekti grupp → <b>⋮ → Veel → Ekspordi vestlus</b> (Android) või grupi nimi → <b>Ekspordi vestlus</b> (iPhone) → <b>Ilma meediata</b>.</li>
+    <li>Saada fail endale e-postiga või salvesta. Tee sama iga grupiga.</li>
+    <li><b>Tööajad</b> → lohista .txt/.zip failid → kontrolli grupi (objekti) nimesid → <b>Loe sisse ja arvuta tunnid</b>.</li>
+    <li>Punased read vajavad kontrolli (algus või lõpp puudub, kattuvad ajad, ainult kestus). Paranda lahtris – käsitsi muudetud rida ei kirjutata järgmisel impordil üle.</li>
+    <li><b>Nimed</b>: seo sama inimese eri nimed („Aadu“, „Aadu Tamm“, telefoninumber) üheks; „-“ = mitte töötaja.</li>
+    <li><b>Laadi Excel</b> – kokkuvõte töötajate ja objektide kaupa ning kõik vahetused koos algse sõnumiga.</li></ol>
+    <p class="hint">Mida programm mõistab: „Alustan“, „Lõpetan“ (aeg sõnumi kellast või tekstist, nt „alustasin 7.30“), „19.00–00.00“, „Eile tegin 17–22“, „Aadu alustas kell 13“, „Aadu ja Mart alustasid 8.00“, „3.12 tegin 8–17“. Ei loe tööajaks: küsimusi, „homme…“, aadresse (Pärnu mnt 15–17), teede sulgemise aegu, lõunapausi. Sama kuu uuesti importimine asendab ainult selle vestluse ajavahemiku automaatsed read.</p>`, can('tooajad'))}
+  ${sec('bot', 'Automaatne kogumine (bot) – valikuline', `<p>Bot pole kohustuslik: ilma selleta töötab kõik ülaltoodud ekspordi kaudu. Bot lisab ainult selle, et sõnumid jõuavad programmi ise. Seda <b>ei ole veel ehitatud</b>; valikud on:</p>
+    <ul><li><b>Telegrami bot (soovitus)</b> – tasuta, lisatakse olemasolevasse Telegrami gruppi nagu liige, NAS-is ei pea porte avama ega domeeni olema. Töötajad kirjutavad gruppi nagu praegu.</li>
+    <li><b>WhatsAppi ametlik Cloud API</b> – eraldi telefoninumber ja Meta ettevõtte konto; bot <b>ei saa olla tavalise WhatsAppi grupi liige</b>, töötajad saadaksid sõnumi botile otse („Alustan“). Vajab avalikku https-aadressi (nt Cloudflare Tunnel).</li>
+    <li><b>Eraldi WhatsAppi kasutaja grupis</b> (telefon/WhatsApp Web, mis loeb kõiki gruppe) – tehniliselt võimalik, aga ainult mitteametlike tööriistadega; WhatsApp võib numbri blokeerida ja see on vastuolus WhatsAppi tingimustega, seega töökindlaks lahenduseks ei soovita. Ohutu variant: eraldi telefon, mis on gruppides, ja sealt kord kuus eksport (nagu ülal) – siis ei sõltu see töötajate telefonidest.</li></ul>
+    <p class="hint">Enne automaatset kogumist teavita töötajaid, milleks gruppide sõnumeid kasutatakse (tööaja arvestus), kui kaua andmeid hoitakse ja kes neid näeb. Tööaegadele ligipääsu saab anda ainult valitud kasutajatele (Kasutajad → Ligipääs).</p>`, can('tooajad'))}
+  ${sec('ai', 'Tehisaru (AI) lisamine – valikuline', `<p>Ilma tehisaruta töötab kõik reeglite põhjal. Tehisaru lisab parema arusaamise segastest kirjadest ja PDF-joonistest (loeb ka pildina olevaid lehti).</p><ol>
+    <li>Ava <b>console.anthropic.com</b>, loo konto (ettevõtte e-postiga) ja lisa makseviis (<b>Billing</b>) – tasu käib kasutuse järgi (sõltub kirja ja manuste mahust; hinnad vt console.anthropic.com). Määra seal soovi korral kuulimiit.</li>
+    <li><b>API Keys → Create Key</b>, nimeta nt „RPE NAS“, kopeeri võti (algab <code>sk-ant-</code>; näidatakse ainult üks kord).</li>
+    <li>Siin: <b>Seaded → Tehisaru</b> → kleebi võti, mudel jäta vaikimisi, märgi „Kasuta tehisaru“, <b>Salvesta</b> ja <b>Testi</b>.</li>
+    <li>Edaspidi kasutab <b>+ Uus päringust</b> tehisaru automaatselt; kui see ei vasta, tehakse analüüs reeglite põhjal. Võtme saab igal ajal eemaldada.</li></ol>
+    <p class="hint">Tehisaru kasutamisel saadetakse kirja tekst ja manused Anthropicu teenusesse analüüsiks. Võti hoitakse ainult NAS-is ega tule kunagi brauserisse tagasi. Seadistab admin.</p>`, isAdmin())}
+  ${sec('kasutajad', 'Kasutajad ja ligipääs', `<ul><li><b>Kasutajad → Lisa kasutaja</b>: nimi, e-post ja linnukesed, millele ta ligi pääseb (nt ainult Märgiloendaja). Tööajad on vaikimisi suletud.</li>
+    <li>Kutse e-postiga: kasutaja määrab ise parooli. E-posti saatmine seadistatakse <b>Seaded → E-post</b> (sh rakenduse aadress, mida linkides kasutatakse).</li>
+    <li>Parool ununes → sisselogimise lehel „Unustasin parooli“ (kui e-post on seadistatud) või admin määrab uue.</li>
+    <li><b>Varukoopia</b> (Seaded): lae regulaarselt alla – paketi eemaldamisel kustutab DSM andmed.</li></ul>`, isAdmin())}
+  </div>`;
+  if (open) { const el = $('abi_' + open); if (el) el.scrollIntoView(); }
+}
+
 // ---------- tööajad (admin) ----------
 let TT = null, ttSaveT = null;
 const hhmm = v => { const m = /^(\d{1,2})[:.]?(\d{2})?$/.exec(String(v || '').trim()); if (!m || +m[1] > 24 || +(m[2] || 0) > 59) return ''; return String(+m[1] % 24).padStart(2, '0') + ':' + (m[2] || '00'); };
@@ -361,7 +412,7 @@ async function workView(kuu) {
   app.innerHTML = `<div class="wrap"><div class="row" style="margin-bottom:16px"><h1 class="sp">Tööajad</h1>
     <select id="tt_m" style="width:auto">${[...new Set([kuu, ...list.kuud])].sort().reverse().map(k => `<option${k === kuu ? ' selected' : ''}>${k}</option>`).join('')}</select>
     <a class="btn pri" href="/api/tooajad/${esc(kuu)}/xlsx">Laadi Excel</a></div>
-  <div class="card"><h2>Lae WhatsAppi vestlused</h2>
+  <div class="card"><h2>Lae WhatsAppi vestlused <a href="#/abi/tooajad" style="font-size:14px;font-weight:normal">abi</a></h2>
     <p class="hint">Iga grupi kohta: WhatsAppis ava grupp → ⋮ (Android) või grupi nimi (iPhone) → <b>Ekspordi vestlus / Export chat</b> → <b>Ilma meediata</b> → salvesta või saada endale e-postiga. Lohista siia .txt või .zip failid (mitu korraga). Grupi nimi failinimest = objekt, seda saab enne sisselugemist muuta.</p>
     <div id="tt_drop" style="border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center"><input type="file" id="tt_f" multiple accept=".txt,.zip" style="max-width:360px"><p class="hint" style="margin:8px 0 0">või lohista failid siia</p></div>
     <div id="tt_files"></div></div>
@@ -383,7 +434,7 @@ async function workView(kuu) {
       } catch (er) { if (er.message !== 'login') toast(er.message); $('tt_go').disabled = false; $('tt_st').textContent = ''; }
     };
   };
-  const groupOf = n => n.replace(/^.*[\\/]/, '').replace(/\.(txt|zip)$/i, '').replace(/\s*\(\d+\)$/, '').replace(/^(WhatsApp\S*\s+(chat|vestlus)\S*\s*(with|grupiga|kasutajaga|-)?\s*)/i, '').trim();
+  const groupOf = n => n.replace(/^.*[\\/]/, '').replace(/\.(txt|zip)$/i, '').replace(/\s*\(\d+\)$/, '').replace(/^_?chat$/i, '').replace(/^(WhatsApp\S*\s+(chat|vestlus)\S*\s*(with|grupiga|kasutajaga|-)?\s*)/i, '').trim();
   const add = fl => { for (const f of fl) if (/\.(txt|zip)$/i.test(f.name)) picked.push({ name: f.name, file: f, group: groupOf(f.name) || 'Grupp' }); showPicked(); };
   $('tt_f').onchange = e => add([...e.target.files]);
   const dz = $('tt_drop');
@@ -394,17 +445,17 @@ async function workView(kuu) {
 }
 function ttSave() {
   clearTimeout(ttSaveT); const st = $('tt_sv'); if (st) st.textContent = 'Salvestamata…';
-  ttSaveT = setTimeout(async () => { try { await api('tooajad/' + TT.kuu, { method: 'PUT', body: { kirjed: TT.kirjed } }); const s2 = $('tt_sv'); if (s2) s2.textContent = 'Salvestatud'; } catch (e) { toast('Salvestamine ebaõnnestus: ' + e.message); } }, 700);
+  ttSaveT = setTimeout(async () => { try { const r = await api('tooajad/' + TT.kuu, { method: 'PUT', body: { kirjed: TT.kirjed, ver: TT.ver } }); TT.ver = r.ver; const s2 = $('tt_sv'); if (s2) s2.textContent = 'Salvestatud'; } catch (e) { toast(e.status === 409 ? 'Keegi teine muutis vahepeal seda kuud – lae leht uuesti (sinu viimast muudatust ei salvestatud).' : 'Salvestamine ebaõnnestus: ' + e.message); } }, 700);
 }
 function drawWork() {
   const el = $('tt_body'); if (!el) return;
-  const K = TT.kirjed || [];
+  const K = (TT.kirjed || []).filter(e => !e.peidetud);
   if (!K.length) { el.innerHTML = `<div class="card"><p class="empty">Kuu ${esc(TT.kuu)} kohta andmeid pole. Lae üles WhatsAppi vestlused.</p></div>`; return; }
   const workers = [...new Set(K.map(e => e.worker))].sort((a, b) => a.localeCompare(b)), groups = [...new Set(K.map(e => e.group))].sort();
   const sum = (w, g) => Math.round(K.filter(e => e.worker === w && (!g || e.group === g)).reduce((t, e) => t + (+e.hours || 0), 0) * 100) / 100;
   const warns = K.filter(e => e.warn).length;
   const f = TT.filt || '';
-  const rows = K.map((e, i) => Object.assign({ i }, e)).filter(e => !f || e.worker === f || (f === '!' && e.warn)).sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
+  const rows = (TT.kirjed || []).map((e, i) => Object.assign({ i }, e)).filter(e => !e.peidetud).filter(e => !f || e.worker === f || (f === '!' && e.warn)).sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
   const fh = n => (Math.round(n * 100) / 100).toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   el.innerHTML = `<div class="card"><h2>Kokkuvõte ${esc(TT.kuu)}</h2>
     <div class="scroll"><table class="stack"><thead><tr><th>Töötaja</th>${groups.map(g => `<th class="n">${esc(g)}</th>`).join('')}<th class="n">Kokku, h</th><th class="n">Päevi</th></tr></thead><tbody>${workers.map(w => `<tr><td><a href="#" data-fw="${esc(w)}">${esc(w)}</a>${K.some(e => e.worker === w && e.warn) ? ' <span class="badge b-kaotatud">kontrolli</span>' : ''}</td>${groups.map(g => `<td class="n">${sum(w, g) ? fh(sum(w, g)) : ''}</td>`).join('')}<td class="n"><b>${fh(sum(w))}</b></td><td class="n">${new Set(K.filter(e => e.worker === w && e.hours > 0).map(e => e.date)).size}</td></tr>`).join('')}
@@ -419,7 +470,7 @@ function drawWork() {
       <td>${e.warn ? `<b style="color:var(--red)">${esc(e.warn)}</b><br>` : ''}<input data-k="markus" value="${esc(e.markus || '')}" placeholder="märkus" style="min-width:140px"><div class="hint" style="margin:2px 0 0;font-size:12px">${esc((e.src || []).join(' · '))}</div></td>
       <td><button class="x" data-del="${e.i}" aria-label="Kustuta">✕</button></td></tr>`).join('')}</tbody></table></div></div>
   <div class="card"><h2>Nimed</h2><p class="hint">Kui sama inimene on gruppides eri nimega (nt „Aadu“, „Aadu Tamm“, telefoninumber), seo need ühe nimega. „-“ = pole töötaja (nt juhataja, kes ainult kirjutab). Kehtib ka järgmistel kuudel.</p>
-    <div class="scroll"><table><thead><tr><th>Nimi vestluses</th><th>Arvesta nime all</th></tr></thead><tbody id="tt_al">${workers.map(w => `<tr><td>${esc(w)}</td><td><input data-al="${esc(w)}" placeholder="sama" style="max-width:220px" list="tt_wl"></td></tr>`).join('')}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Nimi vestluses</th><th>Arvesta nime all</th></tr></thead><tbody id="tt_al">${[...new Set((TT.kirjed || []).map(e => e.raw || e.worker))].sort((a, b) => a.localeCompare(b)).map(w => { const sh = (TT.kirjed.find(e => (e.raw || e.worker) === w) || {}); const cur = sh.peidetud ? '-' : sh.worker !== w ? sh.worker : ''; return `<tr><td>${esc(w)}</td><td><input data-al="${esc(w)}" value="${esc(cur)}" placeholder="sama" style="max-width:220px" list="tt_wl"></td></tr>`; }).join('')}</tbody></table></div>
     <datalist id="tt_wl">${workers.map(w => `<option value="${esc(w)}">`).join('')}</datalist>
     <button id="tt_als" style="margin-top:10px">Salvesta nimeseosed</button></div>`;
   labelCells();
@@ -437,7 +488,7 @@ function drawWork() {
   $('tt_add').onclick = () => { TT.kirjed.push({ worker: TT.filt && TT.filt !== '!' ? TT.filt : '', group: '', date: TT.kuu + '-01', start: '', end: '', hours: 0, manual: true, src: [], warn: '' }); ttSave(); drawWork(); };
   $('tt_als').onclick = async () => {
     const cur = (await api('tooajad/tootajad')).aliases || {};
-    document.querySelectorAll('[data-al]').forEach(i => { const v = i.value.trim(); if (v && v !== i.dataset.al) cur[i.dataset.al] = v; });
+    document.querySelectorAll('[data-al]').forEach(i => { const v = i.value.trim(); if (v && v !== i.dataset.al) cur[i.dataset.al] = v; else delete cur[i.dataset.al]; });
     await api('tooajad/tootajad', { method: 'PUT', body: { aliases: cur } }); toast('Nimeseosed salvestatud.'); workView(TT.kuu);
   };
 }
@@ -447,25 +498,27 @@ async function usersView() {
   const list = await api('kasutajad');
   const smtp = SET.smtpOk;
   app.innerHTML = `<div class="wrap"><h1 style="margin-bottom:16px">Kasutajad</h1>
-  <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Nimi</th><th>E-post</th><th>Roll</th><th>Olek</th><th>Viimati sees</th><th></th></tr></thead><tbody id="ut">${list.map(u => `<tr data-id="${esc(u.id)}">
+  <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Nimi</th><th>E-post</th><th>Roll</th><th>Ligipääs</th><th>Olek</th><th>Viimati sees</th><th></th></tr></thead><tbody id="ut">${list.map(u => `<tr data-id="${esc(u.id)}">
       <td><input data-u="nimi" value="${esc(u.nimi)}"></td><td><input data-u="email" type="email" value="${esc(u.email)}"></td>
       <td><select data-u="roll" style="min-width:115px"${u.id === ME.id ? ' disabled' : ''}><option value="kasutaja"${u.roll !== 'admin' ? ' selected' : ''}>Kasutaja</option><option value="admin"${u.roll === 'admin' ? ' selected' : ''}>Admin</option></select></td>
+      <td>${u.roll === 'admin' ? '<span class="hint" style="margin:0">kõik</span>' : `<div class="oig">${MODS.map(([m, t]) => `<label class="ck"><input type="checkbox" data-oig="${m}"${(u.oigused || []).includes(m) ? ' checked' : ''}>${t}</label>`).join('')}</div>`}</td>
       <td><label class="ck"><input type="checkbox" data-u="aktiivne"${u.aktiivne ? ' checked' : ''}${u.id === ME.id ? ' disabled' : ''}>aktiivne</label>${u.paroolita ? '<div class="hint" style="margin:0">parool määramata</div>' : ''}</td>
       <td>${u.viimati ? esc(fmtDate(u.viimati)) : '–'}</td>
-      <td><div class="row" style="gap:6px;flex-wrap:nowrap"><button data-act="save">Salvesta</button><button data-act="mail"${smtp ? '' : ' disabled title="E-post pole seadistatud"'}>${u.paroolita ? 'Saada kutse' : 'Saada taastamislink'}</button><button data-act="pw">Määra parool</button>${u.id === ME.id ? '' : '<button class="x" data-act="del" aria-label="Kustuta">✕</button>'}</div></td></tr>`).join('')}</tbody></table></div></div>
+      <td><div class="row" style="gap:6px;flex-wrap:wrap"><button data-act="save">Salvesta</button><button data-act="mail"${smtp ? '' : ' disabled title="E-post pole seadistatud"'}>${u.paroolita ? 'Saada kutse' : 'Saada taastamislink'}</button><button data-act="pw">Määra parool</button>${u.id === ME.id ? '' : '<button class="x" data-act="del" aria-label="Kustuta">✕</button>'}</div></td></tr>`).join('')}</tbody></table></div></div>
   <form class="card" id="uf"><h2>Lisa kasutaja</h2><div class="g">
     <label>Nimi<input name="nimi" required></label><label>E-post<input name="email" type="email" required></label>
     <label>Roll<select name="roll"><option value="kasutaja">Kasutaja</option><option value="admin">Admin</option></select></label>
     <label>Parool (kui kutset ei saada)<input name="password" type="password" minlength="8" autocomplete="new-password"></label></div>
+    <div style="margin-top:10px"><b style="font-size:14px">Ligipääs</b> <span class="hint">(admin pääseb kõikjale)</span><div class="oig">${MODS.map(([m, t]) => `<label class="ck"><input type="checkbox" name="oig_${m}"${m !== 'tooajad' ? ' checked' : ''}>${t}</label>`).join('')}</div></div>
     <label class="ck" style="margin-top:10px"><input type="checkbox" name="kutse"${smtp ? ' checked' : ' disabled'}>Saada kutse e-postiga (kasutaja määrab ise parooli)${smtp ? '' : ' – e-post pole seadistatud, vt Seaded'}</label>
     <button class="pri" style="margin-top:12px">Lisa kasutaja</button></form>
-  <div class="card"><h2>Õigused</h2><p class="hint" style="margin:0"><b>Admin</b>: kõik, sh kasutajad, seaded (e-post, tehisaru, port, Exceli põhi), hinnakirja muutmine, varukoopia ja serveri logi.<br><b>Kasutaja</b>: pakkumised, märgiloendaja, analüüsi logi; hinnakirja näeb, aga ei muuda. Iga pakkumise juures on näha koostaja.</p></div></div>`;
+  <div class="card"><h2>Õigused</h2><p class="hint" style="margin:0"><b>Admin</b>: kõik, sh kasutajad, seaded (e-post, tehisaru, port, Exceli põhi), hinnakirja muutmine, varukoopia ja serveri logi.<br><b>Kasutaja</b>: ainult need osad, mis on tema real linnukesega märgitud (nt ainult märgiloendaja). Tööaegade arvestus on vaikimisi suletud. Hinnakirja näeb, aga ei muuda. Muudatus kehtib kohe – kasutaja näeb uut menüüd lehe värskendamisel.</p></div></div>`;
   labelCells();
   $('ut').onclick = async e => {
     const b = e.target.closest('[data-act]'); if (!b) return; const tr = b.closest('tr'), id = tr.dataset.id;
     const val = k => { const el = tr.querySelector(`[data-u="${k}"]`); return el.type === 'checkbox' ? el.checked : el.value; };
     try {
-      if (b.dataset.act === 'save') { await api('kasutajad/' + id, { method: 'PUT', body: { nimi: val('nimi'), email: val('email'), roll: val('roll'), aktiivne: val('aktiivne') } }); toast('Salvestatud.'); }
+      if (b.dataset.act === 'save') { await api('kasutajad/' + id, { method: 'PUT', body: { nimi: val('nimi'), email: val('email'), roll: val('roll'), aktiivne: val('aktiivne'), oigused: [...tr.querySelectorAll('[data-oig]')].length ? [...tr.querySelectorAll('[data-oig]:checked')].map(c => c.dataset.oig) : undefined } }); toast('Salvestatud.'); usersView(); }
       if (b.dataset.act === 'mail') { b.disabled = true; await api('kasutajad/' + id + '/kutse', { method: 'POST' }); toast('Kiri saadetud.'); b.disabled = false; }
       if (b.dataset.act === 'pw') {
         const cell = b.closest('td'); if (cell.querySelector('.pwset')) return;
@@ -482,7 +535,7 @@ async function usersView() {
   $('uf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     if (!f.get('kutse') && !f.get('password')) { toast('Määra parool või saada kutse e-postiga.'); return; }
-    try { const r = await api('kasutajad', { method: 'POST', body: { nimi: f.get('nimi'), email: f.get('email'), roll: f.get('roll'), password: f.get('password') || '', kutse: !!f.get('kutse') } }); toast(r.kiri === 'saadetud' ? 'Kasutaja lisatud, kutse saadetud.' : r.kiri ? 'Kasutaja lisatud. ' + r.kiri : 'Kasutaja lisatud.'); usersView(); }
+    try { const r = await api('kasutajad', { method: 'POST', body: { nimi: f.get('nimi'), email: f.get('email'), roll: f.get('roll'), password: f.get('password') || '', kutse: !!f.get('kutse'), oigused: MODS.map(([m]) => m).filter(m => f.get('oig_' + m)) } }); toast(r.kiri === 'saadetud' ? 'Kasutaja lisatud, kutse saadetud.' : r.kiri ? 'Kasutaja lisatud. ' + r.kiri : 'Kasutaja lisatud.'); usersView(); }
     catch (er) { if (er.message !== 'login') toast(er.message); }
   };
 }
@@ -558,7 +611,7 @@ async function saveNow() {
   if (!C) return;
   const cr = calc(C); C.summa = cr.tot; C.kl_rows.forEach((r, i) => { r.pp = cr.rows[i].pp; });
   try { const o = await api('pakkumised/' + C.id, { method: 'PUT', body: C }); C.updated = o.updated; const e = $('svd'); if (e) e.textContent = 'Salvestatud ' + new Date().toLocaleTimeString('et-EE', { hour: '2-digit', minute: '2-digit' }); }
-  catch (e) { if (e.message !== 'login') toast('Salvestamine ebaõnnestus: ' + e.message); }
+  catch (e) { if (e.message !== 'login') toast(e.status === 409 ? e.message + ' Sinu viimast muudatust ei salvestatud.' : 'Salvestamine ebaõnnestus: ' + e.message); }
 }
 window.addEventListener('beforeunload', e => { if (saveT) { saveNow(); e.preventDefault(); } });
 
@@ -704,7 +757,7 @@ function out() {
   const r = calc(C), vat = num(SET.km);
   C.rent.forEach((x, i) => { const e = $('rs' + i); if (e) e.textContent = eur(num(x.q) * num(x.m) * P(x.pid).p); });
   r.rows.forEach((x, i) => { const e = $('ks' + i); if (e) e.textContent = x.on ? eur(x.s) : 'ei paku'; });
-  if ($('klauto')) $('klauto').textContent = eur(r.lk);
+  if ($('klauto')) { const a = r.rows.find(x => x.auto); $('klauto').textContent = eur(a ? a.pp : r.lk); }
   $('o_tot').textContent = eur(r.tot);
   $('o_vat').textContent = `Koos km ${vat}%: ${eur(r.tot * (1 + vat / 100))} · pikendus ${eur(r.ext)}/kuu`;
   const parts = [['Vahendite rent', r.rent], ['Töö ja sõiduaeg', r.labour], ['Transport', r.transport], ['Projekt, kooskõlastus, tahvlid', r.once], ['Juurdehindlus', r.mk]];
@@ -777,6 +830,7 @@ function buildOffer(g, files, text) {
   o.markus = [...(ai && ai.kokkuvote ? ['Kokkuvõte (tehisaru): ' + ai.kokkuvote] : []), ...(ai ? (ai.hoiatused || []).map(h => '⚠ ' + h) : []), ...(ai ? (ai.olulised || []).map(x => '• ' + x) : []), ...(g.found || []).filter(f => /^Ei leidnud|kaalu/.test(f)).filter(f => !(sulg && /sulgemise/.test(f))), ...sent.map(s => '• ' + s), ...(g.links || []).map(l => 'Link: ' + l), ai && ai.vahendid && ai.vahendid.length ? 'Vahendid soovitas tehisaru – kontrolli kogused üle ja lisa kaugus baasist.' : 'Vahendite kogused on soovituslikud – kontrolli üle ja lisa kaugus baasist.'].join('\n');
   o.kuupaev = today();
   o.allikas = { kiri: String(text || '').slice(0, 60000), failid: files.map(f => f.name) };
+  try { o.summa = calc(o).tot; } catch (e) { /* hinnakiri laadimata */ }
   return o;
 }
 
@@ -934,7 +988,7 @@ async function settingsView() {
     <div class="g" style="margin-top:12px"><label>Allkiri<textarea name="allkiri" rows="5">${esc(SET.allkiri)}</textarea></label>
     <label>„Ei sisalda“ vaikimisi uutel pakkumistel<textarea name="ei_sisalda" rows="5">${esc(SET.ei_sisalda)}</textarea></label></div>
     <button class="pri" style="margin-top:12px">Salvesta seaded</button></form>
-  <form class="card" id="af"><h2>Tehisaru analüüs</h2>
+  <form class="card" id="af"><h2>Tehisaru analüüs <a href="#/abi/ai" style="font-size:14px;font-weight:normal">kuidas lisada?</a></h2>
     <p class="hint">Valikuline. Kui lisad Anthropic API võtme, loeb tehisaru e-kirja ja kõik manused (ka PDF-id) läbi ning täidab väljad, soovitab vahendid ja koostab küsimused. Võti salvestatakse ainult NAS-i ega jõua brauserisse. Iga analüüs maksab API kasutuse järgi – suurte PDF-idega rohkem; hinnad leiad console.anthropic.com lehelt. Võtme saad aadressilt console.anthropic.com.</p>
     <label class="ck"><input type="checkbox" name="ai_on"${SET.ai_on ? ' checked' : ''}>Kasuta tehisaru päringute analüüsimisel</label>
     <div class="g" style="margin-top:12px"><label>API võti ${SET.hasAiKey ? '(määratud – jäta tühjaks, et mitte muuta)' : '(puudub)'}<input type="password" name="ai_key" autocomplete="off" placeholder="sk-ant-…"></label>
@@ -954,7 +1008,15 @@ async function settingsView() {
     <label style="margin-top:12px">Rakenduse aadress kirjade linkides (tühjaks jättes kasutatakse brauseri aadressi)<input name="app_url" value="${esc(SET.app_url || '')}" placeholder="http://192.168.1.10:8573"></label>
     <label class="ck" style="margin-top:10px"><input type="checkbox" name="smtp_selfsigned"${SET.smtp_selfsigned ? ' checked' : ''}>Luba iseallkirjastatud sertifikaat (ainult sisevõrgu serveri puhul)</label>
     <div class="row" style="margin-top:12px"><button class="pri">Salvesta</button><input id="mtto" type="email" placeholder="Testkirja aadress" value="${esc(ME.email)}" style="max-width:240px"><button type="button" id="mtest">Saada testkiri</button><span class="saved" id="mst"></span></div></form>
-  <div class="card"><h2>Varukoopia</h2><p class="hint">Kõik pakkumised, hinnakiri ja seaded ühe JSON-failina. Andmed on ka NAS-is kaustas, mida Hyper Backup saab varundada.</p><a class="btn" href="/api/varukoopia">Laadi varukoopia alla</a></div></div>`;
+  <div class="card"><h2>Varukoopia</h2><p class="hint">Kogu andmekaust ühe zip-failina: pakkumised koos kliendi failidega, kustutatud pakkumised, kasutajad, tööajad, märkide mälu, Exceli põhi ja seaded (sh paroolide räsid ja võtmed – hoia turvaliselt). <b>NB! Paketi eemaldamisel kustutab DSM andmed</b> – lae enne varukoopia alla. Andmeid saab varundada ka Hyper Backupiga.</p>
+    <div class="row"><a class="btn" href="/api/varukoopia">Laadi varukoopia alla</a><input type="file" id="bk_f" accept=".zip" style="max-width:300px"><button id="bk_go">Taasta varukoopiast</button><span class="saved" id="bk_st"></span></div></div></div>`;
+  $('bk_go').onclick = async () => {
+    const f = $('bk_f').files[0]; if (!f) { toast('Vali varukoopia zip-fail.'); return; }
+    if (!confirm('Taastamine kirjutab praegused andmed üle varukoopia omadega. Jätkata?')) return;
+    $('bk_st').textContent = 'Taastan…';
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+    try { const r = await api('varukoopia/taasta', { method: 'POST', body: { data } }); $('bk_st').textContent = `Taastatud ${r.faile} faili.`; toast('Varukoopia taastatud – lae leht uuesti.'); } catch (er) { $('bk_st').textContent = ''; throw er; }
+  };
   $('sf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const b = Object.fromEntries(f); b.km = num(b.km); b.kehtivus = num(b.kehtivus); SET = await api('seaded', { method: 'PUT', body: b }); toast('Seaded salvestatud.'); };
   portCard();
   $('mall_up').onclick = async () => {
@@ -978,7 +1040,8 @@ function navUser() {
   document.querySelector('nav.me').hidden = !ME; $('nav').hidden = !ME;
   if (!ME) return;
   $('nav_me').innerHTML = `${esc(ME.nimi)}${isAdmin() ? ' <span class="role">admin</span>' : ''}`;
-  $('nav_users').hidden = !isAdmin(); $('nav_tt').hidden = !isAdmin(); $('nav_set').hidden = !isAdmin();
+  $('nav_users').hidden = !isAdmin(); $('nav_set').hidden = !isAdmin();
+  for (const [m, sel] of [['pakkumised', 'list'], ['hinnakiri', 'hinnakiri'], ['margid', 'margid'], ['logi', 'logi'], ['tooajad', 'tooajad']]) { const a = document.querySelector(`#nav [data-nav="${sel}"]`); if (a) a.hidden = !can(m); }
 }
 async function boot() {
   const tm = /^#\/taasta\/([a-f0-9]{48})$/.exec(location.hash);
@@ -987,7 +1050,7 @@ async function boot() {
   if (tm) return showReset(tm[1]);
   if (!m.kasutaja) return showLogin();
   ME = m.kasutaja;
-  [SET, PRICES] = await Promise.all([api('seaded'), api('hinnakiri')]);
+  [SET, PRICES] = await Promise.all([api('seaded'), can('hinnakiri') || can('pakkumised') ? api('hinnakiri').catch(() => []) : []]);
   navUser();
   route();
 }

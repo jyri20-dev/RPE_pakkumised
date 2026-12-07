@@ -59,11 +59,18 @@ const smtp = net.createServer(s => {
     assert.strictEqual((await call('kasutajad')).s, 403, 'tavakasutaja ei näe kasutajaid');
     assert.strictEqual((await call('hinnakiri', 'PUT', [])).s, 403, 'tavakasutaja ei muuda hinnakirja');
     r = await call('pakkumised', 'POST', { nm: 'test' }); assert.strictEqual(r.j.koostaja, 'Mari');
+    // vaikimisi õigused: tööajad suletud
+    r = await call('mina'); assert.ok(!r.j.kasutaja.oigused.includes('tooajad') && r.j.kasutaja.oigused.includes('margid'), 'vaikeõigused');
+    assert.strictEqual((await call('tooajad')).s, 403, 'tööajad vaikimisi suletud');
+    const mariCookie = cookie;
     // unustatud parool
     cookie = '';
-    r = await call('unustasin', 'POST', { email: 'MARI@rpe.ee' }); assert.strictEqual(r.s, 200);
-    assert.ok(mails.length === 1, 'taastamiskiri'); mails.pop();
-    r = await call('unustasin', 'POST', { email: 'pole@rpe.ee' }); assert.strictEqual(r.s, 200); assert.strictEqual(mails.length, 0, 'tundmatule ei saadeta');
+    // Host-päis ei mõjuta linki (aadress tuleb seadetest)
+    r = await fetch(B + 'unustasin', { method: 'POST', headers: { 'Content-Type': 'application/json', Host: 'evil.example.com' }, body: JSON.stringify({ email: 'MARI@rpe.ee' }) }); assert.strictEqual(r.status, 200);
+    await new Promise(r => setTimeout(r, 400));
+    assert.ok(mails.length === 1, 'taastamiskiri'); assert.ok(!mails[0].includes('evil') , 'link ei kasuta Host-päist'); mails.pop();
+    r = await call('unustasin', 'POST', { email: 'pole@rpe.ee' }); assert.strictEqual(r.s, 200); await new Promise(r => setTimeout(r, 300)); assert.strictEqual(mails.length, 0, 'tundmatule ei saadeta');
+    assert.strictEqual((await call('login', 'POST', { email: 'x'.repeat(70000), password: 'x' })).s, 413, 'suur sisselogimispäring keeldutakse');
     assert.strictEqual((await call('login', 'POST', { email: 'mari@rpe.ee', password: 'vale' })).s, 401);
     assert.strictEqual((await call('login', 'POST', { email: 'mari@rpe.ee', password: 'marisala1' })).s, 200);
     // admin ei saa ennast alandada; viimast admini ei kustutata
@@ -71,6 +78,20 @@ const smtp = net.createServer(s => {
     const list = (await call('kasutajad')).j; const adm = list.find(u => u.roll === 'admin');
     assert.strictEqual((await call('kasutajad/' + adm.id, 'PUT', { roll: 'kasutaja' })).s, 400);
     const mari = list.find(u => u.email === 'mari@rpe.ee');
+    // admin annab ainult märgiloendaja
+    r = await call('kasutajad/' + mari.id, 'PUT', { oigused: ['margid'] }); assert.deepStrictEqual(r.j.kasutaja.oigused, ['margid']);
+    assert.strictEqual((await call('pakkumised', 'GET', undefined, mariCookie)).s, 403, 'pakkumised suletud');
+    assert.strictEqual((await call('margid/hinnad', 'GET', undefined, mariCookie)).s, 200, 'märgid lubatud');
+    assert.strictEqual((await call('logi', 'GET', undefined, mariCookie)).s, 403, 'logi suletud');
+    r = await call('kasutajad/' + mari.id, 'PUT', { oigused: ['margid', 'tooajad'] });
+    assert.strictEqual((await call('tooajad', 'GET', undefined, mariCookie)).s, 200, 'tööajad avatud');
+    assert.strictEqual((await call('tooajad')).s, 200, 'admin näeb tööaegu');
+    // e-posti muutmine tühistab kutse/taastamise lingi
+    r = await call('kasutajad', 'POST', { nimi: 'Kati', email: 'kati@vale.ee', roll: 'admin', kutse: true });
+    const km = mails.pop(); const kb = Buffer.from(km.split('Content-Transfer-Encoding: base64\n\n')[1].split('\n\n')[0].replace(/\n/g, ''), 'base64').toString();
+    const ktok = (/#\/taasta\/([a-f0-9]{48})/.exec(kb) || [])[1];
+    await call('kasutajad/' + r.j.kasutaja.id, 'PUT', { email: 'kati@rpe.ee' });
+    assert.strictEqual((await call('taasta', 'POST', { token: ktok, password: 'katisala1' }, '')).s, 400, 'vana link kehtetu');
     assert.strictEqual((await call('kasutajad/' + mari.id, 'PUT', { aktiivne: false })).s, 200);
     assert.strictEqual((await call('login', 'POST', { email: 'mari@rpe.ee', password: 'marisala1' }, '')).s, 401, 'deaktiveeritud');
     assert.strictEqual((await call('kasutajad/' + mari.id, 'DELETE')).s, 200);
