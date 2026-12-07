@@ -422,7 +422,7 @@ select:disabled{opacity:.75;cursor:not-allowed;background:var(--soft2)}
 .imgo h2{margin-bottom:10px}
 .reshead{font-size:22px;margin-bottom:6px}
 .grp .grpck{margin-bottom:14px;font-size:17px}
-.grp.skip>:not(.grpck){opacity:.45}
+.grp.import-excluded>:not(.grpck){opacity:.45}
 .note.warnn{list-style:none;margin:0 0 14px;padding:10px 14px;display:grid;gap:2px;font-size:14px;border-left-color:var(--red);background:light-dark(#fdf0ec,#2e140c);border-color:light-dark(#f3c7bb,#5a2418)}
 .note.warnn li::before{content:"! ";font-weight:800;color:var(--red)}
 .makebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;position:sticky;bottom:12px;z-index:5;border-color:rgb(250 162 28/.5);box-shadow:0 14px 34px -14px rgb(60 30 0/.45)}
@@ -1217,4 +1217,38 @@ body.auth #app{display:flow-root;padding:0 16px}
   .offer-table-head,.offer-filters,.offer-list-table .offer-table-count{padding-inline:12px}
   .offer-list-table>.scroll{padding-inline:10px}
   .offer-list-table :is(td,th):last-child{padding-inline-end:4px}
+}
+
+/* Töövoo selgitused, järgmised tegevused ja kontrollid */
+.offer-guide{display:flex;align-items:flex-start;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:10px 0 16px}
+.offer-guide .offer-intro{margin:0;flex:1 1 36ch}
+.offer-guide button{margin:0}
+.offer-next{justify-content:space-between;gap:8px;flex-wrap:wrap}
+.offer-next .pri{margin-left:auto}
+#ed_send_checks:empty,#ed_send_checks:has(> [hidden]){display:none}
+#ed_review{scroll-margin-top:calc(var(--toph, 0px) + 60px)}
+#ed_send_checks #ed_review{margin:0}
+.offer-warnings li{padding:9px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px}
+.offer-warnings li p{flex-basis:100%}
+.offer-warnings li :is(button,a){font-size:13px;font-weight:650}
+.auto-price{display:block;color:var(--mut);font-size:12px}
+#t_kl .auto-price{margin-inline-start:auto}
+.sign-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:16px}
+.sign-options>div{border:1px solid var(--line);border-radius:10px;padding:14px}
+.sign-options h2{margin-bottom:6px}
+#q_client_label{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.request-files-title{font-size:16px;margin:12px 0 8px}
+#im_review,.mg :is(#sg_up,#sg_res,#sg_quote){scroll-margin-top:calc(var(--toph, 0px) + 60px)}
+@media(min-width:901px){
+  .mg .mg-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .sub{position:static}
+  .subin{flex-wrap:wrap;gap:2px 4px;overflow:visible;padding-block:4px}
+  .subin a{display:flex;align-items:center;min-height:44px;padding:6px 8px;border-bottom-width:2px;font-size:13px}
+  .subin.fl,.subin.fr,.subin.fl.fr{mask-image:none;-webkit-mask-image:none}
+}
+@media(max-width:600px){
+  .offer-next>button{flex:1 1 auto;width:auto}
+  #t_kl .auto-price{margin-inline-start:0}
 }
