@@ -194,7 +194,7 @@
   }
   async function diag() {
     modal('<h2>Diagnostika</h2><div id="dg_b"><p class="muted">Kontrollin, kas server pääseb internetis vajalike teenusteni…</p></div>');
-    try { const r = await J('diagnostika'); el('dg_b').innerHTML = `<table class="dgt">${r.read.map(x => `<tr><td>${x.ok ? '✅' : '❌'}</td><td>${E(x.nimi)}</td><td>${x.ms} ms</td><td>${E(x.viga)}</td></tr>`).join('')}</table><p class="muted" style="font-size:.85em">❌ Overpass: server ei pääse kihtide andmeteni (kontrolli NAS-i DNS-i, tulemüüri ja proxyt). ❌ Maa-amet: taust vahetub CARTO-le.</p>`; } catch (e) { el('dg_b').textContent = e.message; }
+    try { const r = await J('diagnostika' + (S.piirkond ? '?piirkond=' + encodeURIComponent(S.piirkond) : '')); el('dg_b').innerHTML = `<table class="dgt">${r.read.map(x => `<tr><td>${x.ok ? '✅' : '❌'}</td><td>${E(x.nimi)}</td><td>${x.ms} ms</td><td>${E(x.viga)}</td></tr>`).join('')}</table><p class="muted" style="font-size:.85em">❌ Overpass: server ei pääse kihtide andmeteni (kontrolli NAS-i DNS-i, tulemüüri ja proxyt). ❌ Maa-amet: taust vahetub CARTO-le.</p>`; } catch (e) { el('dg_b').textContent = e.message; }
   }
   async function loadKihid(refresh) {
     if (S.kihid || !curArea()) return;
