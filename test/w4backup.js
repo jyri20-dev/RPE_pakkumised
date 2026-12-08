@@ -44,7 +44,7 @@ function fakeGitHub(state) {
     assert.ok(fs.existsSync(path.join(out, 'muu-fail.zip')), 'võõraid faile ei kustutata');
     const z = readZip(fs.readFileSync(path.join(out, l[0].nimi)));
     assert.deepStrictEqual([...z.keys()].sort(), ['VARUKOOPIA.txt', 'pakkumised/abc123.json', 'seaded.json']);
-    assert.ok(/RPE Pakkumised 9\.9\.9 varukoopia 2026-12-05T00:30/.test(z.get('VARUKOOPIA.txt').toString()));
+    assert.ok(/RPE Haldus 9\.9\.9 varukoopia 2026-12-05T00:30/.test(z.get('VARUKOOPIA.txt').toString()));
     assert.ok(!fs.readdirSync(out).some(n => /\.part$/.test(n)));
   });
   await t('kausta kontroll: suhteline tee, andmekausta sees, kirjutamatu (DSM-i juhis), vaikimisi kaust', () => {

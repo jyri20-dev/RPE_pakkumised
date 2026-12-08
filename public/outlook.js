@@ -43,7 +43,7 @@
     body(`<p>Ühenduse jaoks registreerib Microsoft 365 admin <b>ühe korra</b> rakenduse (5 minutit). Iga kasutaja logib hiljem oma kontoga sisse ja näeb ainult oma postkasti. Rakendus ainult loeb kirju – midagi ei saadeta, muudeta ega kustutata.</p>
       <details class="upload-guide" open><summary>Kuidas rakendus registreerida</summary><ol class="steps">
         <li>Ava <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">entra.microsoft.com → App registrations</a> ja vali <b>New registration</b>.</li>
-        <li>Nimi: <b>RPE Pakkumised</b>. Supported account types: <b>Accounts in this organizational directory only</b>. Redirect URI jäta tühjaks → <b>Register</b>.</li>
+        <li>Nimi: <b>RPE Haldus</b>. Supported account types: <b>Accounts in this organizational directory only</b>. Redirect URI jäta tühjaks → <b>Register</b>.</li>
         <li>Kopeeri lehelt <b>Application (client) ID</b> ja <b>Directory (tenant) ID</b> allolevatesse väljadesse.</li>
         <li><b>Authentication</b> → <b>Advanced settings</b> → <b>Allow public client flows: Yes</b> → Save.</li>
         <li><b>API permissions</b> → Add a permission → Microsoft Graph → Delegated → <b>Mail.Read</b> (User.Read on juba olemas) → <b>Grant admin consent for …</b>.</li>

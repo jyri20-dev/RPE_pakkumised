@@ -1,5 +1,5 @@
 'use strict';
-// RPE Pakkumised – väike veebiserver ilma väliste sõltuvusteta.
+// RPE Haldus – väike veebiserver ilma väliste sõltuvusteta.
 // Andmed hoitakse JSON-failidena kaustas DATA_DIR.
 const http = require('http');
 const fs = require('fs');
@@ -149,7 +149,7 @@ function publicSettings(admin) {
 }
 function smtpCfg() {
   const s = readJSON(SETTINGS_FILE, {});
-  return { host: s.smtp_host, port: s.smtp_port, secure: s.smtp_secure || 'starttls', user: s.smtp_user, pass: s.smtp_pass, from: s.smtp_from || s.smtp_user, fromName: s.firma || 'RPE Pakkumised', allowSelfSigned: !!s.smtp_selfsigned };
+  return { host: s.smtp_host, port: s.smtp_port, secure: s.smtp_secure || 'starttls', user: s.smtp_user, pass: s.smtp_pass, from: s.smtp_from || s.smtp_user, fromName: s.firma || 'RPE Haldus', allowSelfSigned: !!s.smtp_selfsigned };
 }
 // Linkide aadress kirjades: ainult seadetest (Host-päist ei usaldata – muidu saaks lingi suunata võõrale saidile).
 // Admini enda toimingute puhul (kutse saatmine) võib kasutada brauseri aadressi.
@@ -166,8 +166,8 @@ async function mailResetLink(req, u, invite, trustHost) {
   const tok = users.resetToken(u.id, invite);
   const link = `${base}/#/taasta/${tok}`;
   const firma = readJSON(SETTINGS_FILE, {}).firma || 'RPE Liikluskorraldus OÜ';
-  const subject = invite ? `${firma} – kutse rakendusse RPE Pakkumised` : 'RPE Pakkumised – parooli taastamine';
-  const intro = invite ? `Sulle on loodud kasutaja rakenduses RPE Pakkumised (${u.email}). Parooli määramiseks ava link (kehtib 7 päeva):` : `Keegi (loodetavasti sina) palus konto ${u.email} parooli taastada. Uue parooli määramiseks ava link (kehtib 2 tundi):`;
+  const subject = invite ? `${firma} – kutse rakendusse RPE Haldus` : 'RPE Haldus – parooli taastamine';
+  const intro = invite ? `Sulle on loodud kasutaja rakenduses RPE Haldus (${u.email}). Parooli määramiseks ava link (kehtib 7 päeva):` : `Keegi (loodetavasti sina) palus konto ${u.email} parooli taastada. Uue parooli määramiseks ava link (kehtib 2 tundi):`;
   const text = `Tere${u.nimi ? ', ' + u.nimi : ''}!\n\n${intro}\n${link}\n\nKui sa seda ei palunud, ignoreeri seda kirja.\n\n${firma}`;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = `<p>Tere${u.nimi ? ', ' + esc(u.nimi) : ''}!</p><p>${esc(intro)}</p><p><a href="${esc(link)}" style="background:#ffc400;color:#1b1d20;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">${invite ? 'Määra parool' : 'Taasta parool'}</a></p><p style="font-size:12px;color:#666">${esc(link)}</p><p>Kui sa seda ei palunud, ignoreeri seda kirja.</p><p>${esc(firma)}</p>`;
@@ -410,7 +410,7 @@ async function api(req, res, parts) {
   if (parts[0] === 'smtp-test' && method === 'POST') {
     if (!isAdmin) return adminOnly();
     const b = await readBody(req);
-    try { await sendMail(smtpCfg(), { to: b.to || me.email, subject: 'RPE Pakkumised – testkiri', text: 'E-posti saatmine töötab.\n\nRPE Pakkumised' }); }
+    try { await sendMail(smtpCfg(), { to: b.to || me.email, subject: 'RPE Haldus – testkiri', text: 'E-posti saatmine töötab.\n\nRPE Haldus' }); }
     catch (e) { return send(res, 502, { error: e.message }); }
     return send(res, 200, { ok: true });
   }
@@ -1100,7 +1100,7 @@ let server = http.createServer(handler);
 server.requestTimeout = 10 * 60 * 1000; // hanke ülevaade: registri allalaadimine + tehisaru (2 kõnet) võib võtta mitu minutit
 server.on('error', e => { console.error(new Date().toISOString(), `Porti ${currentPort} ei saa kasutada:`, e.message); process.exit(1); });
 if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) { console.error('Vigane port:', process.env.PORT); process.exit(1); }
-server.listen(PORT, () => console.log(`RPE Pakkumised töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));
+server.listen(PORT, () => console.log(`RPE Haldus töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));
 // Ainult portaali kuulav port (RPE_PORTAAL_PORT või portaali seadetes): välisvõrku avatakse ainult see, sisemine rakendus jääb kohtvõrku
 const portalHandler = async (req, res) => {
   try {

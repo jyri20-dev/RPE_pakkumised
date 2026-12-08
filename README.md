@@ -1,4 +1,4 @@
-# RPE Pakkumised
+# RPE Haldus
 
 RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NAS-is ja seda kasutatakse brauseris.
 
@@ -65,7 +65,7 @@ Piirkonnad on kaardi kohal ühe klõpsuga valitavad nuppudena; **+** avab piirko
 12. **Märkide hinnapakkumine.** Märgiloendaja tabelist saab koostada hinnapakkumise RPE Exceli põhjal: logo, rekvisiidid ja kokkuvõte jäävad alles, märgiread ja lisaread (kujundus, klamber, post, vundament, paigaldus, transport) täidetakse ja vajadusel lisatakse ridu. Iga märgi hind, mõõt ja materjal jäävad meelde. Põhja saab vahetada lehel Seaded.
 13. **Pakkumiste kustutamine.** Nimekirjas saab märkida mitu pakkumist ja need kustutada. Kustutatud pakkumised leiad filtrist „Kustutatud“ ja saad need taastada.
 
-14. **Kasutajad.** Esimesel avamisel luuakse admin. Admin lisab menüüs **Kasutajad** teisi kasutajaid (admin või tavakasutaja), muudab rolli, lülitab kasutaja välja, kustutab, määrab parooli või saadab kutse/taastamislingi e-postiga. Tavakasutaja teeb pakkumisi ja kasutab märgiloendajat; seadeid, kasutajaid ja hinnakirja muuta ei saa. Iga pakkumise juures on koostaja nimi. DSM-i peamenüüs on adminidele eraldi otsetee **RPE Pakkumised – kasutajad**.
+14. **Kasutajad.** Esimesel avamisel luuakse admin. Admin lisab menüüs **Kasutajad** teisi kasutajaid (admin või tavakasutaja), muudab rolli, lülitab kasutaja välja, kustutab, määrab parooli või saadab kutse/taastamislingi e-postiga. Tavakasutaja teeb pakkumisi ja kasutab märgiloendajat; seadeid, kasutajaid ja hinnakirja muuta ei saa. Iga pakkumise juures on koostaja nimi. DSM-i peamenüüs on adminidele eraldi otsetee **RPE Haldus – kasutajad**.
 15. **Parooli taastamine.** Sisselogimisel „Unustasid parooli?“ saadab e-postiga lingi (kehtib 2 tundi). E-posti saatmiseks seadista **Seaded → E-post** SMTP server (nt smtp.zone.eu 465 SSL või smtp.office365.com 587 STARTTLS) ja vajuta „Saada testkiri“.
 
 16. **Märgid pakkumisse.** Märgiloendi nupp „Lisa märgid rendipakkumisse“ lisab loendatud märgid olemasoleva või uue pakkumise rendivahenditeks (hinnakirja „Ajutine liiklusmärk“, 684 → tõkestustahvel, 686 → püsttähis; kuud = pakkumise ehitusaeg) ning soovi korral postid ja vundamendid lisateenusteks. Sama skeemi uuesti lisamine asendab varem märgiloendist lisatud read. Vaja on nii Märgiloendaja kui ka Pakkumiste ligipääsu.
@@ -102,7 +102,7 @@ Kõik, mida rakendus leiab, tuleb üle vaadata. Lugemine on reeglipõhine; tehis
 1. **Package Center → Node.js v20**: paigalda, kui see puudub.
 2. Laadi alla `RPEPakkumised-*.spk`. Selle leiad GitHubi **Actions → SPK pakett → Artifacts** alt või **Releases** alt. Paketi saad ehitada ka ise käsuga `sh build-spk.sh`.
 3. **Package Center → Manual Install (Käsitsi paigaldamine)** → vali .spk fail. Kinnita hoiatus kolmanda osapoole paketi kohta.
-4. Ava `http://<NAS-i-IP>:8573` või DSM-i peamenüüst **RPE Pakkumised**.
+4. Ava `http://<NAS-i-IP>:8573` või DSM-i peamenüüst **RPE Haldus**.
 5. Ava **Seaded** ja määra parool. Seejärel täida **Hinnakiri**.
 
 Andmed asuvad kaustas `/var/packages/RPEPakkumised/var/data`. Need säilivad uuendamisel. Varukoopia saad alla laadida lehelt **Seaded → Varukoopia**.
@@ -147,3 +147,6 @@ Rakendusel pole väliseid sõltuvusi, vaja on ainult Node.js 18 või uuemat.
 Menüü „Kaart“: üks taustakaart (Maa-amet, tõrke korral CARTO), kaardikihtide riba (sõiduteed, kõnniteed, ülekäigurajad), ilmakaart (Open-Meteo). „Vali tänav“: pintsel (✨ automaatselt nimekirjast või tehnika värv) – klõps tänaval värvib kogu tänava koos kõnniteedega ja seob selle nimekirja objektiga nime järgi; tehnika värvil klõpsates avaneb selle objektide täisandmete tabel; värvitud tänavale klõpsates avaneb andmete aken.
 
 **Avalik kaart:** `/kaart` (ehk `/kaart.html`) näitab piirkonna tänavaid ja värve ilma sisselogimiseta, ainult lugemiseks. Avalikus andmes ei ole autosid, töötajaid ega märkusi (`GET /api/kaart/avalik`).
+
+### Kaardikihid (v0.34)
+Kaardi ülal rippmenüü **Kaardikihid** (linnukestega): sõiduteed, kõnniteed ja kergliiklusteed, parklad (eraldi linna ja era parklad), platsid, bussipeatused, ülekäigurajad. Andmed OpenStreetMapist (Overpass), salvestatakse piirkonna kaupa vahemällu (`kihid-<piirkond>.json`). Legend: ilmakaardi all „Abi · legend“ või rippmenüü nupp „Legend“. Vasakul all väike „⤓ logi“ laeb alla tegevuste ja vigade faili.

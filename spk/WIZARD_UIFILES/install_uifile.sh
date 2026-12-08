@@ -24,7 +24,7 @@ LIST="$(echo "$FREE" | sed 's/ /, /g')"
 
 cat > "$SYNOPKG_TEMP_LOGFILE" <<JSON
 [{
-  "step_title": "RPE Pakkumised – port",
+  "step_title": "RPE Haldus – port",
   "items": [{
     "type": "textfield",
     "desc": "Vali port, millel rakendus töötab. Vabad pordid selles NAS-is: <b>$LIST</b>.<br>Võid sisestada ka muu pordi (1024–65535). Porti saab hiljem muuta rakenduse Seadetes.",
@@ -39,7 +39,7 @@ cat > "$SYNOPKG_TEMP_LOGFILE" <<JSON
     }]
   }]
 },{
-  "step_title": "RPE Pakkumised – administraator",
+  "step_title": "RPE Haldus – administraator",
   "items": [{
     "type": "textfield",
     "desc": "Loo rakenduse administraator. Admin lisab kasutajad ja määrab nende õigused. Veebis ise adminiks registreeruda ei saa – nii on turvalisem. Unustatud parooli saab taastada, kui paigaldad paketi uuesti (Manual Install) ja täidad selle sammu.",

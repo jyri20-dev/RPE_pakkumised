@@ -1,7 +1,7 @@
 package="RPEPakkumised"
 version="__VERSION__"
 os_min_ver="7.0-40000"
-displayname="RPE Pakkumised"
+displayname="RPE Haldus"
 description="RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Loeb hinnapäringu e-kirja ja kliendi kululoendi lahti ning koostab pakkumise. Port valitakse paigaldamisel (vaikimisi 8573)"
 maintainer="jyri20-dev"
 maintainer_url="https://github.com/jyri20-dev/RPE_pakkumised"

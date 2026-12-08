@@ -87,7 +87,7 @@ const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5)
     const r2 = notify.recipients(it, U, { kellele: 'adminid' }); assert.deepStrictEqual(r2.map(x => x.email), ['admin@rpe.ee']); assert.strictEqual(r2[0].items.length, 4);
     const r3 = notify.recipients(it, U, { kellele: 'molemad' }); assert.deepStrictEqual(r3.map(x => [x.email, x.items.length]), [['admin@rpe.ee', 4], ['kati@rpe.ee', 1]]);
     const m = notify.mailFor(r.find(x => x.email === 'admin@rpe.ee'), { days: 3, appUrl: 'http://nas:8573', firma: 'RPE' });
-    assert.strictEqual(m.subject, 'RPE Pakkumised: 1 tähtaeg möödas, 2 tähtaeg lähiajal');
+    assert.strictEqual(m.subject, 'RPE Haldus: 1 tähtaeg möödas, 2 tähtaeg lähiajal');
     assert.ok(m.text.includes('RPE-2026-002 Uru sild – Merko\n  tähtaeg 05.12.2026 (möödas 2 päeva), Mustand'));
     assert.ok(m.text.includes('http://nas:8573/#/p/a1') && m.text.includes('(täna)') && m.text.includes('(homme)'));
     assert.ok(m.html.includes('<a href="http://nas:8573/#/p/a2">RPE-2026-002</a>') && m.html.includes('color:#c0392b'));

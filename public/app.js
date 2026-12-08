@@ -78,7 +78,7 @@ function drawSub(view) {
   document.querySelectorAll('nav.me [data-nav]').forEach(a => cur0(a, view === a.dataset.nav));
   stripFocus($('nav')); subTop();
   if (!el) return;
-  if (!k || !ME) { el.hidden = true; document.title = (view === 'abi' ? 'Abi – ' : '') + 'RPE Pakkumised'; return; }
+  if (!k || !ME) { el.hidden = true; document.title = (view === 'abi' ? 'Abi – ' : '') + 'RPE Haldus'; return; }
   const cur = location.hash || '#/';
   const tabs = visTabs(k);
   const match = h => h === '#/seaded' ? (view === 'seaded' && (cur === h || cur === h + '/')) : h === '#/' ? (view === '' || view === 'p') : (cur === h || cur.startsWith(h + '/'));
@@ -86,7 +86,7 @@ function drawSub(view) {
   el.hidden = tabs.length < 2;
   const shown = k === 'set' ? tabs.filter(t => t[0].split('/').length === 2 || t === act) : tabs;
   el.innerHTML = `<div class="subin">${shown.map(t => `<a href="${t[0]}"${act === t ? ' class="on" aria-current="page"' : ''}>${esc(t[1])}</a>`).join('')}</div>`;
-  document.title = (act ? act[1] + ' · ' : '') + SECTIONS[k].t + ' – RPE Pakkumised';
+  document.title = (act ? act[1] + ' · ' : '') + SECTIONS[k].t + ' – RPE Haldus';
   stripFocus(el.querySelector('.subin'));
 }
 // Alammenüü kleepub päise alla (laial ekraanil on päis kleepuv, kitsal kerib ära)
@@ -620,7 +620,7 @@ function sgToOffer() {
 // ---------- sisselogimine, esimene admin, parooli taastamine ----------
 function authShell(inner) {
   $('nav').hidden = true; document.querySelector('nav.me').hidden = true; document.body.classList.add('auth'); if ($('sub')) $('sub').hidden = true;
-  document.title = 'RPE Pakkumised';
+  document.title = 'RPE Haldus';
   app.innerHTML = `<div class="card login"><div class="login-brand"><picture><source srcset="logo-hele.png" media="(prefers-color-scheme: dark)"><img class="login-logo" src="logo.png" alt="RPE"></picture><span>Pakkumised</span></div>${inner}</div>
     <p class="login-foot">RPE Liikluskorraldus OÜ</p>`;
 }
@@ -2686,7 +2686,7 @@ async function adminHome() {
   const chk = (ok, t, sub, href, lbl) => `<li class="${ok ? 'okk' : 'bad'}"><span class="vh">${ok ? 'Korras: ' : 'Tähelepanu: '}</span><div><b>${t}</b><small>${sub}</small></div>${href ? `<a class="btn" href="${href}">${lbl}</a>` : ''}</li>`;
   const bkAge = h.varukoopia ? Math.floor((Date.now() - new Date(h.varukoopia)) / 864e5) : null;
   app.innerHTML = `<div class="wrap"><div class="phead"><h1>Rakenduse seisund</h1><a class="btn pri" href="#/${esc(firstView())}">Ava programm →</a></div>
-  <p class="hint lead">RPE Pakkumised ${esc(h.versioon)} · port ${esc(h.port)} · ${h.kasutajaid} kasutajat (${h.admine} admin${h.admine === 1 ? '' : 'i'}) · ${h.pakkumisi} pakkumist</p>
+  <p class="hint lead">RPE Haldus ${esc(h.versioon)} · port ${esc(h.port)} · ${h.kasutajaid} kasutajat (${h.admine} admin${h.admine === 1 ? '' : 'i'}) · ${h.pakkumisi} pakkumist</p>
   <div class="hgrid">
     <div class="card"><h2>Minu admini konto</h2><form id="hf" class="hform">
       <label>Nimi<input name="nimi" value="${esc(ME.nimi)}" required></label>

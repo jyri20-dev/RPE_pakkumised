@@ -10,6 +10,11 @@ const { startApp, t, done } = require('./_w4abi');
   const way = (id, name, h, pts) => ({ type: 'way', id, tags: Object.assign({ highway: h }, name ? { name } : {}), geometry: pts.map(([lat, lon]) => ({ lat, lon })) });
   const fake = http.createServer((req, res) => {
     let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
+      if (req.url.startsWith('/overpass') && decodeURIComponent(b).includes('amenity')) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ elements: [
+        { type: 'way', id: 11, tags: { amenity: 'parking', access: 'private', capacity: '20' }, geometry: [{ lat: 59.303, lon: 24.411 }, { lat: 59.303, lon: 24.412 }, { lat: 59.304, lon: 24.412 }, { lat: 59.303, lon: 24.411 }] },
+        { type: 'way', id: 12, tags: { amenity: 'parking', name: 'Keskparkla' }, geometry: [{ lat: 59.305, lon: 24.411 }, { lat: 59.305, lon: 24.412 }, { lat: 59.306, lon: 24.412 }, { lat: 59.305, lon: 24.411 }] },
+        { type: 'way', id: 13, tags: { place: 'square', name: 'Keskväljak' }, geometry: [{ lat: 59.307, lon: 24.411 }, { lat: 59.307, lon: 24.412 }, { lat: 59.308, lon: 24.412 }, { lat: 59.307, lon: 24.411 }] },
+        { type: 'node', id: 14, lat: 59.304, lon: 24.413, tags: { highway: 'bus_stop', name: 'Jaam' } }, { type: 'node', id: 15, lat: 59.304, lon: 24.414, tags: { highway: 'crossing' } }, { type: 'node', id: 16, lat: 59.3, lon: 24.4, tags: { shop: 'x' } }] })); }
       if (req.url.startsWith('/overpass')) { hits++; res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ elements: [
         way(1, 'Haapsalu mnt', 'primary', [[59.3040, 24.4100], [59.3045, 24.4150]]), way(2, 'Haapsalu mnt', 'primary', [[59.3045, 24.4150], [59.3050, 24.4200]]),
         way(3, 'Piiri', 'residential', [[59.3030, 24.4120], [59.3035, 24.4130]]), way(4, '', 'footway', [[59.3041, 24.4101], [59.3046, 24.4151]]) ] })); }
@@ -116,6 +121,12 @@ const { startApp, t, done } = require('./_w4abi');
     const txt = JSON.stringify(j); assert.ok(!/autod|kasutajad|markus|Juht Jaan/.test(txt));
     assert.strictEqual((await fetch(`http://127.0.0.1:${app.port}/kaart.html`)).status, 200);
     assert.strictEqual((await fetch(`http://127.0.0.1:${app.port}/api/too/andmed`)).status, 401);
+  });
+  await t('kaardikihid: parklad (linna/era), plats, bussipeatus, ülekäik', async () => {
+    const k = await P('kihid?piirkond=' + area.id); assert.strictEqual(k.status, 200);
+    const it = k.data.items, c = x => it.filter(y => y.t === x).length;
+    assert.strictEqual(c('pk'), 2); assert.strictEqual(it.filter(y => y.a === 'era').length, 1); assert.strictEqual(it.filter(y => y.a === 'linn').length, 1);
+    assert.strictEqual(c('pl'), 1); assert.strictEqual(c('bp'), 1); assert.strictEqual(c('ul'), 1); assert.strictEqual(it.length, 5);
   });
   await t('PDF väljavõte ja kustutamised', async () => {
     const r = await fetch(`http://127.0.0.1:${app.port}/api/too/pdf?piirkond=${area.id}&toolaad=${tl}`, { headers: { cookie: app.cookie } }); const buf = Buffer.from(await r.arrayBuffer());
