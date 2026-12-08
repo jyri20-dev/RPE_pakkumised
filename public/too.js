@@ -17,6 +17,7 @@
   const fmtM = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m';
   const css = `<style>
   .tw{display:grid;grid-template-columns:330px 1fr;height:calc(100vh - 64px);min-height:520px}
+  .tw aside>:not(.keep){display:none!important}
   .tw aside{overflow:auto;padding:8px 10px;background:#fff;border-right:1px solid #e3e6ea;font-size:14px}
   .tw #tmap{height:100%;width:100%;background:#cfd6dd}
   .tw h3{margin:10px 0 4px;font-size:.9em}.tw label{display:block;font-size:.8em;margin:5px 0 2px;font-weight:600}
@@ -125,8 +126,8 @@
     const ed = canEdit(), a = curArea(), ls = visible(), all = inArea();
     const cnt = t => all.filter(l => (thOf(l) || {}).id === t.id).length, noTh = all.filter(l => !thOf(l)).length;
     el('tside').innerHTML = `
-      <div class="row2 g1"><select id="t_p" aria-label="Piirkond">${D.piirkonnad.length ? D.piirkonnad.map(p => `<option value="${p.id}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('') : '<option value="">– piirkondi pole –</option>'}</select>${ed ? '<button id="t_np" title="Piirkonnad: lisa, nimeta, kustuta">＋ Piirkond</button>' : ''}</div>
-      <div class="seg" id="t_chips">${D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}">${E(p.nimi)}</button>`).join('')}</div>
+      <div class="row2 g1 keep"><select id="t_p" aria-label="Piirkond">${D.piirkonnad.length ? D.piirkonnad.map(p => `<option value="${p.id}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('') : '<option value="">– piirkondi pole –</option>'}</select>${ed ? '<button id="t_np" title="Piirkonnad: lisa, nimeta, kustuta">＋ Piirkond</button>' : ''}</div>
+      <div class="seg keep" id="t_chips">${D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}">${E(p.nimi)}</button>`).join('')}</div>
       <select id="t_t" aria-label="Tööliik"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
       <div class="seg"><span style="font-size:12px">Värv:</span><button data-v="tehnika" class="${S.varvi === 'tehnika' ? 'on' : ''}">tehnika</button><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">auto</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">tehtud</button>
         <button id="t_loc" style="margin-left:auto" title="Minu asukoht">📍</button></div>
