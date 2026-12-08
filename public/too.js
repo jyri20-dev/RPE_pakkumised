@@ -50,6 +50,7 @@
   .ddf{display:flex;gap:6px;border-top:1px solid #e3e6ea;margin-top:6px;padding-top:6px}
   .sw2{display:inline-block;width:26px;height:14px;flex:none;border-radius:2px;background:var(--c);border:1px solid #0004;box-sizing:border-box}.sw2.line{height:5px;border:0;border-radius:3px}.sw2.dash{height:5px;border:0;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 10px)}
   .sw2.fill{background:color-mix(in srgb,var(--c) 45%,transparent);border:2px solid var(--c)}.sw2.dot{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0006}.sw2.zebra{background:repeating-linear-gradient(90deg,var(--c) 0 4px,#111 4px 8px);height:10px}
+  #t_err{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1200;background:#fff;border:2px solid #dc2626;box-shadow:3px 3px 0 #dc2626;padding:10px 14px;max-width:560px;font-size:13px}#t_err p{margin:6px 0;word-break:break-word}#t_err .lx{float:right;border:0;background:none;cursor:pointer}.dgt{border-collapse:collapse;width:100%;font-size:13px}.dgt td{padding:5px 8px;border-bottom:1px solid #eef0f3}
   .bgs{max-width:230px;padding:4px 6px;font-size:13px}.vm{margin:6px 0}.vm input{width:100%}.vm small{display:block;font-size:11px}
   .mk{width:18px;height:18px;border-radius:4px;color:#fff;font:700 12px/18px system-ui;text-align:center;border:1.5px solid #fff;box-shadow:0 0 0 1px #0006}.mk.pl2{background:#0284c7}.mk.pe{background:#7c3aed}.mk.bs{background:#16a34a;border-radius:50%}.mk.fo{width:12px;height:18px;border-radius:4px;background:linear-gradient(#dc2626 0 33%,#f59e0b 33% 66%,#16a34a 66%)}.mk.as{background:#9333ea;border-radius:50%}.mk.zb{width:12px;height:12px;border-radius:2px;background:repeating-linear-gradient(90deg,#eab308 0 3px,#111 3px 6px);border:1px solid #111}
   .lgi{display:inline-flex;gap:4px;align-items:center;min-width:52px}
@@ -158,7 +159,7 @@
     const n = Object.values(S.lay).filter(Boolean).length;
     el('t_bar').innerHTML = `<div class="dd"><button id="dd_b" class="ddb" aria-haspopup="true" aria-expanded="false">☰ Kaardikihid${n ? ` <span class="ddn">${n}</span>` : ''} ▾</button>
       <div id="dd_p" class="ddp" hidden>${LAYERS.map(l => l.sub ? `<div class="ddr"><label>${sw(l.c, l.ic)}<span class="ddt"><b>${l.t}</b><small>${l.h}</small></span></label></div>${l.sub.map(x => `<div class="ddr ddsub"><label><input type="checkbox" data-ly="${x.k}" ${S.lay[x.k] ? 'checked' : ''}>${sw(x.c, 'fill')}<span class="ddt">${x.t}</span><span class="ddc">${cnt(x.k)}</span></label></div>`).join('')}` : `<div class="ddr"><label><input type="checkbox" data-ly="${l.k}" ${S.lay[l.k] ? 'checked' : ''}>${swk[l.k] || sw(l.c, l.ic)}<span class="ddt"><b>${l.t}</b><small>${l.h}</small></span><span class="ddc">${cnt(l.k)}</span></label></div>`).join('')}
-      <div class="ddf"><button id="dd_off">Peida kõik</button><button id="dd_leg">Legend</button><button id="dd_ref" title="Lae kihtide andmed OpenStreetMapist uuesti">Värskenda</button></div></div></div>
+      <div class="ddf"><button id="dd_off">Peida kõik</button><button id="dd_leg">Legend</button><button id="dd_ref" title="Lae kihtide andmed OpenStreetMapist uuesti">Värskenda</button><button id="dd_dg" title="Kontrolli serveri internetiühendust">Diagnostika</button></div></div></div>
       <select id="t_bg" title="Taustakaart" class="bgs">${['tasuta', 'voti'].map(g => { const l = D.taustad.filter(x => x.valmis && (g === 'voti' ? x.g === 'voti' : x.g !== 'voti')); return l.length ? `<optgroup label="${g === 'voti' ? 'API võtmega' : 'Tasuta'}">${l.map(x => `<option value="${x.id}"${x.id === curTaust().id ? ' selected' : ''}>${E(x.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
       <span id="t_tot" class="muted" style="margin-left:auto;font-size:13px"></span>${canEdit() ? '<button id="t_ks" title="Kaardi seaded: taustakaart ja API võtmed">⚙ Kaart</button>' : ''}`;
     if (el('t_ks')) el('t_ks').onclick = mapDialog;
@@ -170,6 +171,7 @@
     el('dd_off').onclick = async () => { for (const k of Object.keys(S.lay)) S.lay[k] = false; await applyLayers(true); };
     el('dd_ref').onclick = async () => { S.teed = null; S.kihid = null; wayCache.clear(); await applyLayers(true, true); };
     el('dd_leg').onclick = () => { pn.hidden = true; legend(true); };
+    el('dd_dg').onclick = () => { pn.hidden = true; diag(); };
     totals();
   }
   async function applyLayers(keepOpen, refresh) {
@@ -181,7 +183,18 @@
     try { if (needK) await loadKihid(refresh); } catch (e) { fail = e.message; }
     if (fail) logAdd(false, 'kihid – ' + fail);
     drawRoads(); drawFeat(); syncKat(); bar(); if (open && el('dd_p')) { el('dd_p').hidden = false; el('dd_b').setAttribute('aria-expanded', 'true'); }
-    if (fail && el('t_tot')) el('t_tot').textContent = 'Kihtide laadimine ebaõnnestus: ' + fail;
+    if (fail && el('t_tot')) el('t_tot').textContent = 'Kihtide laadimine ebaõnnestus';
+    showErr(fail);
+  }
+  function showErr(msg) {
+    let b = el('t_err'); if (!msg) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 't_err'; el('tmap').parentNode.appendChild(b); }
+    b.innerHTML = `<button class="lx" id="er_x" aria-label="Sulge">✕</button><b>Kihte ei saanud laadida</b><p>${E(msg)}</p><div class="seg"><button id="er_d" class="pri">Diagnostika</button><button id="er_r">Proovi uuesti</button></div>`;
+    el('er_x').onclick = () => b.remove(); el('er_d').onclick = diag; el('er_r').onclick = async () => { b.remove(); S.teed = null; S.kihid = null; await applyLayers(true, true); };
+  }
+  async function diag() {
+    modal('<h2>Diagnostika</h2><div id="dg_b"><p class="muted">Kontrollin, kas server pääseb internetis vajalike teenusteni…</p></div>');
+    try { const r = await J('diagnostika'); el('dg_b').innerHTML = `<table class="dgt">${r.read.map(x => `<tr><td>${x.ok ? '✅' : '❌'}</td><td>${E(x.nimi)}</td><td>${x.ms} ms</td><td>${E(x.viga)}</td></tr>`).join('')}</table><p class="muted" style="font-size:.85em">❌ Overpass: server ei pääse kihtide andmeteni (kontrolli NAS-i DNS-i, tulemüüri ja proxyt). ❌ Maa-amet: taust vahetub CARTO-le.</p>`; } catch (e) { el('dg_b').textContent = e.message; }
   }
   async function loadKihid(refresh) {
     if (S.kihid || !curArea()) return;
