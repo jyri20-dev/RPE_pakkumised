@@ -32,7 +32,7 @@
   .tw .brush button{display:inline-flex;align-items:center;gap:5px}.tw .brush button.on{box-shadow:0 0 0 2px #faa21c;background:#fff7e6;color:#1b1d20;border-color:#faa21c}
   .tw details summary{cursor:pointer;font-weight:600;margin:4px 0}
   #t_bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:6px 12px;background:#fff;border-bottom:1px solid #e3e6ea}#t_bar label{display:flex;gap:5px;align-items:center;margin:0;font-weight:400;font-size:13px}#t_bar input{width:auto}
-  #t_cand{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1000}#t_cand:empty{display:none}#t_cand .cd{background:#fff;border:2px solid #1b1d20;padding:8px 12px;display:flex;gap:10px;align-items:center;box-shadow:3px 3px 0 #faa21c}
+  #t_cand{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1000}#t_cand:empty{display:none}#t_cand .cd{background:#fff;min-width:280px;border:2px solid #1b1d20;padding:8px 12px;display:flex;gap:10px;align-items:center;box-shadow:3px 3px 0 #faa21c}
   #t_wx{position:absolute;top:10px;right:10px;z-index:1000;background:#fffffff2;border-radius:10px;padding:8px 12px;box-shadow:0 2px 8px #0003;font-size:13px}#t_wx:empty{display:none}#t_wx .wx{display:flex;gap:12px;margin:4px 0}#t_wx .wx span{display:flex;flex-direction:column;font-size:11px;color:#66707a}#t_wx .wx b{font-size:15px;color:#1b1d20}
   .tw table.tt{width:100%;border-collapse:collapse;font-size:13px}.tw table.tt td,.tw table.tt th{padding:4px 6px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
   .tw .pk b{display:block;margin-bottom:2px}
@@ -366,14 +366,19 @@
       r0.querySelectorAll('[data-i]').forEach(d => d.onclick = () => { r0.innerHTML = ''; showCand(res[+d.dataset.i]); });
     } catch (er) { r0.innerHTML = `<p class="muted">${E(er.message)}</p>`; }
   }
-  function showCand(t) {
-    clearCand(); const b = [[t.bbox[0], t.bbox[1]], [t.bbox[2], t.bbox[3]]];
+  const grow = (bb, km) => { if (!km) return bb.slice(); const dla = km / 111.32, dlo = km / (111.32 * Math.cos(((bb[0] + bb[2]) / 2) * Math.PI / 180)); return [bb[0] - dla, bb[1] - dlo, bb[2] + dla, bb[3] + dlo]; };
+  function showCand(t, km = 0) {
+    clearCand(); const bb = grow(t.bbox, km), b = [[bb[0], bb[1]], [bb[2], bb[3]]];
     candRect = L.rectangle(b, { color: '#faa21c', weight: 3, dashArray: '8 6', fillOpacity: 0.08, interactive: false }).addTo(map); map.fitBounds(b, { padding: [40, 40] });
-    el('t_cand').innerHTML = `<div class="cd"><span><b>${E(t.nimi)}</b>${t.liik ? ' · ' + E(t.liik) : ''}</span><button class="pri" id="c_ok">Vali piirkonnaks</button><button id="c_no">Tühista</button></div>`;
+    const nm = km ? `${t.nimi} + ümbrus` : t.nimi;
+    el('t_cand').innerHTML = `<div class="cd" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${E(t.nimi)}</b>${t.liik ? ' · ' + E(t.liik) : ''}</span>
+      <div class="seg" style="margin:0">${[[0, 'Ainult ' + (t.liik ? t.liik.toLowerCase() : 'ala')], [3, '+ lähiümbrus 3 km'], [10, '+ ümbrus 10 km']].map(([k, tx]) => `<button data-k="${k}" class="${k === km ? 'on' : ''}">${E(tx)}</button>`).join('')}</div>
+      <div class="seg" style="margin:0"><button class="pri" id="c_ok">Vali piirkonnaks: ${E(nm)}</button><button id="c_no">Tühista</button></div></div>`;
+    el('t_cand').querySelectorAll('[data-k]').forEach(x => x.onclick = () => showCand(t, +x.dataset.k));
     el('c_no').onclick = clearCand;
     el('c_ok').onclick = async () => {
-      const ex = D.piirkonnad.find(p => p.nimi.toLowerCase() === t.nimi.toLowerCase());
-      try { const r = await J('piirkond', { id: ex ? ex.id : undefined, nimi: t.nimi, bbox: t.bbox, zoom: 14 }); S.piirkond = r.piirkond.id; S.teed = null; wayCache.clear(); clearCand(); await reload(); refreshMap(true); weather(); X.toast(`Piirkond „${t.nimi}“ valitud`); } catch (er) { X.toast(er.message); }
+      const ex = D.piirkonnad.find(p => p.nimi.toLowerCase() === nm.toLowerCase());
+      try { const r = await J('piirkond', { id: ex ? ex.id : undefined, nimi: nm, bbox: bb, zoom: 14 }); S.piirkond = r.piirkond.id; S.teed = null; wayCache.clear(); clearCand(); await reload(); refreshMap(true); weather(); X.toast(`Piirkond „${nm}“ valitud`); } catch (er) { X.toast(er.message); }
     };
   }
 
