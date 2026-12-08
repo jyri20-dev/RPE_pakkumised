@@ -1352,3 +1352,15 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 .hgw { color: #a35200; }
 .hgres h4 { margin: 12px 0 2px; font-size: .95rem; }
 @media (max-width: 700px) { .hgkv th { width: 110px; } .hgob td.hgs { display: none; } }
+
+/* Tööjaotuse kaardivaade: kitsas päisemenüü külgmenüü asemel, kaart täisekraanil */
+@media screen and (min-width:1160px){
+  body.too-top:not(.auth){padding-inline-start:0}
+  body.too-top .top{position:sticky;inset:0 0 auto 0;width:auto;flex-flow:row wrap;align-items:center;gap:0 14px;padding:4px 16px;overflow:visible;background:#182332;border:0;border-bottom:1px solid #293648}
+  body.too-top .top .brand{min-height:0;margin:0}
+  body.too-top .top .brand img{height:24px}
+  body.too-top #nav,body.too-top .top .me{display:flex;gap:2px}
+  body.too-top #nav a,body.too-top .top .me a,body.too-top .top .me .link{min-height:32px;padding:4px 10px;font-size:13px}
+  body.too-top .top .me{margin:0 0 0 auto;padding:0;border:0}
+  body.too-top .sub{display:none}
+}
