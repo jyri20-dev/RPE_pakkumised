@@ -23,60 +23,47 @@
   const colorOf = l => S.varvi === 'staatus' ? (l.staatus === 'tehtud' ? '#16a34a' : '#dc2626') : S.varvi === 'tehnika' ? (thOf(l) || carOf(l.autoId) || { varv: '#9ca3af' }).varv : (carOf(l.autoId) ? carOf(l.autoId).varv : '#9ca3af');
   const canEdit = () => D && D.roll.muuda;
   const fmtM = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m';
-  const css = `<style>
-  .tw{display:grid;grid-template-columns:330px 1fr;height:calc(100vh - var(--toph,48px));min-height:520px}.tw.fold{grid-template-columns:1fr}.tw.fold aside{display:none}
-  #t_fold{position:absolute;top:50%;left:0;z-index:1200;transform:translateY(-50%);width:20px;height:56px;padding:0!important;border:1px solid #1b1d20;border-left:0;border-radius:0 8px 8px 0;background:#fff;cursor:pointer;font-size:14px!important;box-shadow:2px 2px 0 #faa21c}
-  .tw aside>:not(.keep){display:none!important}
-  #t_logb{position:sticky;bottom:0;margin-top:auto;font-size:11px!important;padding:2px 8px!important;background:#f3f4f6;border:1px solid #d5d9de;color:#4b5563;align-self:flex-start}
-  .tw aside{display:flex;flex-direction:column;overflow:auto;padding:8px 10px;background:#fff;border-right:1px solid #e3e6ea;font-size:14px}
-  .tw #tmap{height:100%;width:100%;background:#cfd6dd}
-  .tw h3{margin:10px 0 4px;font-size:.9em}.tw label{display:block;font-size:.8em;margin:5px 0 2px;font-weight:600}
-  .tw button,.tw .btn{padding:4px 10px;font-size:13px;min-height:0;line-height:1.4}
-  .tw select,.tw input[type=text],.tw input[type=number],.tw input:not([type]){width:100%;box-sizing:border-box;padding:5px 8px;font-size:14px;min-height:0}
-  .tw .seg{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0;align-items:center}.tw .seg button.on,.tw .lgb.on{background:#1b1d20;color:#fff;border-color:#1b1d20}
-  .tw .cw{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid #0003;flex:none}
-  .tw .lgb{display:flex;align-items:center;gap:8px;width:100%;margin:3px 0;text-align:left;padding:6px 8px;background:#fff;border:1px solid #d5d9de;border-radius:8px;cursor:pointer}.tw .lgb:hover{border-color:#1b1d20}.tw .lgb span:last-child{margin-left:auto;opacity:.7}
-  .tw .li{display:flex;gap:8px;align-items:center;padding:5px 3px;border-bottom:1px solid #eef0f3;cursor:pointer}.tw .li:hover{background:#f6f7f9}.tw .li.done b{text-decoration:line-through;opacity:.6}
-  .tw .li small{color:#66707a;display:block}.tw .box{border:1px solid #e3e6ea;border-radius:8px;padding:7px;margin:6px 0;background:#fafbfc}
-  .tw .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tw .g1{grid-template-columns:1fr auto}
-  .tw .brush button{display:inline-flex;align-items:center;gap:5px}.tw .brush button.on{box-shadow:0 0 0 2px #faa21c;background:#fff7e6;color:#1b1d20;border-color:#faa21c}
-  .tw details summary{cursor:pointer;font-weight:600;margin:4px 0}
-  #t_bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:6px 12px;background:#fff;border-bottom:1px solid #e3e6ea}#t_bar label{display:flex;gap:5px;align-items:center;margin:0;font-weight:400;font-size:13px}#t_bar input{width:auto}
-  #t_cand{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1000}#t_cand:empty{display:none}#t_cand .cd{background:#fff;min-width:280px;border:2px solid #1b1d20;padding:8px 12px;display:flex;gap:10px;align-items:center;box-shadow:3px 3px 0 #faa21c}
-  .ddb{background:#fff;border:1px solid #1b1d20;border-radius:3px;padding:5px 12px!important;font-weight:700;cursor:pointer;font-size:14px!important}.ddb:hover{box-shadow:2px 2px 0 #faa21c}.ddn{background:#1b1d20;color:#fff;border-radius:9px;padding:0 7px;font-size:12px}
-  .dd{position:relative}.ddp{position:absolute;top:calc(100% + 6px);left:0;z-index:1500;width:360px;max-width:92vw;background:#fff;border:2px solid #1b1d20;box-shadow:4px 4px 0 #faa21c;padding:6px}
-  .ddr label{display:flex;align-items:center;gap:10px;padding:7px 8px;margin:0;font-weight:400;cursor:pointer;border-radius:3px}.ddr label:hover{background:#f6f7f9}.ddr.ddsub{margin-left:26px}.ddr input{width:auto;margin:0}
-  .ddt{display:flex;flex-direction:column;flex:1}.ddt b{font-size:14px}.ddt small{color:#66707a;font-size:12px}.ddc{color:#66707a;font-size:12px;min-width:30px;text-align:right}
-  .ddf{display:flex;gap:6px;border-top:1px solid #e3e6ea;margin-top:6px;padding-top:6px}
-  .sw2{display:inline-block;width:26px;height:14px;flex:none;border-radius:2px;background:var(--c);border:1px solid #0004;box-sizing:border-box}.sw2.line{height:5px;border:0;border-radius:3px}.sw2.dash{height:5px;border:0;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 10px)}
-  .sw2.fill{background:color-mix(in srgb,var(--c) 45%,transparent);border:2px solid var(--c)}.sw2.dot{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0006}.sw2.zebra{background:repeating-linear-gradient(90deg,var(--c) 0 4px,#111 4px 8px);height:10px}
-  #t_err{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1200;background:#fff;border:2px solid #dc2626;box-shadow:3px 3px 0 #dc2626;padding:10px 14px;max-width:560px;font-size:13px}#t_err p{margin:6px 0;word-break:break-word}#t_err .lx{float:right;border:0;background:none;cursor:pointer}.dgt{border-collapse:collapse;width:100%;font-size:13px}.dgt td{padding:5px 8px;border-bottom:1px solid #eef0f3}
-  .rn{white-space:nowrap;font-family:system-ui,sans-serif;font-weight:700;color:#111;text-shadow:-1.5px -1.5px 0 #fff,1.5px -1.5px 0 #fff,-1.5px 1.5px 0 #fff,1.5px 1.5px 0 #fff,0 0 4px #fff;pointer-events:none;transform-origin:center}
-  .bgs{max-width:230px;padding:4px 6px;font-size:13px}.vm{margin:6px 0}.vm input{width:100%}.vm small{display:block;font-size:11px}
-  .mk{width:18px;height:18px;border-radius:4px;color:#fff;font:700 12px/18px system-ui;text-align:center;border:1.5px solid #fff;box-shadow:0 0 0 1px #0006}.mk.pl2{background:#0284c7}.mk.pe{background:#7c3aed}.mk.bs{background:#16a34a;border-radius:50%}.mk.fo{width:12px;height:18px;border-radius:4px;background:linear-gradient(#dc2626 0 33%,#f59e0b 33% 66%,#16a34a 66%)}.mk.as{background:#9333ea;border-radius:50%}.mk.zb{width:12px;height:12px;border-radius:2px;background:repeating-linear-gradient(90deg,#eab308 0 3px,#111 3px 6px);border:1px solid #111}
-  .lgi{display:inline-flex;gap:4px;align-items:center;min-width:52px}
-  #t_leg{position:absolute;top:10px;right:10px;z-index:1100;background:#fff;border:2px solid #1b1d20;box-shadow:3px 3px 0 #faa21c;padding:10px 12px;width:260px;max-height:80%;overflow:auto;font-size:13px}#t_leg[hidden]{display:none}#t_leg .lx{float:right;border:0;background:none;cursor:pointer}.lgt{margin:8px 0 3px;font-size:11px;font-weight:700;text-transform:uppercase;color:#66707a}.lgr{display:flex;align-items:center;gap:8px;margin:3px 0}
-  #t_wx .wxf{margin-top:4px;text-align:right}#t_wx .wxf button{border:0;background:none;color:#2563eb;font-size:12px!important;cursor:pointer;padding:0}
-  #t_wx{position:absolute;top:10px;right:10px;z-index:1000;background:#fffffff2;border-radius:10px;padding:8px 12px;box-shadow:0 2px 8px #0003;font-size:13px}#t_wx:empty{display:none}#t_wx .wx{display:flex;gap:12px;margin:4px 0}#t_wx .wx span{display:flex;flex-direction:column;font-size:11px;color:#66707a}#t_wx .wx b{font-size:15px;color:#1b1d20}
-  .tw table.tt{width:100%;border-collapse:collapse;font-size:13px}.tw table.tt td,.tw table.tt th{padding:4px 6px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
-  .tw .pk b{display:block;margin-bottom:2px}
-  @media(max-width:800px){.tw{grid-template-columns:1fr;grid-template-rows:46vh auto;height:auto}.tw #tmap{height:46vh;order:-1}}
-  </style>`;
-
+  let viewGeneration = 0, leafletLoad = null;
   async function view(ctx) {
-    X = ctx; destroy();
-    X.app.innerHTML = `${css}<p class="pad">Laen…</p>`;
-    D = await J('andmed');
+    destroy();
+    X = ctx;
+    const generation = viewGeneration;
+    X.app.innerHTML = '<p class="pad">Laen kaarti…</p>';
+    const data = await J('andmed');
+    if (generation !== viewGeneration) return;
+    D = data;
     if (!S.piirkond || !D.piirkonnad.some(p => p.id === S.piirkond)) S.piirkond = (D.piirkonnad[0] || {}).id || '';
     if (S.toolaad && !D.toolaadid.some(t => t.id === S.toolaad)) S.toolaad = '';
-    if (!D.toolaadid.length) S.toolaad = '';
-    ensureLeaflet(() => { drawShell(); initMap(); refreshMap(true); });
+    try { await ensureLeaflet(); }
+    catch (e) { if (generation === viewGeneration) X.app.innerHTML = '<p class="pad" role="alert">Kaardiraamatukogu laadimine ebaõnnestus. Värskenda lehte.</p>'; return; }
+    if (generation !== viewGeneration) return;
+    drawShell(); initMap(); refreshMap(true);
+    applyLayers();
   }
-  function destroy() { if (map) { try { map.remove(); } catch (e) { /* */ } } map = featLayer = roadsLayer = nameLayer = zebraLayer = segLayer = selLayer = drawLayer = null; S.kihid = null; S.sel = null; S.draw = []; S.mode = 'vaata'; S.teed = null; S.edit = null; S.undo = null; S.layers = new Map(); S.prev = []; wayCache.clear(); }
-  function ensureLeaflet(cb) {
-    if (root.L) return cb();
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(l);
-    const s = document.createElement('script'); s.src = 'vendor/leaflet/leaflet.js'; s.onload = cb; s.onerror = () => { X.app.innerHTML = '<p class="pad">Kaardiraamatukogu laadimine ebaõnnestus.</p>'; }; document.head.appendChild(s);
+  function destroy() {
+    viewGeneration++;
+    if (map) map.remove();
+    map = featLayer = roadsLayer = nameLayer = zebraLayer = segLayer = selLayer = drawLayer = katLayer = null;
+    S.kihid = S.teed = S.sel = S.edit = S.undo = null;
+    S.draw = []; S.mode = 'vaata'; S.layers = new Map(); S.prev = []; wayCache.clear();
+  }
+  function ensureLeaflet() {
+    if (root.L) return Promise.resolve();
+    if (!leafletLoad) {
+      leafletLoad = new Promise((resolve, reject) => {
+        if (!document.querySelector('link[href="/vendor/leaflet/leaflet.css"]')) {
+          const style = document.createElement('link');
+          style.rel = 'stylesheet'; style.href = '/vendor/leaflet/leaflet.css';
+          document.head.appendChild(style);
+        }
+        const script = document.createElement('script');
+        script.src = '/vendor/leaflet/leaflet.js';
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); leafletLoad = null; reject(new Error('Leafleti laadimine ebaõnnestus')); };
+        document.head.appendChild(script);
+      });
+    }
+    return leafletLoad;
   }
   const curArea = () => D.piirkonnad.find(p => p.id === S.piirkond);
   const inArea = () => D.loigud.filter(l => l.piirkondId === S.piirkond && (!S.toolaad || l.toolaadId === S.toolaad));
@@ -84,7 +71,7 @@
   const defaultTool = () => S.toolaad || (D.toolaadid.find(t => /kergliiklus/.test(t.nimi)) || D.toolaadid[0] || {}).id;
 
   // ---------- nimed ja tänavate valik ----------
-  const SIDEW = new Set(['footway', 'cycleway', 'path', 'pedestrian']);
+  const SIDEW = new Set(['footway', 'cycleway', 'path', 'pedestrian', 'steps']);
   const norm = s => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\bmnt\b/g, 'maantee').replace(/\bpst\b/g, 'puiestee').replace(/\btn\b/g, 'tänav').replace(/\b(kahepoolne|kõnnitee|kõnniteed|kergliiklustee|jalgtee|kinnistu|sillaga|plats|piirkond|tänav)\b/g, ' ').replace(/[.,;:–—-]+/g, ' ').replace(/\s+/g, ' ').trim();
   const lenM = g => { let s = 0; for (let i = 1; i < g.length; i++) { const dy = (g[i][0] - g[i - 1][0]) * 111320, dx = (g[i][1] - g[i - 1][1]) * 111320 * Math.cos(g[i][0] * Math.PI / 180); s += Math.hypot(dx, dy); } return s; };
   function indexTeed(t) {
@@ -131,107 +118,276 @@
   }
 
   // ---------- kest ----------
-  function drawShell() { X.app.innerHTML = `${css}<div class="tw"><aside id="tside"></aside><div style="display:flex;flex-direction:column;min-width:0;height:100%"><div id="t_bar"></div><div style="position:relative;flex:1;min-height:0"><div id="tmap"></div><button id="t_fold" title="Peida / näita külgpaneeli" aria-label="Külgpaneel">❮</button><div id="t_wx"></div><div id="t_leg" hidden></div><div id="t_cand"></div></div></div></div>`; side(); bar(); weather(); foldInit(); }
+  function drawShell() {
+    X.app.innerHTML = `<div class="tw">
+      <header class="map-toolbar">
+        <h1>Kaart<span id="t_area"></span></h1>
+        <p id="t_tot" role="status"></p>
+        <button type="button" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
+      </header>
+      <aside class="map-tools" id="t_tools" aria-label="Kaardi tööriistad">
+        <div id="tside"></div>
+        <section id="t_bar" aria-label="Kaardikihid ja taust"></section>
+        <div id="t_work_area"></div>
+      </aside>
+      <div class="map-stage">
+        <div id="tmap" role="region" aria-label="Piirkonna kaart"></div>
+        <div id="t_wx"></div><section id="t_leg" aria-labelledby="t_leg_title" hidden></section><div id="t_cand"></div>
+      </div>
+    </div>`;
+    side(); bar(); weather(); foldInit();
+  }
   function foldInit() {
-    const w = document.querySelector('.tw'), b = el('t_fold'); let f = false; try { f = localStorage.getItem('too_fold') === '1'; } catch (e) { /* */ }
-    const set = v => { w.classList.toggle('fold', v); b.textContent = v ? '❯' : '❮'; try { localStorage.setItem('too_fold', v ? '1' : '0'); } catch (e) { /* */ } if (map) setTimeout(() => map.invalidateSize(), 50); };
-    b.onclick = () => set(!w.classList.contains('fold')); set(f);
+    const b = el('t_fold'), tools = el('t_tools'), w = tools.parentElement;
+    const compact = matchMedia('(max-width: 800px)');
+    let preference = null;
+    try { preference = localStorage.getItem('too_fold'); } catch (e) { /* Privaatrežiim. */ }
+    const set = fold => {
+      w.classList.toggle('fold', fold);
+      tools.hidden = fold;
+      b.textContent = fold ? 'Näita tööriistu' : 'Peida tööriistad';
+      b.setAttribute('aria-expanded', String(!fold));
+      if (map) requestAnimationFrame(() => { if (map && w.isConnected) map.invalidateSize(); });
+    };
+    b.onclick = () => {
+      const fold = !tools.hidden;
+      try { localStorage.setItem('too_fold', fold ? '1' : '0'); } catch (e) { /* Privaatrežiim. */ }
+      set(fold);
+    };
+    set(preference === null ? compact.matches : preference === '1');
   }
   const LAYERS = [
-    { k: 'sõidu', t: 'Sõiduteed', c: '#1e3a8a', ic: 'line', h: 'Tänavad ja teed sõidukitele' },
-    { k: 'kõnni', t: 'Kõnniteed ja kergliiklusteed', c: '#db2777', ic: 'dash', h: 'Kõnniteed, jalg- ja jalgrattateed' },
-    { k: 'pk', t: 'Parklad', c: '#0284c7', ic: 'fill', h: 'Vali linna ja/või era parklad', sub: [{ k: 'pk_linn', t: 'Linna parklad (avalikud)', c: '#0284c7' }, { k: 'pk_era', t: 'Era parklad', c: '#7c3aed' }] },
-    { k: 'plats', t: 'Platsid', c: '#ea580c', ic: 'fill', h: 'Väljakud ja jalakäijate platsid' },
-    { k: 'buss', t: 'Bussipeatused', c: '#16a34a', ic: 'dot', h: 'Bussipeatuste asukohad' },
-    { k: 'ülek', t: 'Ülekäigurajad', c: '#eab308', ic: 'zebra', h: 'Ülekäigurajad (jalakäijate ülekäigukohad)' },
-    { k: 'foor', t: 'Foorid', c: '#dc2626', ic: 'fill', h: 'Liiklusfooridega ristmikud' },
-    { k: 'asut', t: 'Koolid, lasteaiad, haiglad', c: '#9333ea', ic: 'dot', h: 'Tähtsad asutused (ka päästeamet) – lumetõrjel prioriteet' },
-    { k: 'kataster', t: 'Katastripiirid', c: '#b45309', ic: 'dash', h: 'Maa-ameti katastriüksuste piirid (taustakiht)' }
+    { k: 'sõidu', t: 'Sõiduteed', c: '#335b91', ic: 'line' },
+    { k: 'kõnni', t: 'Kõnni- ja kergliiklusteed', c: '#ac426d', ic: 'dash' },
+    { k: 'pk_linn', t: 'Linna parklad', c: '#286e98', ic: 'fill' },
+    { k: 'pk_era', t: 'Era parklad', c: '#7762a4', ic: 'fill' },
+    { k: 'plats', t: 'Platsid', c: '#aa5b27', ic: 'fill' },
+    { k: 'buss', t: 'Bussipeatused', c: '#276951', mk: 'bs', mark: 'B' },
+    { k: 'ülek', t: 'Ülekäigurajad', c: '#af7714', mk: 'zb', ic: 'dash' },
+    { k: 'foor', t: 'Foorid', c: '#9e444d', mk: 'fo' },
+    { k: 'asut', t: 'Koolid, lasteaiad, haiglad ja päästeasutused', c: '#665198', mk: 'as', mark: 'K', legend: 'Kool (K), lasteaed (L), haigla (H), päästeasutus (P)' },
+    { k: 'kataster', t: 'Katastripiirid', c: '#827259', ic: 'boundary' }
   ];
-  const sw = (c, ic) => `<i class="sw2 ${ic || ''}" style="--c:${c}"></i>`;
-  const swk = { buss: '<div class="mk bs">B</div>', ülek: '<div class="mk zb"></div>', foor: '<div class="mk fo"></div>', asut: '<div class="mk as">K</div>' };
-  const layOn = l => l.sub ? l.sub.some(x => S.lay[x.k]) : S.lay[l.k];
+  const layerColors = Object.fromEntries(LAYERS.map(layer => [layer.k, layer.c]));
+  const sw = (c, ic) => `<i class="sw2 ${ic}" style="--c:${c}" aria-hidden="true"></i>`;
+  const mkH = (cls, txt = '') => `<span class="mk ${cls}" aria-hidden="true">${txt}</span>`;
+  const layerSymbol = l => l.mk ? mkH(l.mk, l.mark) : sw(l.c, l.ic);
   function cnt(k) {
     if (['sõidu', 'kõnni', 'ülek'].includes(k) && S.teed) { const t = S.teed.teed; return k === 'sõidu' ? t.filter(w => !SIDEW.has(w.h)).length : k === 'ülek' ? t.filter(w => w.k === 'crossing').length + (S.kihid ? S.kihid.items.filter(x => x.t === 'ul').length : 0) : t.filter(w => SIDEW.has(w.h) && w.k !== 'crossing').length; }
     if (!S.kihid) return ''; const it = S.kihid.items;
     return { pk_linn: it.filter(x => x.t === 'pk' && x.a === 'linn').length, pk_era: it.filter(x => x.t === 'pk' && x.a === 'era').length, plats: it.filter(x => x.t === 'pl').length, buss: it.filter(x => x.t === 'bp').length, foor: it.filter(x => x.t === 'fo').length, asut: it.filter(x => x.t === 'as').length }[k] ?? '';
   }
   function bar() {
+    const host = el('t_bar'); if (!host) return;
+    if (!el('t_bg')) {
+      host.innerHTML = `<section class="map-layer-tools">
+        <h2><button type="button" id="dd_b" aria-controls="dd_p" aria-expanded="true">Kaardikihid <span class="ddn" id="dd_n"></span></button></h2>
+        <div id="dd_p">
+          <div class="map-layer-list">${LAYERS.map(l => `<label class="ddr">
+            <input type="checkbox" data-ly="${l.k}"><span class="map-layer-symbol">${layerSymbol(l)}</span>
+            <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
+          </label>`).join('')}</div>
+          <p id="dd_kat_zoom" hidden>Katastripiirid ilmuvad lähemale suumides.</p>
+          <div class="ddf">
+            <button type="button" id="dd_off">Peida kõik</button>
+            <button type="button" id="dd_leg" aria-controls="t_leg" aria-expanded="false">Legend</button>
+            <button type="button" id="dd_ref">Värskenda kihte</button>
+          </div>
+        </div>
+      </section>
+      <section class="map-base-tools">
+        <label for="t_bg">Taustakaart</label>
+        <select id="t_bg">${['tasuta', 'voti'].map(g => {
+          const options = D.taustad.filter(x => x.valmis && (g === 'voti' ? x.g === 'voti' : x.g !== 'voti'));
+          return options.length ? `<optgroup label="${g === 'voti' ? 'API võtmega' : 'Võtmeta'}">${options.map(x => `<option value="${E(x.id)}">${E(x.nimi)}</option>`).join('')}</optgroup>` : '';
+        }).join('')}</select>
+        <div class="ddf">
+          ${canEdit() ? '<button type="button" id="t_ks">Kaardi seaded</button><button type="button" id="dd_dg">Diagnostika</button>' : ''}
+        </div>
+      </section>`;
+      if (el('t_ks')) el('t_ks').onclick = mapDialog;
+      el('t_bg').onchange = e => switchBase(e.target.value);
+      el('dd_b').onclick = () => {
+        const panel = el('dd_p'), hidden = !panel.hidden;
+        panel.hidden = hidden;
+        el('dd_b').setAttribute('aria-expanded', String(!hidden));
+      };
+      host.querySelectorAll('[data-ly]').forEach(c => c.onchange = () => {
+        S.lay[c.dataset.ly] = c.checked;
+        bar();
+        return applyLayers(true);
+      });
+      el('dd_off').onclick = () => {
+        for (const k of Object.keys(S.lay)) S.lay[k] = false;
+        bar();
+        return applyLayers(true);
+      };
+      el('dd_ref').onclick = () => { S.teed = null; S.kihid = null; wayCache.clear(); return applyLayers(true, true); };
+      el('dd_leg').onclick = () => legend(undefined, false, el('dd_leg'));
+      if (el('dd_dg')) el('dd_dg').onclick = diag;
+    }
     const n = Object.values(S.lay).filter(Boolean).length;
-    el('t_bar').innerHTML = `<div class="dd"><button id="dd_b" class="ddb" aria-haspopup="true" aria-expanded="false">☰ Kaardikihid${n ? ` <span class="ddn">${n}</span>` : ''} ▾</button>
-      <div id="dd_p" class="ddp" hidden>${LAYERS.map(l => l.sub ? `<div class="ddr"><label>${sw(l.c, l.ic)}<span class="ddt"><b>${l.t}</b><small>${l.h}</small></span></label></div>${l.sub.map(x => `<div class="ddr ddsub"><label><input type="checkbox" data-ly="${x.k}" ${S.lay[x.k] ? 'checked' : ''}>${sw(x.c, 'fill')}<span class="ddt">${x.t}</span><span class="ddc">${cnt(x.k)}</span></label></div>`).join('')}` : `<div class="ddr"><label><input type="checkbox" data-ly="${l.k}" ${S.lay[l.k] ? 'checked' : ''}>${swk[l.k] || sw(l.c, l.ic)}<span class="ddt"><b>${l.t}</b><small>${l.h}</small></span><span class="ddc">${cnt(l.k)}</span></label></div>`).join('')}
-      <div class="ddf"><button id="dd_off">Peida kõik</button><button id="dd_leg">Legend</button><button id="dd_ref" title="Lae kihtide andmed OpenStreetMapist uuesti">Värskenda</button><button id="dd_dg" title="Kontrolli serveri internetiühendust">Diagnostika</button></div></div></div>
-      <select id="t_bg" title="Taustakaart" class="bgs">${['tasuta', 'voti'].map(g => { const l = D.taustad.filter(x => x.valmis && (g === 'voti' ? x.g === 'voti' : x.g !== 'voti')); return l.length ? `<optgroup label="${g === 'voti' ? 'API võtmega' : 'Tasuta'}">${l.map(x => `<option value="${x.id}"${x.id === curTaust().id ? ' selected' : ''}>${E(x.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
-      <span id="t_tot" class="muted" style="margin-left:auto;font-size:13px"></span>${canEdit() ? '<button id="t_ks" title="Kaardi seaded: taustakaart ja API võtmed">⚙ Kaart</button>' : ''}`;
-    if (el('t_ks')) el('t_ks').onclick = mapDialog;
-    el('t_bg').onchange = e => switchBase(e.target.value);
-    const pn = el('dd_p'), bt = el('dd_b');
-    bt.onclick = e => { e.stopPropagation(); pn.hidden = !pn.hidden; bt.setAttribute('aria-expanded', String(!pn.hidden)); };
-    pn.onclick = e => e.stopPropagation(); if (!bar.bound) { document.addEventListener('click', () => { const q = el('dd_p'); if (q) q.hidden = true; }); bar.bound = true; }
-    pn.querySelectorAll('[data-ly]').forEach(c => c.onchange = async () => { S.lay[c.dataset.ly] = c.checked; await applyLayers(true); });
-    el('dd_off').onclick = async () => { for (const k of Object.keys(S.lay)) S.lay[k] = false; await applyLayers(true); };
-    el('dd_ref').onclick = async () => { S.teed = null; S.kihid = null; wayCache.clear(); await applyLayers(true, true); };
-    el('dd_leg').onclick = () => { pn.hidden = true; legend(true); };
-    el('dd_dg').onclick = () => { pn.hidden = true; diag(); };
+    el('dd_n').textContent = n === 1 ? '1 kiht' : n + ' kihti';
+    el('t_bg').value = curTaust().id;
+    host.querySelectorAll('[data-ly]').forEach(c => {
+      c.checked = S.lay[c.dataset.ly];
+      c.closest('label').querySelector('.ddc').textContent = cnt(c.dataset.ly);
+    });
+    mapLayerHints();
     totals();
   }
-  async function applyLayers(keepOpen, refresh) {
-    const L2 = S.lay, needT = L2.sõidu || L2.kõnni || L2.ülek || S.mode === 'vali', needK = L2.pk_linn || L2.pk_era || L2.plats || L2.buss || L2.ülek || L2.foor || L2.asut;
-    const open = keepOpen && el('dd_p') && !el('dd_p').hidden, tot = el('t_tot');
-    if ((needT && !S.teed) || (needK && !S.kihid) || refresh) { if (tot) tot.textContent = 'Laen kihte OpenStreetMapist…'; }
-    let fail = '';
-    const part = async fn => { try { await fn(); drawRoads(); drawFeat(); drawZebra(); } catch (e) { fail = e.message; } };
-    await Promise.all([needT ? part(() => loadTeed(refresh)) : 0, needK ? part(() => loadKihid(refresh)) : 0]);
-    if (fail) logAdd(false, 'kihid – ' + fail);
-    drawRoads(); drawFeat(); drawZebra(); syncKat(); bar(); { const lg = el('t_leg'); if (lg && !lg.hidden) legend(true, true); } if (open && el('dd_p')) { el('dd_p').hidden = false; el('dd_b').setAttribute('aria-expanded', 'true'); }
-    if (fail && el('t_tot')) el('t_tot').textContent = 'Kihtide laadimine ebaõnnestus';
-    showErr(fail);
+  function mapLayerHints() {
+    const note = el('dd_kat_zoom');
+    if (note) note.hidden = !S.lay.kataster || !map || map.getZoom() >= 14;
   }
-  function showErr(msg) {
+  const areaKey = () => JSON.stringify(curArea()?.bbox || []);
+  let layerGeneration = 0;
+  async function applyLayers(_keepOpen, refresh) {
+    if (!map) return;
+    const generation = ++layerGeneration, viewMap = map, id = S.piirkond, bounds = areaKey(), layers = S.lay;
+    const needRoads = !!id && (layers.sõidu || layers.kõnni || layers.ülek || S.mode === 'vali');
+    const needItems = !!id && (layers.pk_linn || layers.pk_era || layers.plats || layers.buss || layers.ülek || layers.foor || layers.asut);
+    const current = () => generation === layerGeneration && map === viewMap && S.piirkond === id && areaKey() === bounds;
+    const drawable = () => { drawRoads(); drawFeat(); drawZebra(); };
+    drawable();
+    syncKat();
+    const tot = el('t_tot');
+    if (tot && ((needRoads && !S.teed) || (needItems && !S.kihid) || refresh)) tot.textContent = 'Laen kihte OpenStreetMapist…';
+    const load = async fn => {
+      try {
+        const warning = await fn(refresh);
+        if (current()) drawable();
+        return { warning };
+      } catch (e) { return { error: e.message }; }
+    };
+    const results = await Promise.all([needRoads ? load(loadTeed) : {}, needItems ? load(loadKihid) : {}]);
+    if (!current()) return;
+    drawable(); bar();
+    const legendBox = el('t_leg');
+    if (legendBox && !legendBox.hidden) legend(true, true);
+    const errors = [...new Set(results.map(r => r.error).filter(Boolean))];
+    const warnings = [...new Set(results.map(r => r.warning).filter(Boolean))];
+    if (errors.length) {
+      logAdd(false, 'kihid – ' + errors.join(' '));
+      if (el('t_tot')) el('t_tot').textContent = 'Mõni kaardikiht jäi laadimata';
+    }
+    showErr([...errors, ...warnings].join(' '), !errors.length && warnings.length);
+  }
+  function showErr(msg, stale) {
     let b = el('t_err'); if (!msg) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement('div'); b.id = 't_err'; el('tmap').parentNode.appendChild(b); }
-    b.innerHTML = `<button class="lx" id="er_x" aria-label="Sulge">✕</button><b>Kihte ei saanud laadida</b><p>${E(msg)}</p><div class="seg"><button id="er_d" class="pri">Diagnostika</button><button id="er_r">Proovi uuesti</button></div>`;
-    el('er_x').onclick = () => b.remove(); el('er_d').onclick = diag; el('er_r').onclick = async () => { b.remove(); S.teed = null; S.kihid = null; await applyLayers(true, true); };
+    if (!b) {
+      b = document.createElement('div'); b.id = 't_err'; b.setAttribute('role', 'status');
+      el('tmap').parentNode.appendChild(b);
+    }
+    b.innerHTML = `<button class="lx" id="er_x" aria-label="Sulge">✕</button><b>${stale ? 'Kuvatud on salvestatud kaardikiht' : 'Kaardikihi laadimine ebaõnnestus'}</b><p>${E(msg)}</p><div class="seg">${canEdit() ? '<button id="er_d">Diagnostika</button>' : ''}<button id="er_r" class="pri">Proovi uuesti</button></div>`;
+    el('er_x').onclick = () => b.remove();
+    if (el('er_d')) el('er_d').onclick = diag;
+    el('er_r').onclick = () => { b.remove(); return applyLayers(true, true); };
   }
   async function diag() {
-    modal('<h2>Diagnostika</h2><div id="dg_b"><p class="muted">Kontrollin, kas server pääseb internetis vajalike teenusteni…</p></div>');
-    try { const r = await J('diagnostika' + (S.piirkond ? '?piirkond=' + encodeURIComponent(S.piirkond) : '')); el('dg_b').innerHTML = `<table class="dgt">${r.read.map(x => `<tr><td>${x.ok ? '✅' : '❌'}</td><td>${E(x.nimi)}</td><td>${x.ms} ms</td><td>${E(x.viga)}</td></tr>`).join('')}</table><p class="muted" style="font-size:.85em">❌ Overpass: server ei pääse kihtide andmeteni (kontrolli NAS-i DNS-i, tulemüüri ja proxyt). ❌ Maa-amet: taust vahetub CARTO-le.</p>`; } catch (e) { el('dg_b').textContent = e.message; }
+    modal('<h2>Diagnostika</h2><div id="dg_b"><p class="muted">Kontrollin kaarditeenuste vastuseid…</p></div>');
+    const body = el('dg_b');
+    try {
+      const r = await J('diagnostika' + (S.piirkond ? '?piirkond=' + encodeURIComponent(S.piirkond) : ''));
+      if (body.isConnected) body.innerHTML = `<table class="dgt">${r.read.map(x => `<tr><td>${x.ok ? 'Korras' : 'Viga'}</td><td>${E(x.nimi)}</td><td>${x.ms} ms</td><td>${E(x.viga)}</td></tr>`).join('')}</table>`;
+    } catch (e) { if (body.isConnected) body.textContent = e.message; }
   }
-  async function loadKihid(refresh) {
-    if (S.kihid || !curArea()) return;
-    const id = S.piirkond; try { const k = await J('kihid?piirkond=' + id + (refresh ? '&varskenda=1' : '')); if (id === S.piirkond) S.kihid = k; } catch (e) { X.toast(e.message); throw e; }
+  const layerRequests = new Map();
+  async function loadLayer(field, endpoint, refresh, normalize = value => value) {
+    const viewMap = map, bounds = areaKey(), id = S.piirkond;
+    if (!viewMap || !curArea()) return;
+    if (!refresh && S[field]?.region === id && S[field].bounds === bounds) return S[field].hoiatus;
+    const query = endpoint + '?piirkond=' + encodeURIComponent(id) + (refresh ? '&varskenda=1' : '');
+    const key = query + ':' + bounds;
+    let pending = layerRequests.get(key);
+    if (!pending) {
+      pending = J(query).finally(() => layerRequests.delete(key));
+      layerRequests.set(key, pending);
+    }
+    const result = await pending;
+    if (map !== viewMap || S.piirkond !== id || areaKey() !== bounds) return;
+    S[field] = { ...normalize(result), bounds, region: id, hoiatus: result.hoiatus };
+    return result.hoiatus;
   }
+  const loadKihid = refresh => loadLayer('kihid', 'kihid', refresh);
   const polyCenter = g => { let la = 0, lo = 0; for (const p of g) { la += p[0]; lo += p[1]; } return [la / g.length, lo / g.length]; };
-  const mk = (cls, txt, sz) => L.divIcon({ className: '', html: `<div class="mk ${cls}">${txt}</div>`, iconSize: [sz || 18, sz || 18], iconAnchor: [(sz || 18) / 2, (sz || 18) / 2] });
+  const mk = (cls, text, width = 16, height = width) => L.divIcon({
+    className: 'map-point-icon',
+    html: mkH(cls, text),
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height / 2]
+  });
   function drawFeat() {
-    featLayer.clearLayers(); if (!S.kihid) return;
+    if (!featLayer) return;
+    featLayer.clearLayers(); if (!S.kihid || !map) return;
+    const zoom = map.getZoom();
+    const marker = (point, cls, text, label, color, size, height) => {
+      if (zoom < 15) {
+        return L.circleMarker(point, {
+          pane: 'map-points', radius: 2.7, color: '#fff', weight: 1, fillColor: color,
+          fillOpacity: .88, interactive: true
+        }).bindTooltip(E(label));
+      }
+      return L.marker(point, { pane: 'map-points', icon: mk(cls, text, size, height), title: label })
+        .bindTooltip(E(label));
+    };
     for (const f of S.kihid.items) {
-      const tip = (t) => `${t}${f.n ? ': ' + f.n : ''}`;
+      const tip = t => t + (f.n ? ': ' + f.n : '');
       if (f.t === 'pk') {
-        const era = f.a === 'era'; if (!(era ? S.lay.pk_era : S.lay.pk_linn)) continue; const c = era ? '#7c3aed' : '#0284c7', lab = tip(era ? 'Era parkla' : 'Linna parkla') + (f.c ? ` (${f.c} kohta)` : '') + (f.f ? ' · tasuline' : '');
-        if (f.g) { L.polygon(f.g, { color: c, weight: 2, fillColor: c, fillOpacity: 0.35 }).bindTooltip(lab, { sticky: true }).addTo(featLayer); L.marker(polyCenter(f.g), { icon: mk(era ? 'pe' : 'pl2', 'P'), interactive: false }).addTo(featLayer); }
-        else if (f.p) L.marker(f.p, { icon: mk(era ? 'pe' : 'pl2', 'P') }).bindTooltip(lab).addTo(featLayer);
-      } else if (f.t === 'pl' && S.lay.plats && f.g) { L.polygon(f.g, { color: '#ea580c', weight: 2, fillColor: '#fb923c', fillOpacity: 0.4 }).bindTooltip(tip('Plats'), { sticky: true }).addTo(featLayer); }
-      else if (f.t === 'bp' && S.lay.buss && f.p) L.marker(f.p, { icon: mk('bs', 'B') }).bindTooltip(tip('Bussipeatus')).addTo(featLayer);
-      else if (f.t === 'fo' && S.lay.foor && f.p) L.marker(f.p, { icon: mk('fo', '', 14) }).bindTooltip('Foor').addTo(featLayer);
-      else if (f.t === 'as' && S.lay.asut && f.p) { const a = AS[f.s] || ['Asutus', 'A']; L.marker(f.p, { icon: mk('as', a[1], 20) }).bindTooltip(`${a[0]}${f.n ? ': ' + f.n : ''}`).addTo(featLayer); }
+        const era = f.a === 'era', layer = era ? 'pk_era' : 'pk_linn';
+        if (!S.lay[layer]) continue;
+        const c = layerColors[layer], label = tip(era ? 'Eraparkla' : 'Linna parkla') + (f.c ? ` (${f.c} kohta)` : '') + (f.f ? ' · tasuline' : '');
+        if (f.g) {
+          L.polygon(f.g, { pane: 'map-areas', color: c, weight: 1.4, opacity: .84, fillColor: c, fillOpacity: .14 })
+            .bindTooltip(E(label), { sticky: true }).addTo(featLayer);
+          if (zoom >= 16) marker(polyCenter(f.g), era ? 'pe' : 'pl2', 'P', label, c).addTo(featLayer);
+        } else if (f.p) marker(f.p, era ? 'pe' : 'pl2', 'P', label, c).addTo(featLayer);
+      } else if (f.t === 'pl' && S.lay.plats && f.g) {
+        const c = layerColors.plats;
+        L.polygon(f.g, { pane: 'map-areas', color: c, weight: 1.4, opacity: .82, fillColor: c, fillOpacity: .17 })
+          .bindTooltip(E(tip('Plats')), { sticky: true }).addTo(featLayer);
+      } else if (f.t === 'bp' && S.lay.buss && f.p) {
+        marker(f.p, 'bs', 'B', tip('Bussipeatus'), layerColors.buss).addTo(featLayer);
+      } else if (f.t === 'fo' && S.lay.foor && f.p) {
+        marker(f.p, 'fo', '', 'Foor', layerColors.foor, 12, 16).addTo(featLayer);
+      } else if (f.t === 'as' && S.lay.asut && f.p) {
+        const [name, letter] = AS[f.s] || ['Asutus', 'A'];
+        marker(f.p, 'as', letter, tip(name), layerColors.asut).addTo(featLayer);
+      }
     }
   }
   const AS = { school: ['Kool', 'K'], kindergarten: ['Lasteaed', 'L'], hospital: ['Haigla', 'H'], fire_station: ['Päästeamet', 'P'] };
-  const mkH = (cls, txt) => `<div class="mk ${cls}">${txt}</div>`;
-  const LEGEND = () => [['sõidu', sw('#1e3a8a', 'line'), 'Sõiduteed'], ['kõnni', sw('#db2777', 'dash'), 'Kõnniteed ja kergliiklusteed'], ['pk_linn', sw('#0284c7', 'fill') + mkH('pl2', 'P'), 'Linna parklad'], ['pk_era', sw('#7c3aed', 'fill') + mkH('pe', 'P'), 'Era parklad'], ['plats', sw('#ea580c', 'fill'), 'Platsid'], ['buss', mkH('bs', 'B'), 'Bussipeatused'], ['ülek', mkH('zb', '') + sw('#eab308', 'dash'), 'Ülekäigurajad (märk ja joon)'], ['foor', mkH('fo', ''), 'Foorid'], ['asut', mkH('as', 'K'), 'Kool (K), lasteaed (L), haigla (H), päästeamet (P)'], ['kataster', sw('#b45309', 'dash'), 'Katastripiirid']];
-  // Legend näitab ainult sisselülitatud kihte; kui ühtegi pole, on legend peidus
-  function legend(show, silent) {
-    const b = el('t_leg'); if (!b) return; const rows = LEGEND().filter(r => S.lay[r[0]]);
-    if (show === undefined) show = b.hidden; if (!rows.length) { b.hidden = true; if (show && !silent) X.toast('Lülita kaardikihid sisse, siis näed legendi'); return; }
-    b.hidden = !show; if (b.hidden) return;
-    b.innerHTML = `<b>Legend</b><button class="lx" id="lg_x" aria-label="Sulge">✕</button><div class="lgt">Kaardikihid</div>${rows.map(([, ic, t]) => `<div class="lgr"><span class="lgi">${ic}</span>${t}</div>`).join('')}`;
-    el('lg_x').onclick = () => { b.hidden = true; };
+  // Legend kirjeldab ainult praegu nähtavaid kihte.
+  let legendTrigger = null;
+  function legend(show, silent, trigger) {
+    const b = el('t_leg'); if (!b) return;
+    const rows = LAYERS.filter(l => S.lay[l.k]);
+    const old = !b.hidden, focusWasInside = b.contains(document.activeElement);
+    const visible = (show === undefined ? !old : show) && rows.length > 0;
+    if (trigger) legendTrigger = trigger;
+    b.hidden = !visible;
+    el('dd_leg')?.setAttribute('aria-expanded', String(visible));
+    el('wx_help')?.setAttribute('aria-expanded', String(visible));
+    if (!visible) {
+      if (old && focusWasInside) (legendTrigger?.isConnected ? legendTrigger : el('dd_leg'))?.focus();
+      if (!old && !rows.length && !silent && show !== false) X.toast('Legendi vaatamiseks lülita mõni kaardikiht sisse.');
+      return;
+    }
+    if (!old || !el('t_leg_title')) {
+      b.innerHTML = '<header><h2 id="t_leg_title" tabindex="-1">Legend</h2><button type="button" id="lg_x" aria-label="Sulge legend">✕</button></header><ul id="lg_rows"></ul>';
+      el('lg_x').onclick = () => legend(false);
+      b.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); legend(false); } };
+    }
+    el('lg_rows').innerHTML = rows.map(l => `<li><span class="lgi">${layerSymbol(l)}${l.mk && l.ic ? sw(l.c, l.ic) : ''}</span><span>${l.legend || l.t}</span></li>`).join('');
+    if (!silent) el('t_leg_title').focus();
   }
   function totals() { const ls = visible().filter(l => l.geom.length), m = ls.reduce((a, l) => a + (l.pikkus || 0), 0), t = el('t_tot'); if (t) t.textContent = `Kaardil ${ls.length} / ${visible().length} objekti · ${fmtM(m)} · tehtud ${visible().filter(l => l.staatus === 'tehtud').length}`; }
   async function weather() {
     const a = curArea(), w = el('t_wx'); if (!w) return; if (!a) { w.innerHTML = ''; return; }
-    const foot = '<div class="wxf"><button id="wx_help" title="Näita legendi">Abi · legend</button></div>', bindH = () => { if (el('wx_help')) el('wx_help').onclick = () => legend(); };
+    const foot = '<div class="wxf"><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
+      const button = el('wx_help');
+      if (button) { button.setAttribute('aria-expanded', String(!el('t_leg').hidden)); button.onclick = () => legend(undefined, false, button); }
+    };
     w.innerHTML = `<b>● ${E(a.nimi)}</b>${foot}`; bindH();
     const la = (a.bbox[0] + a.bbox[2]) / 2, lo = (a.bbox[1] + a.bbox[3]) / 2;
     try {
@@ -242,13 +398,16 @@
   function side() {
     const ed = canEdit(), a = curArea(), ls = visible(), all = inArea();
     const cnt = t => all.filter(l => (thOf(l) || {}).id === t.id).length, noTh = all.filter(l => !thOf(l)).length;
-    el('tside').innerHTML = `
-      ${ed ? `<form id="t_sf" class="keep" autocomplete="off" style="display:flex;gap:4px"><input id="t_sq" placeholder="Otsi linna, valda, alevit…" style="flex:1"><button class="pri" type="submit">Otsi</button></form><div id="t_sr" class="keep"></div>` : ''}
-      <div class="seg keep" id="t_chips">${D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}">${E(p.nimi)}</button>`).join('')}${ed && D.piirkonnad.length ? '<button id="t_np" title="Nimeta, kustuta, uuenda kaader">⚙</button>' : ''}</div>
-      ${!D.piirkonnad.length ? `<p class="muted keep">${ed ? 'Otsi ülal linn või vald, vali see kaardil ja vajuta „Vali piirkonnaks“.' : 'Piirkondi pole veel lisatud.'}</p>` : ''}
-      <select id="t_t" aria-label="Tööliik"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
-      <div class="seg"><span style="font-size:12px">Värv:</span><button data-v="tehnika" class="${S.varvi === 'tehnika' ? 'on' : ''}">tehnika</button><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">auto</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">tehtud</button>
-        <button id="t_loc" style="margin-left:auto" title="Minu asukoht">📍</button></div>
+    const workOpen = el('t_work')?.open || S.mode !== 'vaata' || S.edit;
+    const active = document.activeElement, focusId = active.closest('#tside, #t_work_area') && active.id, areaId = active.dataset.pc;
+    el('t_area').textContent = a ? ' · ' + a.nimi : '';
+    el('tside').innerHTML = `<h2>Piirkond</h2>
+      ${ed ? `<form id="t_sf" autocomplete="off"><input id="t_sq" type="search" aria-label="Otsi piirkonda" placeholder="Linn, vald või alevik"><button class="pri" type="submit">Otsi</button></form><div id="t_sr"></div>` : ''}
+      <div class="seg keep" id="t_chips">${D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}" aria-pressed="${p.id === S.piirkond}">${E(p.nimi)}</button>`).join('')}${ed && D.piirkonnad.length ? '<button type="button" id="t_np">Halda piirkondi</button>' : ''}<button type="button" id="t_loc">Minu asukoht</button></div>
+      ${!D.piirkonnad.length ? `<p class="muted map-no-area">${ed ? 'Otsi ülal linn või vald, vali see kaardil ja vajuta „Vali piirkonnaks“.' : 'Piirkondi pole veel lisatud.'}</p>` : ''}`;
+    el('t_work_area').innerHTML = `<details class="map-work" id="t_work"${workOpen ? ' open' : ''}><summary>Tööjaotus</summary>
+      <label for="t_t">Tööliik</label><select id="t_t"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
+      <div class="seg"><span style="font-size:12px">Värv:</span><button data-v="tehnika" class="${S.varvi === 'tehnika' ? 'on' : ''}">tehnika</button><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">auto</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">tehtud</button></div>
       <div id="t_pan"></div>
       <h3>Tehnika <small style="font-weight:400">– klõpsa värvil, et näha andmeid</small></h3>
       ${D.tehnika.map(t => `<button class="lgb${S.thFilter === t.id ? ' on' : ''}" data-th="${t.id}"><span class="cw" style="background:${E(t.varv)}"></span><b>${E(t.nimi)}</b><span>${cnt(t)}</span></button>`).join('')}
@@ -258,14 +417,16 @@
       ${ed && a ? '<div class="seg"><button id="t_imp">Impordi nimekiri…</button><button id="t_desc">Muuda kirjeldust</button></div>' : ''}
       <h3>Lõigud (${ls.length})</h3><div id="t_list">${ls.sort((x, y) => x.jrk - y.jrk).map(l => `<div class="li${l.staatus === 'tehtud' ? ' done' : ''}" data-l="${l.id}"><span class="cw" style="background:${colorOf(l)}"></span><span style="flex:1"><b>${l.nr ? E(l.nr) : l.jrk}. ${E(l.nimi)}</b>${l.geom.length ? '' : ' <span title="Kaardil määramata – klõpsa ja seejärel kaardil tänaval">⚠</span>'}<small>${E((thOf(l) || {}).nimi || carName(carOf(l.autoId)))}${l.laius ? ' · ' + String(l.laius).replace('.', ',') + ' m' : ''}${l.pikkus ? ' · ' + l.pikkus + ' m' : ''}</small></span><input type="checkbox" class="t_done" data-l="${l.id}" ${l.staatus === 'tehtud' ? 'checked' : ''} ${(ed || D.roll.juht) ? '' : 'disabled'} title="Tehtud" aria-label="Tehtud"></div>`).join('') || '<p class="muted">Lõike pole.</p>'}</div>
       <details><summary>Autod (${D.autod.length})</summary>${D.autod.map(c => `<div class="lg" style="display:flex;gap:6px;align-items:center;margin:2px 0"><span class="cw" style="background:${E(c.varv)}"></span><b>${E(c.nimi)}</b> ${E(c.number)} <small>${E(c.liik || '')}</small><span style="margin-left:auto">${all.filter(l => l.autoId === c.id).length}</span></div>`).join('')}${ed ? '<div class="seg"><button id="t_car">Autod…</button><button id="t_tl">Tööliigid ja tehnika…</button></div>' : ''}</details>
-      <div class="seg" style="margin-top:8px">${a && (ed || D.roll.kaik) ? `<a class="btn" id="t_pdf" href="/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}">PDF väljavõte</a>` : ''}${ed || D.roll.kaik ? '<button id="t_hist">Ajalugu</button>' : ''}</div>`;
+      <div class="seg" style="margin-top:8px">${a && (ed || D.roll.kaik) ? `<a class="btn" id="t_pdf" href="/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}">PDF väljavõte</a>` : ''}${ed || D.roll.kaik ? '<button id="t_hist">Ajalugu</button>' : ''}</div></details>`;
     el('t_pan').innerHTML = editorHtml();
-    const lg = document.createElement('button'); lg.className = 'keep'; lg.id = 't_logb'; lg.title = 'Lae alla logi (tegevused ja vead)'; lg.textContent = `⤓ logi (${LOG.length})`; lg.onclick = logDownload; el('tside').appendChild(lg);
+    const lg = document.createElement('button'); lg.className = 'map-log'; lg.id = 't_logb'; lg.title = 'Lae alla logi (tegevused ja vead)'; lg.textContent = `⤓ logi (${LOG.length})`; lg.onclick = logDownload; el('t_work_area').appendChild(lg);
     bindSide();
+    if (focusId) el(focusId)?.focus();
+    else if (areaId) [...el('t_chips').querySelectorAll('[data-pc]')].find(button => button.dataset.pc === areaId)?.focus();
   }
   function editorHtml() {
     if (!canEdit()) return D.roll.juht ? '<p class="muted">Sa näed ainult oma auto lõike. Märgi tehtud töö linnukesega.</p>' : '';
-    const a = curArea(); if (!a) return '<div class="box">Alusta: lisa piirkond nupust <b>＋ Piirkond</b>.</div>';
+    const a = curArea(); if (!a) return '<div class="box">Vali kaardil töötamiseks kõigepealt piirkond.</div>';
     const modes = `<div class="seg"><button data-m="vaata" class="${S.mode === 'vaata' ? 'on' : ''}">Vaata</button><button data-m="vali" class="${S.mode === 'vali' ? 'on' : ''}">Vali tänav</button><button data-m="joonista" class="${S.mode === 'joonista' ? 'on' : ''}">Joonista</button></div>`;
     let box = '';
     if (S.mode === 'vali') {
@@ -290,14 +451,14 @@
   function bindSide() {
     if (el('t_sf')) el('t_sf').onsubmit = placeSearch;
     el('t_t').onchange = e => { S.toolaad = e.target.value; refreshMap(); side(); };
-    document.querySelectorAll('#tside [data-v]').forEach(b => b.onclick = () => { S.varvi = b.dataset.v; refreshMap(); side(); });
+    document.querySelectorAll('#t_work [data-v]').forEach(b => b.onclick = () => { S.varvi = b.dataset.v; refreshMap(); side(); });
     el('t_loc').onclick = () => map.locate({ setView: true, maxZoom: 17 });
-    document.querySelectorAll('#tside [data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
-    document.querySelectorAll('#tside [data-br]').forEach(b => b.onclick = () => { S.brush = b.dataset.br; el('t_pan').innerHTML = editorHtml(); bindSide(); });
+    document.querySelectorAll('#t_work [data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
+    document.querySelectorAll('#t_work [data-br]').forEach(b => b.onclick = () => { S.brush = b.dataset.br; el('t_pan').innerHTML = editorHtml(); bindSide(); });
     if (el('t_sw')) el('t_sw').onchange = e => { S.sidewalks = e.target.checked; wayCache.clear(); };
     if (el('t_undo')) el('t_undo').onclick = undo;
     document.querySelectorAll('#t_chips [data-pc]').forEach(b => b.onclick = () => { S.piirkond = b.dataset.pc; S.teed = null; S.kihid = null; S.sel = null; S.edit = null; wayCache.clear(); roadsLayer.clearLayers(); refreshMap(true); side(); applyLayers(); weather(); });
-    document.querySelectorAll('#tside [data-th]').forEach(b => b.onclick = () => thDialog(b.dataset.th));
+    document.querySelectorAll('#t_work [data-th]').forEach(b => b.onclick = () => thDialog(b.dataset.th));
     if (el('t_thall')) el('t_thall').onclick = () => { S.thFilter = ''; refreshMap(); side(); };
     document.querySelectorAll('#t_list .li').forEach(r => r.onclick = e => { if (e.target.classList.contains('t_done')) return; focusLoik(r.dataset.l); });
     document.querySelectorAll('.t_done').forEach(c => c.onchange = async () => { try { await J('tehtud/' + c.dataset.l, { tehtud: c.checked }); await reload(); } catch (er) { X.toast(er.message); c.checked = !c.checked; } });
@@ -313,24 +474,53 @@
     if (el('d_undo')) el('d_undo').onclick = () => { S.draw.pop(); drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide(); };
     if (el('d_clr')) el('d_clr').onclick = () => { S.draw = []; drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide(); };
   }
-  async function reload() { D = await J('andmed'); refreshMap(); side(); }
+  async function reload() {
+    const generation = viewGeneration, data = await J('andmed');
+    if (!map || generation !== viewGeneration) return;
+    D = data; refreshMap(); side();
+  }
 
   // ---------- kaart ----------
   // Taustakaart tuleb serverist (seaded: Maa-amet, CARTO, OSM, MapTiler, … või oma URL + API võti); tõrke korral vahetub CARTO-le
-  const BACKUP = () => L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: '© OpenStreetMap, © CARTO' });
+  const BACKUP = () => L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { pane: 'map-background', subdomains: 'abcd', maxZoom: 20, attribution: '© OpenStreetMap, © CARTO' });
   function curTaust() { let id = ''; try { id = localStorage.getItem('rpe_taust') || ''; } catch (e) { /* */ } const t = D.taustad.find(x => x.id === id && x.valmis); return t || D.taust; }
+  const mapKeyNeedsOrigin = id => ['maptiler', 'stadia', 'here', 'thunderforest', 'mapbox', 'oma'].includes(id) ? 'strict-origin' : false;
   function mkBase() {
-    const t = curTaust(), ls = t.kihid.map(k => L.tileLayer(k.url, { tms: !!k.tms, maxZoom: 20, maxNativeZoom: k.nz || 19, subdomains: k.sub || 'abc', opacity: k.op || 1, attribution: t.attr }));
-    return { main: L.layerGroup(ls), layers: ls, backup: BACKUP() };
+    const t = curTaust(), ls = t.kihid.map(k => L.tileLayer(k.url, { pane: 'map-background', tms: !!k.tms, maxZoom: 20, maxNativeZoom: k.nz || 19, subdomains: k.sub || 'abc', opacity: k.op ?? 1, attribution: t.attr, referrerPolicy: mapKeyNeedsOrigin(t.id) }));
+    const quiet = !['foto', 'esri_sat', 'oma'].includes(t.id);
+    return { main: L.layerGroup(ls), layers: ls, backup: BACKUP(), quiet };
   }
   function setBase() {
-    baseLayers.main.addTo(map); let ok = 0, bad = 0;
-    for (const l of baseLayers.layers) { l.on('tileload', () => { ok++; }); l.on('tileerror', () => { bad++; if (bad >= 6 && ok === 0 && !map.hasLayer(baseLayers.backup)) { logAdd(false, 'taustakaart ei lae – vahetasin CARTO kaardile'); map.removeLayer(baseLayers.main); baseLayers.backup.addTo(map).bringToBack(); } }); }
+    const viewMap = map, layers = baseLayers;
+    map.getPane('map-background').classList.toggle('base-quiet', layers.quiet);
+    const primary = layers.layers[0];
+    if (primary) {
+      let loaded = false, failed = false;
+      primary.on('loading', () => { loaded = failed = false; });
+      primary.on('tileload', () => { loaded = true; });
+      primary.on('tileerror', () => { failed = true; });
+      primary.on('load', () => {
+        if (loaded || !failed || viewMap !== map || baseLayers !== layers || !map.hasLayer(layers.main)) return;
+        logAdd(false, 'Taustakaart ei laadinud. Kasutan varukaarti CARTO.');
+        map.removeLayer(layers.main);
+        layers.backup.addTo(map).bringToBack();
+        map.getPane('map-background').classList.add('base-quiet');
+      });
+    }
+    layers.main.addTo(map);
   }
   let katLayer = null;
   function syncKat() {
-    if (!map) return; const k = (D.katted || []).find(x => x.id === 'kataster'); if (!k) return;
-    if (S.lay.kataster && !katLayer) katLayer = L.layerGroup(k.kihid.map(x => L.tileLayer(x.url, { tms: !!x.tms, maxZoom: 20, maxNativeZoom: x.nz || 19, opacity: 0.9, attribution: k.attr }))).addTo(map);
+    if (!map) return;
+    const k = (D.katted || []).find(x => x.id === 'kataster');
+    if (!k) return;
+    if (S.lay.kataster && !katLayer) {
+      katLayer = L.layerGroup(k.kihid.map(layer => {
+        const options = { minZoom: layer.minZoom || 16, maxZoom: 20, pane: 'map-cadastre', opacity: .68, attribution: k.attr };
+        if (layer.wms) return L.tileLayer.wms(layer.url, { ...options, layers: layer.wms, format: 'image/png', transparent: true, version: '1.3.0' });
+        return L.tileLayer(layer.url, { ...options, tms: !!layer.tms, maxNativeZoom: layer.nz || 19 });
+      })).addTo(map);
+    }
     if (!S.lay.kataster && katLayer) { map.removeLayer(katLayer); katLayer = null; }
   }
   function switchBase(id) {
@@ -350,9 +540,23 @@
     el('k_s').onclick = async () => { try { const votmed = {}; m.querySelectorAll('[data-vk]').forEach(i => { votmed[i.dataset.vk] = i.value; }); await J('kaardiseaded', { taust: el('k_t').value, url: el('k_u').value, votmed }); try { localStorage.removeItem('rpe_taust'); } catch (e) { /* */ } m.remove(); X.toast('Kaart salvestatud – laen uuesti'); await view(X); } catch (er) { X.toast(er.message); } };
   }
   function initMap() {
-    map = L.map('tmap', { zoomControl: true, renderer: L.canvas({ tolerance: 7 }) }).setView([58.7, 25.3], 7);
+    map = L.map('tmap', { zoomControl: true, preferCanvas: true, renderer: L.canvas({ tolerance: 7 }) }).setView([58.7, 25.3], 7);
+    for (const [pane, z] of [['map-background', 200], ['map-cadastre', 340], ['map-areas', 360], ['map-roads', 375], ['map-crossings', 390], ['map-names', 550], ['map-points', 600]]) {
+      const node = map.createPane(pane);
+      node.style.zIndex = z;
+      if (pane === 'map-names') node.style.pointerEvents = 'none';
+    }
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
     baseLayers = mkBase(); setBase();
-    featLayer = L.layerGroup().addTo(map); roadsLayer = L.layerGroup().addTo(map); map.createPane('names').style.zIndex = 640; map.getPane('names').style.pointerEvents = 'none'; nameLayer = L.layerGroup().addTo(map); zebraLayer = L.layerGroup().addTo(map); map.on('zoomend', () => { if (S.mode !== 'vali') restyleRoads(); drawNames(); drawZebra(); }); map.on('moveend', drawNames); segLayer = L.layerGroup().addTo(map); selLayer = L.layerGroup().addTo(map); drawLayer = L.layerGroup().addTo(map);
+    featLayer = L.layerGroup().addTo(map);
+    roadsLayer = L.layerGroup().addTo(map);
+    nameLayer = L.layerGroup().addTo(map);
+    zebraLayer = L.layerGroup().addTo(map);
+    segLayer = L.layerGroup().addTo(map);
+    selLayer = L.layerGroup().addTo(map);
+    drawLayer = L.layerGroup().addTo(map);
+    map.on('zoomend', () => { if (S.mode !== 'vali') restyleRoads(); drawNames(); drawFeat(); drawZebra(); mapLayerHints(); });
+    map.on('moveend', drawNames);
     map.on('click', e => { if (S.mode === 'joonista' && canEdit()) { S.draw.push([e.latlng.lat, e.latlng.lng]); drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide(); } });
     map.on('locationerror', () => X.toast('Asukohta ei saa määrata'));
   }
@@ -384,58 +588,110 @@
     }
   }
   async function focusLoik(id) {
-    const l = D.loigud.find(x => x.id === id); if (!l) return;
-    if (!l.geom.length) { if (!canEdit()) return; await setMode('vali'); S.edit = l; el('t_pan').innerHTML = editorHtml(); bindSide(); X.toast('Klõpsa kaardil tänaval, mis sellele objektile vastab'); return; }
-    const b = L.polyline(l.geom).getBounds(); map.fitBounds(b.pad(0.4)); setTimeout(() => openPopup(l, b.getCenter()), 250);
+    const l = D.loigud.find(x => x.id === id), viewMap = map;
+    if (!l || !viewMap) return;
+    if (!l.geom.length) {
+      if (!canEdit()) return;
+      await setMode('vali');
+      if (map !== viewMap || S.piirkond !== l.piirkondId || S.mode !== 'vali') return;
+      S.edit = l; el('t_pan').innerHTML = editorHtml(); bindSide();
+      if (S.teed?.teed.length) X.toast('Klõpsa kaardil tänaval, mis sellele objektile vastab');
+      return;
+    }
+    const bounds = L.polyline(l.geom).getBounds();
+    viewMap.fitBounds(bounds.pad(.4));
+    setTimeout(() => { if (map === viewMap && S.piirkond === l.piirkondId) openPopup(l, bounds.getCenter()); }, 250);
   }
   async function loadTeed(refresh) {
-    if (S.teed || !curArea()) return;
-    try { const t = await J('teed?piirkond=' + S.piirkond + (refresh ? '&varskenda=1' : '')); S.teed = indexTeed(t); wayCache.clear(); drawRoads(); el('t_pan').innerHTML = editorHtml(); bindSide(); } catch (e) { X.toast(e.message); if (S.mode === 'vali') { S.mode = 'vaata'; side(); } throw e; }
+    const before = S.teed;
+    const warning = await loadLayer('teed', 'teed', refresh, indexTeed);
+    if (S.teed && S.teed !== before) wayCache.clear();
+    return warning;
   }
   async function setMode(m) {
     S.mode = m; S.sel = null; S.edit = null; S.draw = []; selLayer.clearLayers(); drawLayer.clearLayers(); roadsLayer.clearLayers(); S.layers = new Map();
     refreshMap(); side();
-    if (m === 'vali') { try { await loadTeed(); } catch (e) { return; } drawRoads(); refreshMap(); } else await applyLayers();
+    await applyLayers();
+    if (map && S.mode === m) refreshMap();
   }
-  // Tee joone paksus kasvab suumiga (tee värv on selgelt näha), poolläbipaistev, et aluskaardi tänavanimi paistab läbi
-  const zw = () => { const z = map ? map.getZoom() : 14; return Math.max(3, Math.min(26, 3 + (z - 13) * 3.2)); };
-  const roadStyle = w => {
-    if (S.mode !== 'vali') { const cr = w.k === 'crossing', foot = SIDEW.has(w.h), k = zw(); return cr ? { color: '#eab308', weight: Math.max(5, k * 0.6), opacity: 0.95, dashArray: '3 3' } : foot ? { color: '#db2777', weight: Math.max(3, k * 0.4), opacity: 0.8, dashArray: '7 4' } : { color: '#1e3a8a', weight: k, opacity: 0.5 }; }
-    const foot = SIDEW.has(w.h); return { color: foot ? '#f5d90a' : '#ffffff', weight: foot ? 3 : 4, opacity: 0.8 };
-  };
-  // Tänavanimed jooksevad mööda teed ja jäävad värvi peal loetavaks (valge äärisega tekst)
+  // Magistraalid, kohalikud tänavad ja kõrvalteed saavad eri kaaluga joone.
+  const majorRoad = h => /^(motorway|trunk|primary|secondary)(?:_link)?$/.test(h);
+  const localRoad = h => /^(tertiary|residential|unclassified|living_street)$/.test(h);
+  function roadStyle(w) {
+    const foot = SIDEW.has(w.h), z = map ? map.getZoom() : 14;
+    if (S.mode === 'vali') return { color: foot ? '#e5c25c' : '#f5f8fc', weight: foot ? 3 : 4, opacity: .86 };
+    if (foot) return { color: layerColors.kõnni, weight: z >= 17 ? 2 : 1.5, opacity: .86, dashArray: '4 3' };
+    const rank = majorRoad(w.h) ? 2 : localRoad(w.h) ? 1 : 0;
+    const scale = Math.max(0, Math.min(4, z - 13));
+    return { color: layerColors.sõidu, weight: 1.4 + rank * .62 + scale * (.48 + rank * .1), opacity: .64 + rank * .09 };
+  }
+  // Kuvame pikemaid tänavanimesid kõigepealt ning jätame kattuvad sildid välja.
   function drawNames() {
-    if (!nameLayer) return; nameLayer.clearLayers(); if (!map || !S.teed || map.getZoom() < 15 || !(S.lay.sõidu || S.mode === 'vali')) return;
-    const bb = map.getBounds().pad(0.1), byName = new Map();
-    for (const w of S.teed.teed) { if (!w.n || SIDEW.has(w.h) || w.k === 'crossing') continue; if (!w.g.some(q => bb.contains(q))) continue; let len = 0; for (let i = 1; i < w.g.length; i++) len += map.distance(w.g[i - 1], w.g[i]); if (len < 40) continue; (byName.get(w.n) || byName.set(w.n, []).get(w.n)).push({ w, len }); }
-    const z = map.getZoom(), fs = z >= 17 ? 14 : z >= 16 ? 12.5 : 11; let n = 0;
-    for (const [name, arr] of byName) {
-      arr.sort((a, b) => b.len - a.len);
-      for (const { w } of arr.slice(0, z >= 17 ? 3 : 1)) {
-        if (n++ > 220) return; let tot = 0; for (let i = 1; i < w.g.length; i++) tot += map.distance(w.g[i - 1], w.g[i]); let acc = 0, i0 = 1; for (; i0 < w.g.length - 1; i0++) { const d = map.distance(w.g[i0 - 1], w.g[i0]); if (acc + d >= tot / 2) break; acc += d; }
-        const p0 = w.g[i0 - 1], p1 = w.g[i0], dd = map.distance(p0, p1) || 1, f = Math.max(0, Math.min(1, (tot / 2 - acc) / dd)), pos = [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f], a = map.latLngToContainerPoint(p0), b = map.latLngToContainerPoint(p1); let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-        L.marker(pos, { pane: 'names', interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="rn" style="font-size:${fs}px;transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)">${E(name)}</div>` }) }).addTo(nameLayer);
+    if (!nameLayer) return;
+    nameLayer.clearLayers();
+    if (!map || !S.teed || map.getZoom() < 15 || !(S.lay.sõidu || S.mode === 'vali')) return;
+    const bounds = map.getBounds(), byName = new Map(), screen = map.getSize();
+    const viewport = L.bounds([12, 12], [screen.x - 12, screen.y - 12]);
+    const font = map.getZoom() >= 17 ? 12 : 11, placed = [];
+    for (const w of S.teed.teed) {
+      if (!w.n || SIDEW.has(w.h) || w.k === 'crossing' || !bounds.intersects(L.latLngBounds(w.g))) continue;
+      let start = map.latLngToContainerPoint(w.g[0]);
+      for (let i = 1; i < w.g.length; i++) {
+        const end = map.latLngToContainerPoint(w.g[i]);
+        const segment = L.LineUtil.clipSegment(start, end, viewport);
+        start = end;
+        if (!segment) continue;
+        const len = segment[0].distanceTo(segment[1]);
+        const old = byName.get(w.n);
+        if (len >= Math.max(28, w.n.length * font * .45) && (!old || old.len < len)) byName.set(w.n, { w, len, segment });
       }
     }
+    const labels = [...byName.values()].sort((a, b) => Number(majorRoad(b.w.h)) - Number(majorRoad(a.w.h)) || b.len - a.len);
+    for (const { w, segment: [a, b] } of labels) {
+      if (placed.length >= 100) break;
+      const center = a.add(b).divideBy(2), pos = map.containerPointToLatLng(center);
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const w2 = w.n.length * font * .28 + 6, h2 = font / 2 + 5;
+      const dx = Math.abs(Math.cos(angle)) * w2 + Math.abs(Math.sin(angle)) * h2;
+      const dy = Math.abs(Math.sin(angle)) * w2 + Math.abs(Math.cos(angle)) * h2;
+      const box = [center.x - dx, center.y - dy, center.x + dx, center.y + dy];
+      if (placed.some(r => r[0] < box[2] && r[2] > box[0] && r[1] < box[3] && r[3] > box[1])) continue;
+      placed.push(box);
+      let deg = angle * 180 / Math.PI;
+      if (deg > 90) deg -= 180;
+      if (deg < -90) deg += 180;
+      L.marker(pos, { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({
+        className: '', iconSize: [0, 0],
+        html: `<span class="rn" style="font-size:${font}px;transform:translate(-50%,-50%) rotate(${deg.toFixed(1)}deg)">${E(w.n)}</span>`
+      }) }).addTo(nameLayer);
+    }
   }
-  // Ülekäigurajad: sebra (valge-must triibuline riba risti teega); suumiga kasvab päris mõõtmeni (~3 m lai)
+  // Lähedalt sebra, kaugemalt väike kollane joone- või punktmärk.
   function drawZebra() {
     if (!zebraLayer) return; zebraLayer.clearLayers(); if (!S.lay.ülek || S.mode === 'vali' || !map) return;
     const z = map.getZoom(), lat0 = map.getCenter().lat, cos = Math.cos(lat0 * Math.PI / 180), mpp = 156543.03 * cos / Math.pow(2, z), px = m => m / mpp;
+    const options = { pane: 'map-crossings', lineCap: 'butt', interactive: false };
     const stripe = g => {
-      if (z < 16) { L.polyline(g, { color: '#eab308', weight: 5, opacity: 0.95, dashArray: '3 3', interactive: false }).addTo(zebraLayer); return; }
-      const W = Math.max(5, px(3)), st = Math.max(2, px(0.5));
-      L.polyline(g, { color: '#1f2937', weight: W + 2, opacity: 0.85, lineCap: 'butt', interactive: false }).addTo(zebraLayer);
-      L.polyline(g, { color: '#ffffff', weight: W, opacity: 1, lineCap: 'butt', dashArray: `${st} ${st}`, interactive: false }).addTo(zebraLayer);
+      if (z < 17) {
+        L.polyline(g, { ...options, color: layerColors.ülek, weight: z < 15 ? 2 : 3, opacity: .94, dashArray: '2 2' }).addTo(zebraLayer);
+        return;
+      }
+      const width = Math.max(3, Math.min(10, px(3))), step = Math.max(1.5, Math.min(4, px(.5)));
+      L.polyline(g, { ...options, color: '#434c59', weight: width + 1, opacity: .84 }).addTo(zebraLayer);
+      L.polyline(g, { ...options, color: '#fff', weight: width, opacity: .98, dashArray: `${step} ${step}` }).addTo(zebraLayer);
     };
     const cw = S.teed ? S.teed.teed.filter(w => w.k === 'crossing') : [], mid = cw.map(w => w.g[Math.floor(w.g.length / 2)]);
     for (const w of cw) stripe(w.g);
     const roads = S.teed ? S.teed.teed.filter(w => !SIDEW.has(w.h) && w.k !== 'crossing') : [], kx = 111320 * cos, ky = 111320;
     for (const f of (S.kihid ? S.kihid.items : [])) {
       if (f.t !== 'ul' || !f.p) continue; if (mid.some(m => Math.abs(m[0] - f.p[0]) * ky < 12 && Math.abs(m[1] - f.p[1]) * kx < 12)) continue;
+      if (z < 17) {
+        L.circleMarker(f.p, { ...options, radius: z < 15 ? 2 : 2.8, weight: 1, color: '#fff', fillColor: layerColors.ülek, fillOpacity: .95 }).addTo(zebraLayer);
+        continue;
+      }
       let best = null, bd = 25;
       for (const r of roads) { const g = r.g; for (let i = 1; i < g.length; i++) { const ax = (g[i - 1][1] - f.p[1]) * kx, ay = (g[i - 1][0] - f.p[0]) * ky, bx = (g[i][1] - f.p[1]) * kx, by = (g[i][0] - f.p[0]) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)), d = Math.hypot(ax + dx * t, ay + dy * t); if (d < bd) { bd = d; best = [dx, dy]; } } }
-      if (!best) { L.marker(f.p, { icon: mk('zb', '', 12), interactive: false }).addTo(zebraLayer); continue; }
+      if (!best) { L.marker(f.p, { pane: 'map-crossings', icon: mk('zb', '', 13, 10), interactive: false, keyboard: false }).addTo(zebraLayer); continue; }
       const L2 = Math.hypot(best[0], best[1]) || 1, nx = -best[1] / L2 * 3.5, ny = best[0] / L2 * 3.5;
       stripe([[f.p[0] - ny / ky, f.p[1] - nx / kx], [f.p[0] + ny / ky, f.p[1] + nx / kx]]);
     }
@@ -445,9 +701,9 @@
     roadsLayer.clearLayers(); S.layers = new Map(); const vali = S.mode === 'vali', anyL = S.lay.sõidu || S.lay.kõnni || S.lay.ülek; if ((!vali && !anyL) || !S.teed) return;
     for (const w of S.teed.teed) {
       if (!vali) { const foot = SIDEW.has(w.h), cr = w.k === 'crossing'; if (cr || (foot ? !S.lay.kõnni : !S.lay.sõidu)) continue; }
-      const pl = L.polyline(w.g, Object.assign(roadStyle(w), { lineCap: 'round' })).addTo(roadsLayer); S.layers.set(w.i, pl); pl._w = w;
-      pl.bindTooltip(w.n || ({ footway: 'jalgtee / kõnnitee', cycleway: 'kergliiklustee', path: 'rada', pedestrian: 'jalakäijate tee' }[w.h] || w.h), { sticky: true });
-      if (!vali) pl.options.interactive = false;
+      const pl = L.polyline(w.g, { ...roadStyle(w), pane: vali ? 'overlayPane' : 'map-roads', lineCap: 'round' }).addTo(roadsLayer);
+      S.layers.set(w.i, pl); pl._w = w;
+      pl.bindTooltip(E(w.n || ({ footway: 'Jalgtee või kõnnitee', cycleway: 'Kergliiklustee', path: 'Rada', pedestrian: 'Jalakäijate tee', steps: 'Trepp' }[w.h] || w.h)), { sticky: true });
       if (vali) { pl.on('mouseover', () => preview(w)); pl.on('mouseout', clearPreview); }
       if (vali) pl.on('click', ev => { L.DomEvent.stopPropagation(ev); clearPreview(); onWayClick(w, ev.originalEvent.shiftKey || ev.originalEvent.ctrlKey || ev.originalEvent.metaKey); });
     }

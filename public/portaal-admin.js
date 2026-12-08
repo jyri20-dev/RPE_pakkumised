@@ -10,15 +10,11 @@
   const J = (p, body, method) => X.api('portaal-admin/' + p, body === undefined ? {} : { method: method || 'POST', body });
   const stB = k => `<span class="pbadge pst-${E(k)}">${E((META && META.staatused[k]) || k)}</span>`;
   const readFile = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ name: f.name, data: String(r.result).split(',')[1] }); r.onerror = () => rej(new Error('Faili ei saa lugeda')); r.readAsDataURL(f); });
-  const css = `<style>.pbadge{display:inline-block;padding:1px 9px;border-radius:11px;font-size:.85em;background:#eef1f4}.pst-uus{background:#e6effc;color:#1d4f9b}.pst-kinnitatud,.pst-tehtud{background:#e3f4e8;color:#17663a}.pst-toos{background:#fff3d6;color:#7a5600}.pst-tuhistatud,.pst-tagasi{background:#fde6e6;color:#9b1c1c}.pgrid{display:grid;gap:10px 14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.pph{display:flex;gap:8px;flex-wrap:wrap}.pph img{width:90px;height:90px;object-fit:cover;border-radius:6px}.plink{word-break:break-all;background:#f5f6f8;padding:8px;border-radius:6px;font-family:monospace;font-size:.85em}table.ptab{width:100%;border-collapse:collapse}table.ptab td,table.ptab th{padding:6px 8px;border-bottom:1px solid #e3e6ea;text-align:left;vertical-align:top}</style>`;
-
   async function view(ctx, part, id) {
     X = ctx; const app = X.app;
-    if (!META) META = await J('kokkuvote');
+    app.innerHTML = '<div class="wrap portal-admin"><div id="pa_body"><p class="hint" role="status">Laadin portaali…</p></div></div>';
     META = await J('kokkuvote');
-    const tabs = [['tellimused', 'Tellimused' + (META.uued ? ` (${META.uued} uut)` : '')], ['kliendid', 'Kliendid'], ['dokumendid', 'Dokumendid'], ['seaded', 'Seaded']];
     const cur = part || 'tellimused';
-    app.innerHTML = `${css}<div class="pad"><div id="pa_body"></div></div>`;
     try {
       if (cur === 'tellimused') return id ? await orderView(id) : await ordersView();
       if (cur === 'kliendid') return await clientsView();
@@ -27,16 +23,32 @@
       return await ordersView();
     } catch (e) { if (e.message !== 'login') el('pa_body').innerHTML = `<p>Viga: ${E(e.message)}</p>`; }
   }
-  const body = h => { el('pa_body').innerHTML = h; };
+  const body = h => {
+    const root = el('pa_body');
+    if (!root) return;
+    root.innerHTML = h;
+    root.querySelectorAll('.ptab').forEach(table => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'scroll';
+      wrapper.tabIndex = 0;
+      wrapper.role = 'region';
+      wrapper.setAttribute('aria-label', root.querySelector('h1')?.textContent || 'Portaali tabel');
+      table.before(wrapper);
+      wrapper.appendChild(table);
+    });
+  };
 
   // ---- tellimused ----
-  let FILT = 'aktiivsed';
+  let FILT = 'aktiivsed', ordersRequest = 0;
   async function ordersView() {
+    const request = ++ordersRequest;
+    const route = location.hash;
     const j = await J('tellimused?staatus=' + encodeURIComponent(FILT === 'koik' ? '' : FILT));
-    body(`<div class="phead"><h1>Portaali tellimused</h1></div><div class="card"><div class="row"><label>Näita <select id="pf">${[['aktiivsed', 'Aktiivsed'], ['uus', 'Uued'], ['kinnitatud', 'Kinnitatud'], ['toos', 'Töös'], ['tehtud', 'Tehtud'], ['tuhistatud', 'Tühistatud'], ['koik', 'Kõik']].map(([v, t]) => `<option value="${v}"${v === FILT ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-      <span class="muted">${META.ootabPakkumist ? META.ootabPakkumist + ' pakkumist ootab kliendi vastust' : ''}</span></div>
-      ${j.tellimused.length ? `<table class="ptab"><tr><th>Nr</th><th>Klient</th><th>Teenus</th><th>Asukoht</th><th>Soovitud aeg</th><th>Staatus</th></tr>${j.tellimused.map(o => `<tr><td><a href="#/portaal/tellimused/${o.id}">${E(o.nr)}</a></td><td>${E(o.klient)}</td><td>${E(o.teenusNimi)}${o.kordus && o.kordus.tyyp !== 'ei' ? `<br><small>${E(META.kordused[o.kordus.tyyp])}</small>` : ''}</td><td>${E(o.asukoht)}</td><td>${fmtD(o.soov && o.soov.alates) || '–'}</td><td>${stB(o.staatus)}</td></tr>`).join('')}</table>` : '<p class="muted">Tellimusi pole.</p>'}</div>`);
-    el('pf').onchange = e => { FILT = e.target.value; ordersView(); };
+    if (request !== ordersRequest || route !== location.hash || !el('pa_body')) return;
+    body(`<div class="phead"><h1>Portaali tellimused</h1></div><div class="card"><div class="row portal-filters"><label>Tellimuse staatus<select id="pf">${[['aktiivsed', 'Aktiivsed'], ['uus', 'Uued'], ['kinnitatud', 'Kinnitatud'], ['toos', 'Töös'], ['tehtud', 'Tehtud'], ['tuhistatud', 'Tühistatud'], ['koik', 'Kõik']].map(([v, t]) => `<option value="${v}"${v === FILT ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p class="hint">${META.ootabPakkumist ? META.ootabPakkumist + ' pakkumist ootab kliendi vastust' : ''}</p></div>
+      ${j.tellimused.length ? `<table class="ptab"><thead><tr><th>Nr</th><th>Klient</th><th>Teenus</th><th>Asukoht</th><th>Soovitud aeg</th><th>Staatus</th></tr></thead><tbody>${j.tellimused.map(o => `<tr><td><a href="#/portaal/tellimused/${o.id}">${E(o.nr)}</a></td><td>${E(o.klient)}</td><td>${E(o.teenusNimi)}${o.kordus && o.kordus.tyyp !== 'ei' ? `<br><small>${E(META.kordused[o.kordus.tyyp])}</small>` : ''}</td><td>${E(o.asukoht)}</td><td>${fmtD(o.soov && o.soov.alates) || '–'}</td><td>${stB(o.staatus)}</td></tr>`).join('')}</tbody></table>` : '<p class="portal-empty">Selle staatusega tellimusi pole.</p>'}</div>`);
+    el('pf').onchange = e => { FILT = e.target.value; ordersView().then(() => el('pf')?.focus()).catch(error => X.toast(error.message)); };
   }
   async function orderView(id) {
     const j = await J('tellimused/' + id); const o = j.tellimus;

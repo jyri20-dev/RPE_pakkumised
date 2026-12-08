@@ -1,0 +1,199 @@
+/* Päis ja jaotiste vahekaardid */
+.app-header {
+  --header-bg: #172433;
+  --header-line: #2e4052;
+  --header-text: #e4ecf5;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "brand primary account" "secondary secondary secondary";
+  align-items: center;
+  gap: 0 clamp(16px, 2.5vw, 36px);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 0 clamp(18px, 3vw, 42px);
+  border: 0;
+  color: var(--header-text);
+  background: var(--header-bg);
+  box-shadow: 0 1px 0 var(--header-line);
+}
+.app-header .brand { grid-area: brand; margin: 0; min-height: 60px; }
+.app-header .brand img { width: auto; height: 28px; }
+.app-header #nav {
+  grid-area: primary;
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  width: auto;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.app-header #nav a {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  min-height: 42px;
+  padding: 6px clamp(9px, 1.15vw, 17px);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--header-text);
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.app-header #nav a:hover, .app-header #nav a.on {
+  color: #fff;
+  background: #243648;
+}
+.app-header #nav a.on { border-color: #3a4b5c; }
+.app-header #nav a.on::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  background: var(--or);
+  border-radius: 2px;
+}
+.app-header .me { grid-area: account; position: relative; z-index: 2; margin: 0; padding: 0; border: 0; }
+.app-header .account-menu { position: relative; }
+.app-header #nav_me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  max-width: 190px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--header-text);
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+}
+.app-header #nav_me::-webkit-details-marker { display: none; }
+.app-header #nav_me:hover, .app-header #nav_me.on, .app-header .account-menu[open] #nav_me {
+  background: #243648;
+  border-color: #3a4b5c;
+}
+.app-header #nav_me .nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.app-header #nav_me .av { background: #384b5c; color: #fff; flex: none; }
+.app-header #nav_me::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+  margin-inline: 3px;
+  flex: none;
+}
+.app-header .account-links {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  z-index: 1;
+  display: grid;
+  min-width: 172px;
+  padding: 5px;
+  border: 1px solid #3a4b5c;
+  border-radius: 8px;
+  background: #1d2c3b;
+  box-shadow: 0 10px 24px #10203044;
+}
+.app-header .account-links a, .app-header .account-links .link {
+  justify-content: flex-start;
+  padding: 8px 11px;
+  color: var(--header-text);
+  border-radius: 5px;
+  min-height: 38px;
+  font-size: 14px;
+}
+.app-header .account-links a:hover, .app-header .account-links a.on, .app-header .account-links .link:hover {
+  color: #fff;
+  background: #30455a;
+}
+.app-header #sub {
+  grid-area: secondary;
+  position: static;
+  z-index: auto;
+  display: block;
+  width: auto;
+  margin: 0 calc(-1 * clamp(18px, 3vw, 42px));
+  padding: 0 clamp(18px, 3vw, 42px);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+.app-header .subin {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  overflow: auto;
+  mask-image: none;
+  scrollbar-width: thin;
+}
+.app-header .subin::-webkit-scrollbar { display: block; height: 5px; }
+.app-header .subin a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: solid transparent;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  color: var(--mut);
+  white-space: nowrap;
+  font-size: 14px;
+}
+.app-header .subin a:hover { background: var(--soft2); color: var(--ink); }
+.app-header .subin a.on { background: var(--soft2); border-bottom-color: var(--or); color: var(--ink); }
+.app-header :is(#nav, .me) :is(summary, a, button):focus-visible {
+  outline: 2px solid #ffc568;
+  outline-offset: -2px;
+}
+
+@media screen and (max-width: 930px) {
+  .app-header {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "brand account" "primary primary" "secondary secondary";
+  }
+  .app-header .brand { min-height: 48px; }
+  .app-header #nav { gap: 4px; padding-block-end: 8px; }
+}
+@media screen and (max-width: 590px) {
+  .app-header { position: relative; }
+  .app-header #nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-header #nav a { min-height: 38px; padding-inline: 4px; font-size: 13px; }
+  .app-header .subin a { font-size: 13px; min-height: 41px; padding-inline: 9px; }
+}
+
+.portal-admin .portal-filters { align-items: end; gap: 12px 20px; margin-bottom: 16px; }
+.portal-admin .portal-filters .hint:empty { display: none; }
+.portal-admin .portal-empty { margin: 0; padding: 18px; border-radius: 8px; background: var(--soft2); color: var(--mut); }
+.portal-admin .ptab { width: 100%; border-collapse: collapse; }
+.portal-admin .ptab :is(th, td) { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.portal-admin .ptab th { color: var(--head); background: var(--soft2); font-size: 13px; }
+.portal-admin .ptab td a { text-underline-offset: 3px; }
+.portal-admin .ptab td button { white-space: nowrap; margin: 2px; }
+.portal-admin .pbadge { display: inline-block; padding: 3px 8px; border-radius: 6px; background: var(--soft2); font-size: 13px; }
+.portal-admin .pst-uus { background: light-dark(#e1edfb, #263d58); color: light-dark(#22487a, #c0dcff); }
+.portal-admin :is(.pst-kinnitatud, .pst-tehtud) { background: light-dark(#e6f4ea, #1d4332); color: light-dark(#20553a, #bae7cd); }
+.portal-admin .pst-toos { background: light-dark(#fbefdc, #4a3522); color: light-dark(#684718, #ffe2b4); }
+.portal-admin :is(.pst-tuhistatud, .pst-tagasi) { background: light-dark(#fbe9e7, #552c29); color: light-dark(#892d27, #ffcec8); }
+.portal-admin .pgrid { display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.portal-admin .pph { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.portal-admin .pph img { width: 90px; height: 90px; object-fit: cover; border-radius: 6px; }
+.portal-admin .plink { display: inline-block; overflow-wrap: anywhere; background: var(--soft2); padding: 6px 9px; border-radius: 6px; font-size: 14px; }

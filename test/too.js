@@ -6,10 +6,16 @@ const http = require('http');
 const { startApp, t, done } = require('./_w4abi');
 
 (async () => {
-  let hits = 0;
+  let hits = 0, providerState = 'normal';
   const way = (id, name, h, pts) => ({ type: 'way', id, tags: Object.assign({ highway: h }, name ? { name } : {}), geometry: pts.map(([lat, lon]) => ({ lat, lon })) });
   const fake = http.createServer((req, res) => {
     let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
+      if (req.url.startsWith('/overpass') && providerState !== 'normal') {
+        res.setHeader('Content-Type', 'application/json');
+        if (providerState === 'offline') { res.statusCode = 503; return res.end('{}'); }
+        if (providerState === 'incomplete') return res.end(JSON.stringify({ elements: [], remark: 'runtime error: timed out' }));
+        return res.end(JSON.stringify({ elements: [] }));
+      }
       if (req.url.startsWith('/overpass') && decodeURIComponent(b).includes('amenity')) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ elements: [
         { type: 'way', id: 11, tags: { amenity: 'parking', access: 'private', capacity: '20' }, geometry: [{ lat: 59.303, lon: 24.411 }, { lat: 59.303, lon: 24.412 }, { lat: 59.304, lon: 24.412 }, { lat: 59.303, lon: 24.411 }] },
         { type: 'way', id: 12, tags: { amenity: 'parking', name: 'Keskparkla' }, geometry: [{ lat: 59.305, lon: 24.411 }, { lat: 59.305, lon: 24.412 }, { lat: 59.306, lon: 24.412 }, { lat: 59.305, lon: 24.411 }] },
@@ -53,6 +59,32 @@ const { startApp, t, done } = require('./_w4abi');
     const big = (await P('piirkond', 'POST', { nimi: 'Eesti', bbox: [57.5, 21.5, 59.8, 28] })).data.piirkond;
     assert.strictEqual((await P('teed?piirkond=' + big.id)).status, 400);
     assert.strictEqual((await P('piirkond/' + big.id, 'DELETE')).status, 200);
+  });
+  await t('kaardiandmete tõrge säilitab varem laaditud sama ala, tühi tulemus on eraldi seisund', async () => {
+    const road = 'teed?piirkond=' + area.id, layer = 'kihid?piirkond=' + area.id;
+    const a = await P(road); const k = await P(layer);
+    providerState = 'offline';
+    try {
+      const t = await P(road + '&varskenda=1'), f = await P(layer + '&varskenda=1');
+      assert.strictEqual(t.status, 200);
+      assert.strictEqual(f.status, 200);
+      assert.deepStrictEqual(t.data.teed, a.data.teed);
+      assert.deepStrictEqual(f.data.items, k.data.items);
+      assert.match(t.data.hoiatus, /varem salvestatud/);
+      assert.match(f.data.hoiatus, /varem salvestatud/);
+      const empty = (await P('piirkond', 'POST', { nimi: 'Tühi katseala', bbox: [59.24, 24.41, 59.25, 24.42] })).data.piirkond;
+      const ep = 'teed?piirkond=' + empty.id;
+      const failed = await P(ep);
+      assert.strictEqual(failed.status, 502);
+      providerState = 'incomplete';
+      assert.strictEqual((await P(ep)).status, 502, 'Overpassi veateatega vastus ei ole tühi ala');
+      providerState = 'empty';
+      const noWays = await P(ep);
+      assert.strictEqual(noWays.status, 200);
+      assert.deepStrictEqual(noWays.data.teed, []);
+      assert.strictEqual(noWays.data.hoiatus, undefined);
+      assert.strictEqual((await P('piirkond/' + empty.id, 'DELETE')).status, 200);
+    } finally { providerState = 'normal'; }
   });
   await t('lõigud: lisamine (tänav + käsitsi joonistatud), pikkus, valideerimine, mitme lõigu määramine', async () => {
     const teed = (await P('teed?piirkond=' + area.id)).data.teed; const g = teed.filter(x => x.n === 'Haapsalu mnt').map(x => x.g);
@@ -101,7 +133,10 @@ const { startApp, t, done } = require('./_w4abi');
     const vv = (await viewer.call('andmed')).data; assert.strictEqual(vv.loigud.length, 2); assert.strictEqual(vv.roll.muuda, false);
     assert.strictEqual((await viewer.call('loik', 'POST', { piirkondId: area.id, toolaadId: tl, nimi: 'x', geom: [[[59.3, 24.4], [59.31, 24.41]]] })).status, 403);
     assert.strictEqual((await viewer.call('auto', 'POST', { nimi: 'x' })).status, 403);
-    assert.strictEqual((await viewer.call('teed?piirkond=' + area.id)).status, 403);
+    assert.strictEqual((await viewer.call('teed?piirkond=' + area.id)).status, 200, 'vaataja saab kaardi andmekihti lugeda');
+    assert.strictEqual((await driver.call('kihid?piirkond=' + area.id)).status, 200);
+    assert.strictEqual((await nobody.call('kihid?piirkond=' + area.id)).status, 403);
+    assert.strictEqual((await viewer.call('diagnostika')).status, 403);
     assert.strictEqual((await driver.call('ajalugu')).status, 403); assert.strictEqual((await driver.call('pdf?piirkond=' + area.id)).status, 403);
     assert.strictEqual((await nobody.call('andmed')).status, 403);
     assert.strictEqual((await viewer.call('ajalugu')).status, 200);
@@ -119,7 +154,13 @@ const { startApp, t, done } = require('./_w4abi');
     const j = await r.json(); assert.ok(j.piirkonnad.length && j.tehnika.length);
     assert.ok(j.loigud.length && j.loigud.every(l => l.geom.length));
     const txt = JSON.stringify(j); assert.ok(!/autod|kasutajad|markus|Juht Jaan/.test(txt));
-    assert.strictEqual((await fetch(`http://127.0.0.1:${app.port}/kaart.html`)).status, 200);
+    const page = await fetch(`http://127.0.0.1:${app.port}/kaart`);
+    assert.strictEqual(page.status, 200);
+    assert.match(await page.text(), /kaart\.js\?v=/);
+    const index = await (await fetch(`http://127.0.0.1:${app.port}/`)).text();
+    assert.match(index, /too\.js\?v=/);
+    assert.match(index, /map\.css\?v=/);
+    assert.match(index, /shell\.css\?v=/);
     assert.strictEqual((await fetch(`http://127.0.0.1:${app.port}/api/too/andmed`)).status, 401);
   });
   await t('kaardikihid: parklad (linna/era), plats, bussipeatus, ülekäik', async () => {
@@ -129,7 +170,12 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual(c('pl'), 1); assert.strictEqual(c('bp'), 1); assert.strictEqual(c('ul'), 1); assert.strictEqual(it.length, 5);
   });
   await t('taustakaardi seaded ja API võti', async () => {
-    assert.ok((await P('andmed')).data.taust.kihid[0].url.includes('maaamet'));
+    const mapData = (await P('andmed')).data;
+    assert.ok(mapData.taust.kihid[0].url.includes('maaamet'));
+    const cadastre = mapData.katted.find(k => k.id === 'kataster').kihid[0];
+    assert.strictEqual(cadastre.wms, 'KY_KEHTIV_PIIRID');
+    assert.strictEqual(cadastre.minZoom, 16);
+    assert.match(cadastre.url, /ows\/alusandmed-mix/);
     assert.strictEqual((await P('kaardiseaded', 'POST', { taust: 'maptiler' })).status, 400, 'võti puudub');
     assert.strictEqual((await P('kaardiseaded', 'POST', { taust: 'oma', url: 'http://x/{z}/{x}/{y}' })).status, 400, 'ainult https');
     assert.strictEqual((await P('kaardiseaded', 'POST', { taust: 'maptiler', votmed: { maptiler: 'SALA123' } })).status, 200);

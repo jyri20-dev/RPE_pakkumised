@@ -32,9 +32,9 @@ Turvalisus: kliendi sessioon (`rpe_cid`) on sisemisest eraldi, klient näeb ainu
 
 ## Tööjaotus (kaart)
 
-Menüü **Tööjaotus**: kaardil (Maa-ameti ortofoto, Maa-ameti kaart või OSM) valid piirkonna (linn, vald, maakond – otsing nime järgi või kaardi praegune kaader), tööliigi (talv: lume lükkamine, kõnniteed, libeduse tõrje; suvi: niitmine jne – oma tööliike saab lisada) ja **klõpsad tänaval**: kogu tänav (kõik sama nimega teelõigud) valitakse, sellele määrad auto ja laiuse ning tänav värvub auto värvi. Shift+klõps lisab või eemaldab üksiku teelõigu (nt kõnniteed, mis OSM-is pole nimega), nupp **Joonista** laseb lõigu ise kaardile joonistada. **Autod**: nimi (Džiip, Hako, Avant…), mark, number, masina liik, värv ja juhi kontod. Värvi saab vaadata auto või tehtud/ootel järgi. Tänavageomeetria küsib server OpenStreetMapist (Overpass) korra piirkonna kohta ja hoiab vahemälus (`too/` andmekaustas); NAS vajab selleks internetti. Oma kaardiplaatide aadress: `RPE_TILE_URL`.
+Menüüst **Kaart** avad tööjaotuse kaardi (Maa-ameti ortofoto, Maa-ameti kaart või OSM). Vali piirkond (linn, vald, maakond – otsing nime järgi või kaardi praegune kaader) ja tööliik (talv: lume lükkamine, kõnniteed, libeduse tõrje; suvi: niitmine jne – oma tööliike saab lisada). **Klõpsa tänaval**: kogu tänav (kõik sama nimega teelõigud) valitakse, sellele määrad auto ja laiuse ning tänav värvub auto värvi. Shift+klõps lisab või eemaldab üksiku teelõigu (nt kõnniteed, mis OSM-is pole nimega), nupp **Joonista** laseb lõigu ise kaardile joonistada. **Autod**: nimi (Džiip, Hako, Avant…), mark, number, masina liik, värv ja juhi kontod. Värvi saab vaadata auto või tehtud/ootel järgi. Tänavageomeetria küsib server OpenStreetMapist (Overpass) korra piirkonna kohta ja hoiab vahemälus (`too/` andmekaustas); NAS vajab selleks internetti. Oma kaardiplaatide aadress: `RPE_TILE_URL`.
 
-Piirkonnad on kaardi kohal ühe klõpsuga valitavad nuppudena; **+** avab piirkondade haldamise (oma piirkonna lisamine nime järgi või kaadrist, ümbernimetamine, kaadri uuendamine, kustutamine; kiirvalikus on Keila ja Viimsi vald). **Impordi nimekiri…** loeb objektide nimekirja (`nr; tänav; masin; laius; märkus`, Keila PDF-i 58 objekti on sisseehitatud): masin „Džiip“ → roheline, „Hako / Avant“ → punane, küsimärk, kaks masinat või labidas → segatöö (kollane); objektid on ⚠ märgiga, kuni need kaardil tänavaga siduda. Piirkonnal on oma töökirjeldus.
+Piirkonna nupud on kaardi vasakul tööriistapaneelil; **+** avab piirkondade haldamise (oma piirkonna lisamine nime järgi või kaadrist, ümbernimetamine, kaadri uuendamine, kustutamine; kiirvalikus on Keila ja Viimsi vald). **Impordi nimekiri…** loeb objektide nimekirja (`nr; tänav; masin; laius; märkus`, Keila PDF-i 58 objekti on sisseehitatud): masin „Džiip“ → roheline, „Hako / Avant“ → punane, küsimärk, kaks masinat või labidas → segatöö (kollane); objektid on ⚠ märgiga, kuni need kaardil tänavaga siduda. Piirkonnal on oma töökirjeldus.
 
 Õigused (Seaded → Kasutajad): **Tööjaotus: planeerija** muudab kõike, **vaataja** näeb kogu kaarti ja ajalugu, **juht** näeb ainult talle seotud auto lõike (telefonis) ja märgib need linnukesega tehtuks. Iga muudatus läheb ajalukku (kes, mida, millal). **PDF väljavõte**: legend, värviline skeem ja nimekiri (nr, lõik, töö, auto, laius, staatus).
 
@@ -143,21 +143,14 @@ sh build-spk.sh         # dist/RPEPakkumised-<versioon>.spk
 
 Rakendusel pole väliseid sõltuvusi, vaja on ainult Node.js 18 või uuemat.
 
-### Kaart (v0.33)
-Menüü „Kaart“: üks taustakaart (Maa-amet, tõrke korral CARTO), kaardikihtide riba (sõiduteed, kõnniteed, ülekäigurajad), ilmakaart (Open-Meteo). „Vali tänav“: pintsel (✨ automaatselt nimekirjast või tehnika värv) – klõps tänaval värvib kogu tänava koos kõnniteedega ja seob selle nimekirja objektiga nime järgi; tehnika värvil klõpsates avaneb selle objektide täisandmete tabel; värvitud tänavale klõpsates avaneb andmete aken.
+### Kaart ja tööriistad
+
+**Kaart** avaneb põhimenüüst. Vasakult saab valida piirkonna, kaardikihid, taustakaardi ja tööjaotuse tegevused. Telefonil avab paneeli **Näita tööriistu**. Legend näitab aktiivseid kihte.
+
+OpenStreetMapist tulevad sõiduteed, kõnni- ja kergliiklusteed, parklad, platsid, peatused, ülekäigurajad, foorid ning asutused. Katastripiirid tulevad Maa- ja Ruumiameti WMS-ist. Parkla ligipääsu tüüp põhineb OpenStreetMapi andmetel. Täpsed kasutusõigused kontrolli kohapeal.
+
+**Värskenda kihte** küsib andmed uuesti. Kihtide laadimiseks vajab NAS internetiühendust. Tõrke korral kasutatakse sama piirkonna varem laaditud andmeid, kui need on olemas. **Diagnostika** kontrollib ühendust kaarditeenustega. Taustakaardi valik jääb brauserisse meelde. **Kaardi seaded** võimaldab valida vaikimisi tausta ja sisestada teenusepõhiseid API võtmeid.
+
+Planeerija saab käsuga **Vali tänav** siduda tänava tööga või käsuga **Joonista** määrata lõigu ise. Klõps värvitud lõigul avab andmed. Tehnika valik näitab selle masinaga seotud töid.
 
 **Avalik kaart:** `/kaart` (ehk `/kaart.html`) näitab piirkonna tänavaid ja värve ilma sisselogimiseta, ainult lugemiseks. Avalikus andmes ei ole autosid, töötajaid ega märkusi (`GET /api/kaart/avalik`).
-
-### Kaardikihid (v0.34)
-Kaardi ülal rippmenüü **Kaardikihid** (linnukestega): sõiduteed, kõnniteed ja kergliiklusteed, parklad (eraldi linna ja era parklad), platsid, bussipeatused, ülekäigurajad. Andmed OpenStreetMapist (Overpass), salvestatakse piirkonna kaupa vahemällu (`kihid-<piirkond>.json`). Legend: ilmakaardi all „Abi · legend“ või rippmenüü nupp „Legend“. Vasakul all väike „⤓ logi“ laeb alla tegevuste ja vigade faili.
-
-### Päis ja külgpaneelid (v0.35)
-Laial ekraanil on põhimenüü päises, valitud osa alammenüü vasakul. Kaardi enda külgpaneeli saab noolega (❮ / ❯) peita. Kaardi taustakaart ja API võtmed: „⚙ Kaart“ (Maa-amet, CARTO, OSM, MapTiler, Thunderforest, Mapbox või oma URL). Kihtide andmete laadimisel tõrke korral näidatakse viga ja tulemust ei salvestata vahemällu; nupp „Värskenda“ laeb OSM-ist uuesti.
-
-### Taustakaardid ja lisakihid (v0.36)
-- Kaardi ülaribal on taustakaardi valik (salvestub brauserisse). „⚙ Kaart“ määrab vaikimisi tausta ja hoiab **API võtmeid teenuste kaupa** (MapTiler, Stadia, HERE, Thunderforest, Mapbox; võti kehtib kõigile sama teenuse kaartidele). Võtmeta: Maa-amet, CARTO Voyager/hele, Esri satelliit.
-- Uued kihid: foorid, koolid/lasteaiad/haiglad/päästeamet (OpenStreetMap) ja katastripiirid (Maa-amet).
-- Kihtide vea korral punane teade kaardil, nupp „Diagnostika“ (kontrollib Overpassi, Nominatimi, Maa-ameti ja ilmateenuse ligipääsu serverist) ning Overpassi päring kõigile serveritele korraga (v0.36.1).
-- Kihtide laadimine kiiremaks (v0.36.3): piirkond jagatakse ruutudeks, tee- ja kihiandmed laetakse paralleelselt ning piirkonna salvestamisel eellaetakse taustal; Overpassi XML-vead näidatakse loetavalt.
-- Teed joonistatakse paksult (paksus kasvab suumiga, poolläbipaistev) ja tänavanimed jooksevad mööda teed valge äärisega (v0.36.4).
-- Ülekäigurajad sebrana (valge-must triibuline riba risti teega, suumiga päris mõõtu) ja legend näitab ainult sisselülitatud kihte (v0.36.5).

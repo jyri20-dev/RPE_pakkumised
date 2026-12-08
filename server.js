@@ -209,8 +209,11 @@ function serveStatic(req, res, urlPath) {
   if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Keelatud', 'text/plain');
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Ei leitud', 'text/plain');
-    // Uuenduse järel peab brauser laadima uue app.js/app.css (versioon aadressis)
-    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid|outlook|portaal-admin|portaal)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
+    // Uuendatud rakenduse ja kaardi varad saavad versioonitud URL-i.
+    if (['/index.html', '/portaal/index.html', '/kaart.html'].includes(p)) {
+      data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid|outlook|portaal-admin|portaal|too|kaart|shell|map)\.(?:css|js))"/g,
+        (m, attr, asset) => `${attr}="${asset}?v=${APP_VERSION}"`));
+    }
     const hdr = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
     if (p.startsWith('/portaal/')) { hdr['X-Frame-Options'] = 'DENY'; hdr['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"; }
     res.writeHead(200, hdr);
@@ -303,7 +306,15 @@ async function api(req, res, parts) {
   if (P0 === 'tooajad' && !can('tooajad')) return noRight();
   if (P0 === 'hinnakiri' && method === 'GET' && !can('hinnakiri') && !can('pakkumised')) return noRight();
   if (P0 === 'logi' && !can('logi')) return noRight();
-  if (P0 === 'too') return await too.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, users: () => users.list(), rights: { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') } });
+  if (P0 === 'too') {
+    try {
+      return await too.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, users: () => users.list(),
+        rights: { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') } });
+    } catch (e) {
+      if (e.code === 502) return send(res, 502, { error: e.message });
+      throw e;
+    }
+  }
   if (P0 === 'portaal-admin') { if (!can('portaal')) return noRight(); return await portal.adminRoute({ req, res, parts: parts.slice(1), method, me, A, send, readBody }); }
   if (['kaugus', 'kliendid', 'statistika'].includes(P0) && !can('pakkumised')) return noRight();
   // Taustatööde ja e-posti päringute teed (lib/automaatika.js)
