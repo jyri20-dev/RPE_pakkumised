@@ -7,7 +7,14 @@
   const wayCache = new Map();
   const E = s => X.esc(s);
   const el = id => document.getElementById(id);
-  const J = (p, body, method) => X.api('too/' + p, body === undefined ? {} : { method: method || 'POST', body });
+  const LOG = [];
+  const logAdd = (ok, txt) => { LOG.unshift({ t: new Date(), ok, txt }); if (LOG.length > 60) LOG.pop(); const b = document.getElementById('t_log'); if (b) b.innerHTML = logHtml(); };
+  const logHtml = () => LOG.map(x => `<div style="color:${x.ok ? '#374151' : '#b91c1c'};padding:2px 0;border-bottom:1px solid #eef0f3">${x.ok ? '✓' : '✗'} <small style="display:inline;color:#66707a">${String(x.t.getHours()).padStart(2, '0')}:${String(x.t.getMinutes()).padStart(2, '0')}:${String(x.t.getSeconds()).padStart(2, '0')}</small> ${E(x.txt)}</div>`).join('') || '<span class="muted">Siia tekivad tegevused ja vead.</span>';
+  const J = async (p, body, method) => {
+    const m = method || (body === undefined ? 'GET' : 'POST'), q = String(p).split('?')[0];
+    try { const r = await X.api('too/' + p, m === 'GET' ? {} : { method: m, body: body === undefined ? {} : body }); if (m !== 'GET') logAdd(true, `${m} ${q} – korras`); return r; }
+    catch (e) { logAdd(false, `${m} ${q} – ${e && e.message ? e.message : e}`); throw e; }
+  };
   const fmtT = s => { const d = new Date(s); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}.${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const carOf = id => D.autod.find(a => a.id === id);
   const carName = a => a ? `${a.nimi}${a.number ? ' ' + a.number : ''}` : 'Määramata';
@@ -144,6 +151,7 @@
       <details><summary>Autod (${D.autod.length})</summary>${D.autod.map(c => `<div class="lg" style="display:flex;gap:6px;align-items:center;margin:2px 0"><span class="cw" style="background:${E(c.varv)}"></span><b>${E(c.nimi)}</b> ${E(c.number)} <small>${E(c.liik || '')}</small><span style="margin-left:auto">${all.filter(l => l.autoId === c.id).length}</span></div>`).join('')}${ed ? '<div class="seg"><button id="t_car">Autod…</button><button id="t_tl">Tööliigid ja tehnika…</button></div>' : ''}</details>
       <div class="seg" style="margin-top:8px">${a && (ed || D.roll.kaik) ? `<a class="btn" id="t_pdf" href="/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}">PDF väljavõte</a>` : ''}${ed || D.roll.kaik ? '<button id="t_hist">Ajalugu</button>' : ''}</div>`;
     el('t_pan').innerHTML = editorHtml();
+    const lg = document.createElement('div'); lg.className = 'keep'; lg.innerHTML = '<h3>Logi</h3><div id="t_log" style="font-size:12px;max-height:240px;overflow:auto;border:1px solid #e3e6ea;padding:4px 6px;background:#fafbfc"></div>'; el('tside').appendChild(lg); el('t_log').innerHTML = logHtml();
     bindSide();
   }
   function editorHtml() {
