@@ -60,7 +60,7 @@
       <div class="seg" id="t_chips">${D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}">${E(p.nimi)}</button>`).join('')}</div>
       <label for="t_t">Tööliik</label><select id="t_t"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
       <div class="seg"><button data-v="tehnika" class="${S.varvi === 'tehnika' ? 'on' : ''}">Tehnika järgi</button><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">Auto järgi</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">Tehtud / ootel</button></div>
-      <div class="seg" id="t_base">${[['orto', 'Ortofoto'], ['kaart', 'Maa-ameti kaart'], ['osm', 'OSM']].map(([k, t]) => `<button data-b="${k}" class="${S.base === k ? 'on' : ''}">${t}</button>`).join('')}<button id="t_loc" title="Minu asukoht">📍</button></div>
+      <div class="seg" id="t_base">${[['orto', 'Ortofoto + nimed'], ['kaart', 'Maa-ameti kaart'], ['osm', 'OSM']].map(([k, t]) => `<button data-b="${k}" class="${S.base === k ? 'on' : ''}">${t}</button>`).join('')}<button id="t_loc" title="Minu asukoht">📍</button></div>
       <div id="t_pan"></div>
       ${a && a.kirjeldus ? `<details class="box"><summary><b>Töö kirjeldus</b></summary><p style="white-space:pre-wrap;font-size:.85em;margin:6px 0">${E(a.kirjeldus)}</p></details>` : ''}${ed && a ? '<div class="seg"><button id="t_imp">Impordi nimekiri…</button><button id="t_desc">Muuda kirjeldust</button></div>' : ''}
       <h3>Tehnika</h3>${D.tehnika.map(t => ({ t, n: ls.filter(l => (thOf(l) || {}).id === t.id).length })).map(({ t, n }) => `<div class="lg"><span class="cw" style="background:${S.varvi === 'tehnika' ? E(t.varv) : '#ccc'}"></span><b>${E(t.nimi)}</b><span style="margin-left:auto">${n}</span></div>`).join('')}
@@ -114,16 +114,23 @@
   async function reload() { D = await J('andmed'); refreshMap(); side(); }
 
   // ---------- kaart ----------
+  // Maa-ameti WMS (fotokaart, kaart) toetab ainult L-EST97 (EPSG:3301), seega kasutame sama teenuse Web Mercatori plaate (TMS, „@GMC“).
+  const MA = (kiht, extra) => L.tileLayer(`https://tiles.maaamet.ee/tm/tms/1.0.0/${kiht}@GMC/{z}/{x}/{y}.png&ASUTUS=MAAAMET&KESKKOND=LIVE&IS=TMSNAIDE`, Object.assign({ tms: true, maxZoom: 20, maxNativeZoom: 18, attribution: 'Kaardiandmed: Maa- ja Ruumiamet' }, extra || {}));
   function mkBase() {
-    const att = 'Kaardiandmed: Maa- ja Ruumiamet; © OpenStreetMap';
     const custom = D.tile;
     return {
-      orto: custom ? L.tileLayer(custom, { maxZoom: 20, attribution: att }) : L.tileLayer.wms('https://kaart.maaamet.ee/wms/fotokaart', { layers: 'EESTIFOTO', format: 'image/jpeg', maxZoom: 20, maxNativeZoom: 19, attribution: att }),
-      kaart: L.tileLayer.wms('https://kaart.maaamet.ee/wms/kaart', { layers: 'MA-KAART', format: 'image/png', maxZoom: 20, maxNativeZoom: 19, attribution: att }),
+      orto: custom ? L.tileLayer(custom, { maxZoom: 20, attribution: 'Kaardiandmed: Maa- ja Ruumiamet' }) : L.layerGroup([MA('foto'), MA('hybriid', { opacity: 0.95 })]),
+      kaart: MA('kaart'),
       osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' })
     };
   }
-  function setBase() { Object.values(baseLayers).forEach(l => map.removeLayer(l)); baseLayers[S.base].addTo(map); }
+  function setBase() { Object.values(baseLayers).forEach(l => map.removeLayer(l)); baseLayers[S.base].addTo(map); watchTiles(); }
+  // Kui Maa-ameti plaadid ei lae (ei ole võrku, teenus muutunud), lülitub kaart ise OSM-ile
+  function watchTiles() {
+    if (S.base === 'osm') return; let ok = 0, bad = 0; const layers = [];
+    baseLayers[S.base].eachLayer ? baseLayers[S.base].eachLayer(l => layers.push(l)) : layers.push(baseLayers[S.base]);
+    for (const l of layers) { l.on('tileload', () => { ok++; }); l.on('tileerror', () => { bad++; if (bad >= 8 && ok === 0 && S.base !== 'osm') { S.base = 'osm'; setBase(); side(); X.toast('Maa-ameti kaart ei laadi – lülitasin OpenStreetMapile.'); } }); }
+  }
   function initMap() {
     map = L.map('tmap', { zoomControl: true, preferCanvas: true }).setView([58.7, 25.3], 7);
     baseLayers = mkBase(); setBase();
