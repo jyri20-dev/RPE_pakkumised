@@ -30,6 +30,11 @@ const { startApp, t, done } = require('./_w4abi');
     const r = await P('piirkond', 'POST', { nimi: 'Keila', bbox: [59.29, 24.38, 59.32, 24.46], zoom: 14 }); assert.strictEqual(r.status, 200); area = r.data.piirkond;
     const d = (await P('andmed')).data; assert.ok(d.toolaadid.length >= 5, 'vaike-tööliigid'); tl = d.toolaadid.find(x => /kergliiklus/.test(x.nimi)).id;
   });
+  await t('piirkonna ümbernimetamine ja kaadri uuendamine (ilma ala uuesti saatmata)', async () => {
+    const r = (await P('piirkond', 'POST', { id: area.id, nimi: 'Keila linn' })).data.piirkond; assert.strictEqual(r.nimi, 'Keila linn'); assert.deepStrictEqual(r.bbox, area.bbox);
+    const u = (await P('piirkond', 'POST', { id: area.id, nimi: 'Keila', bbox: [59.29, 24.38, 59.32, 24.46] })).data.piirkond; assert.strictEqual(u.nimi, 'Keila');
+    area = u;
+  });
   await t('autod: mark, number, värv, juhi konto; vigane värv asendub paletiga', async () => {
     car1 = (await P('auto', 'POST', { nimi: 'Džiip', mark: 'Suzuki', number: '123 abc', liik: 'maastur', varv: '#16A34A' })).data.auto;
     car2 = (await P('auto', 'POST', { nimi: 'Hako', liik: 'väikelaadur', varv: 'roheline' })).data.auto;
@@ -66,6 +71,22 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('tehnika/' + nt.id, 'DELETE')).status, 200); assert.strictEqual((await P('andmed')).data.autod.find(x => x.id === car1.id).tehnikaId, '');
     assert.strictEqual((await P('tehnika', 'POST', { nimi: '' })).status, 400);
     await P('maara', 'POST', { ids: [L2.id], tehnikaId: hako });
+  });
+  await t('nimekirja import (Keila PDF): tehnika reeglid, geomeetriata lõigud, kordusimport, paigutamine kaardile, kirjeldus PDF-is', async () => {
+    const pre = (await P('eelseadistus')).data; assert.strictEqual(pre.read.length, 58); assert.match(pre.kirjeldus, /džiip/);
+    const to2 = (await P('toolaad', 'POST', { nimi: 'Import-test', hooaeg: 'talv' })).data.toolaad;
+    const r = await P('impordi', 'POST', { piirkondId: area.id, toolaadId: to2.id, read: pre.read, kirjeldus: pre.kirjeldus }); assert.strictEqual(r.data.lisatud, 58);
+    assert.strictEqual((await P('impordi', 'POST', { piirkondId: area.id, toolaadId: to2.id, read: pre.read })).data.vahele, 58, 'kordusimport ei dubleeri');
+    const d = (await P('andmed')).data, th = n => d.tehnika.find(x => x.nimi === n).id, by = n => d.loigud.find(l => l.toolaadId === to2.id && l.nimi === n);
+    assert.strictEqual(by('Haapsalu mnt').tehnikaId, th('Džiip')); assert.strictEqual(by('Pae tänav').tehnikaId, th('Hako / Avant'));
+    assert.strictEqual(by('Uus tänav').tehnikaId, th('Segatöö / täpsustada'), 'labidas → täpsustada'); assert.strictEqual(by('Ehitajate tee').tehnikaId, th('Segatöö / täpsustada'), 'küsimärk');
+    assert.strictEqual(by('Pargi tänav').tehnikaId, th('Segatöö / täpsustada'), 'kaks masinat'); assert.strictEqual(by('Haapsalu mnt').laius, 2.5); assert.deepStrictEqual(by('Haapsalu mnt').geom, []);
+    assert.match(by('Põhjatähe').markus, /lepingumaht/); assert.ok(d.piirkonnad.find(x => x.id === area.id).kirjeldus.includes('Keila'));
+    const teed = (await P('teed?piirkond=' + area.id)).data.teed; const g = teed.filter(x => x.n === 'Haapsalu mnt').map(x => x.g);
+    const placed = (await P('loik', 'POST', { id: by('Haapsalu mnt').id, piirkondId: area.id, toolaadId: to2.id, nimi: 'Haapsalu mnt', tehnikaId: th('Džiip'), geom: g })).data.loik; assert.ok(placed.pikkus > 200 && placed.geom.length === 2);
+    assert.strictEqual((await P('pdf?piirkond=' + area.id + '&toolaad=' + to2.id)).status, 200);
+    for (const l of (await P('andmed')).data.loigud.filter(x => x.toolaadId === to2.id)) await P('loik/' + l.id, 'DELETE');
+    assert.strictEqual((await P('toolaad/' + to2.id, 'DELETE')).status, 200);
   });
   let driver, viewer, nobody;
   await t('õigused: vaataja näeb kõike ega muuda; juht näeb ainult oma auto lõike; õiguseta 403', async () => {
