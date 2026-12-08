@@ -126,7 +126,8 @@
     const ed = canEdit(), a = curArea(), ls = visible(), all = inArea();
     const cnt = t => all.filter(l => (thOf(l) || {}).id === t.id).length, noTh = all.filter(l => !thOf(l)).length;
     el('tside').innerHTML = `
-      <div class="row2 g1 keep"><select id="t_p" aria-label="Piirkond">${D.piirkonnad.length ? D.piirkonnad.map(p => `<option value="${p.id}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('') : '<option value="">– piirkondi pole –</option>'}</select>${ed ? '<button id="t_np" title="Piirkonnad: lisa, nimeta, kustuta">＋ Piirkond</button>' : ''}</div>
+      ${!D.piirkonnad.length && ed ? '<div class="keep box" style="text-align:center;padding:14px"><b>Piirkondi pole veel</b><p class="muted" style="margin:6px 0">Alusta: otsi linn või vald.</p><button id="t_np0" class="pri">Lisa piirkond</button></div>' : ''}
+      <div class="row2 g1 keep"><select id="t_p" aria-label="Piirkond">${D.piirkonnad.length ? D.piirkonnad.map(p => `<option value="${p.id}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('') : '<option value="">– piirkondi pole –</option>'}</select>${ed ? '<button id="t_np" title="Piirkonnad: lisa, nimeta, kustuta">Piirkonnad</button>' : ''}</div>
       <div class="seg keep" id="t_chips">${D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}">${E(p.nimi)}</button>`).join('')}</div>
       <select id="t_t" aria-label="Tööliik"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
       <div class="seg"><span style="font-size:12px">Värv:</span><button data-v="tehnika" class="${S.varvi === 'tehnika' ? 'on' : ''}">tehnika</button><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">auto</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">tehtud</button>
@@ -183,6 +184,7 @@
     document.querySelectorAll('#t_list .li').forEach(r => r.onclick = e => { if (e.target.classList.contains('t_done')) return; focusLoik(r.dataset.l); });
     document.querySelectorAll('.t_done').forEach(c => c.onchange = async () => { try { await J('tehtud/' + c.dataset.l, { tehtud: c.checked }); await reload(); } catch (er) { X.toast(er.message); c.checked = !c.checked; } });
     if (el('t_np')) el('t_np').onclick = areaDialog;
+    if (el('t_np0')) el('t_np0').onclick = areaDialog;
     if (el('t_imp')) el('t_imp').onclick = importDialog;
     if (el('t_desc')) el('t_desc').onclick = descDialog;
     if (el('t_car')) el('t_car').onclick = carsDialog;
@@ -354,11 +356,15 @@
     document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; el('m_x').onclick = () => m.remove(); return m;
   }
   function areaDialog() {
-    const m = modal(`<h2>Piirkonnad</h2>${D.piirkonnad.map(p => `<div class="li" data-pid="${p.id}" style="cursor:default"><span style="flex:1"><b>${E(p.nimi)}</b></span><button data-act="go">Ava</button><button data-act="frame" title="Kasuta kaardi praegust kaadrit">Uuenda kaadriga</button><button data-act="ren">Nimeta</button><button data-act="del">Kustuta</button></div>`).join('') || '<p class="muted">Piirkondi pole veel.</p>'}<h3>Lisa uus piirkond</h3><p class="muted">Otsi linn, vald või maakond. Tänavaandmed laaditakse OpenStreetMapist (kuni ~25 × 35 km ala korraga).</p><form id="a_f" class="row"><input id="a_q" placeholder="nt Keila" style="flex:1"><button class="pri">Otsi</button></form><div id="a_r"></div>
-      <p>Kiirvalik (praegused tööpiirkonnad):</p><div class="seg"><button data-q="Keila" data-b="59.285,24.37,59.325,24.46">Keila linn</button><button data-q="Viimsi vald" data-b="59.46,24.75,59.58,24.98">Viimsi vald</button></div><hr><p>Või kasuta kaardi praegust kaadrit:</p><div class="row"><input id="a_n" placeholder="Piirkonna nimi" style="flex:1"><button id="a_cur">Salvesta kaader piirkonnana</button></div>`);
-    const save = async (nimi, bbox) => { try { const r = await J('piirkond', { nimi, bbox, zoom: map.getZoom() }); S.piirkond = r.piirkond.id; S.teed = null; m.remove(); await reload(); refreshMap(true); } catch (er) { X.toast(er.message); } };
-    m.querySelectorAll('[data-pid]').forEach(row => row.querySelectorAll('button').forEach(b => b.onclick = async () => {
-      const p = D.piirkonnad.find(x => x.id === row.dataset.pid); const act = b.dataset.act;
+    const rows = D.piirkonnad.map(p => `<div class="ar" data-pid="${p.id}"><b>${E(p.nimi)}</b><span class="bt"><button class="sq go" data-act="go">Ava</button><button class="sq" data-act="ren">Nimeta</button><button class="sq" data-act="frame" title="Salvesta kaardi praegune kaader piirkonna raamiks">Kaader</button><button class="sq dn" data-act="del" title="Kustuta piirkond">✕</button></span></div>`).join('');
+    const m = modal(`<style>#t_modal .ar{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #d5d9de;border-left:4px solid #1b1d20;margin:5px 0;background:#fff}#t_modal .ar .bt{margin-left:auto;display:flex;gap:4px}#t_modal .sq{flex:none;border-radius:2px;padding:4px 10px;border:1px solid #1b1d20;background:#fff;color:#1b1d20;font-weight:600;cursor:pointer}#t_modal .sq.go,#t_modal .sq.add{background:#1b1d20;color:#fff}#t_modal .sq.dn{border-color:#c0392b;color:#c0392b}#t_modal .sq:hover{box-shadow:2px 2px 0 #faa21c}#t_modal .rs{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e3e6ea;margin:4px 0}#t_modal .rs small{color:#66707a;display:block}#t_modal .tg{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 6px;background:#faa21c22;border:1px solid #faa21c;min-width:58px;text-align:center}</style>
+      <h2>Piirkonnad</h2>${rows || '<p class="muted">Piirkondi pole veel. Otsi allpool linn või vald ja lisa.</p>'}
+      <h3>Lisa piirkond</h3><form id="a_f" class="seg" style="flex-wrap:nowrap"><input id="a_q" placeholder="Otsi linna, valda, alevit… (nt Keila, Viimsi)" autocomplete="off" style="flex:1"><button class="sq add" type="submit">Otsi</button></form>
+      <div id="a_r"></div>
+      <details style="margin-top:10px"><summary>Või kasuta kaardi praegust kaadrit</summary><div class="seg" style="flex-wrap:nowrap"><input id="a_n" placeholder="Piirkonna nimi" style="flex:1"><button class="sq" id="a_cur">Salvesta kaader</button></div></details>`);
+    const save = async (nimi, bbox) => { try { const r = await J('piirkond', { nimi, bbox, zoom: 14 }); S.piirkond = r.piirkond.id; S.teed = null; m.remove(); await reload(); refreshMap(true); side(); } catch (er) { X.toast(er.message); } };
+    m.querySelectorAll('[data-pid] button').forEach(b => b.onclick = async () => {
+      const row = b.closest('[data-pid]'), p = D.piirkonnad.find(x => x.id === row.dataset.pid), act = b.dataset.act;
       try {
         if (act === 'go') { S.piirkond = p.id; S.teed = null; m.remove(); refreshMap(true); side(); return; }
         if (act === 'frame') { const bb = map.getBounds(); await J('piirkond', { id: p.id, nimi: p.nimi, bbox: [bb.getSouth(), bb.getWest(), bb.getNorth(), bb.getEast()], zoom: map.getZoom() }); S.teed = null; X.toast('Kaader salvestatud'); }
@@ -366,10 +372,17 @@
         if (act === 'del') { if (!confirm(`Kustutad piirkonna „${p.nimi}“?`)) return; await J('piirkond/' + p.id, undefined, 'DELETE'); if (S.piirkond === p.id) S.piirkond = ''; }
         await reload(); if (!S.piirkond && D.piirkonnad[0]) S.piirkond = D.piirkonnad[0].id; refreshMap(true); side(); areaDialog();
       } catch (er) { X.toast(er.message); }
-    }));
-    el('a_f').onsubmit = async e => { e.preventDefault(); el('a_r').innerHTML = 'Otsin…'; try { const r = await J('otsi?q=' + encodeURIComponent(el('a_q').value)); el('a_r').innerHTML = r.tulemused.map((t, i) => `<div class="li" data-i="${i}">${E(t.nimi)}</div>`).join('') || 'Ei leidnud.'; el('a_r').querySelectorAll('.li').forEach(d => d.onclick = () => save(r.tulemused[d.dataset.i].nimi.split(',')[0], r.tulemused[d.dataset.i].bbox)); } catch (er) { el('a_r').innerHTML = E(er.message); } };
-    m.querySelectorAll('[data-q]').forEach(b => b.onclick = () => save(b.dataset.q, b.dataset.b.split(',').map(Number)));
-    el('a_cur').onclick = () => { const b = map.getBounds(); save(el('a_n').value, [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]); };
+    });
+    el('a_f').onsubmit = async e => {
+      e.preventDefault(); el('a_r').innerHTML = '<p class="muted">Otsin…</p>';
+      try {
+        const r = await J('otsi?q=' + encodeURIComponent(el('a_q').value)), seen = new Set(), res = r.tulemused.filter(t => { const k = t.nimi + t.liik; if (seen.has(k)) return false; seen.add(k); return true; });
+        el('a_r').innerHTML = res.map((t, i) => `<div class="rs"><span class="tg">${E(t.liik || 'Koht')}</span><span style="flex:1"><b>${E(t.nimi)}</b><small>${E(t.kirjeldus || '')}</small></span><button class="sq add" data-i="${i}">Lisa</button></div>`).join('') || '<p class="muted">Ei leidnud.</p>';
+        el('a_r').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const t = res[+b.dataset.i]; save(t.nimi, t.bbox); });
+      } catch (er) { el('a_r').innerHTML = `<p class="muted">${E(er.message)}</p>`; }
+    };
+    el('a_cur').onclick = () => { if (!el('a_n').value.trim()) return X.toast('Sisesta piirkonna nimi'); const b = map.getBounds(); save(el('a_n').value, [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]); };
+    el('a_q').focus();
   }
   async function importDialog() {
     const pre = await J('eelseadistus');
