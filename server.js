@@ -201,6 +201,7 @@ function readBody(req, limit = MAX_BODY) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 function serveStatic(req, res, urlPath) {
   let p; try { p = decodeURIComponent(urlPath); } catch (e) { return send(res, 400, 'Vigane aadress', 'text/plain'); }
+  if (p === '/kaart' || p === '/kaart/') { res.writeHead(302, { Location: '/kaart.html' }); return res.end(); }
   if (p === '/portaal') { res.writeHead(302, { Location: '/portaal/' }); return res.end(); }
   if (p === '/' || p === '') p = '/index.html';
   if (p.endsWith('/')) p += 'index.html';
@@ -279,6 +280,9 @@ async function api(req, res, parts) {
     setCookie(l.tok, l.maxAge);
     return send(res, 200, { kasutaja: users.pub(u) });
   }
+
+  // --- avalik kaart (ilma sisselogimiseta, ainult lugemine) ---
+  if (parts[0] === 'kaart' && parts[1] === 'avalik' && method === 'GET') return send(res, 200, too.avalik());
 
   // --- klientide portaal (oma sessioon, küpsis rpe_cid) ---
   if (parts[0] === 'portaal') return await portal.clientRoute({ req, res, parts: parts.slice(1), method, ip, send, readBody, limited, fail });

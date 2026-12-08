@@ -109,6 +109,14 @@ const { startApp, t, done } = require('./_w4abi');
     await driver.call('tehtud/' + L1.id, 'POST', { tehtud: false });
     const h = (await P('ajalugu')).data.ajalugu; assert.ok(h.some(x => x.tegevus === 'Tehtud' && x.kes === 'Juht Jaan')); assert.ok(h.some(x => x.tegevus === 'Lõik lisatud'));
   });
+  await t('avalik kaart: ilma sisselogimiseta värvid ja tänavad, ilma autode/töötajate/märkusteta', async () => {
+    const r = await fetch(`http://127.0.0.1:${app.port}/api/kaart/avalik`); assert.strictEqual(r.status, 200);
+    const j = await r.json(); assert.ok(j.piirkonnad.length && j.tehnika.length);
+    assert.ok(j.loigud.length && j.loigud.every(l => l.geom.length));
+    const txt = JSON.stringify(j); assert.ok(!/autod|kasutajad|markus|Juht Jaan/.test(txt));
+    assert.strictEqual((await fetch(`http://127.0.0.1:${app.port}/kaart.html`)).status, 200);
+    assert.strictEqual((await fetch(`http://127.0.0.1:${app.port}/api/too/andmed`)).status, 401);
+  });
   await t('PDF väljavõte ja kustutamised', async () => {
     const r = await fetch(`http://127.0.0.1:${app.port}/api/too/pdf?piirkond=${area.id}&toolaad=${tl}`, { headers: { cookie: app.cookie } }); const buf = Buffer.from(await r.arrayBuffer());
     assert.strictEqual(r.status, 200); assert.strictEqual(buf.slice(0, 5).toString(), '%PDF-'); assert.ok(buf.length > 600);

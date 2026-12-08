@@ -145,3 +145,5 @@ Rakendusel pole väliseid sõltuvusi, vaja on ainult Node.js 18 või uuemat.
 
 ### Kaart (v0.33)
 Menüü „Kaart“: üks taustakaart (Maa-amet, tõrke korral CARTO), kaardikihtide riba (sõiduteed, kõnniteed, ülekäigurajad), ilmakaart (Open-Meteo). „Vali tänav“: pintsel (✨ automaatselt nimekirjast või tehnika värv) – klõps tänaval värvib kogu tänava koos kõnniteedega ja seob selle nimekirja objektiga nime järgi; tehnika värvil klõpsates avaneb selle objektide täisandmete tabel; värvitud tänavale klõpsates avaneb andmete aken.
+
+**Avalik kaart:** `/kaart` (ehk `/kaart.html`) näitab piirkonna tänavaid ja värve ilma sisselogimiseta, ainult lugemiseks. Avalikus andmes ei ole autosid, töötajaid ega märkusi (`GET /api/kaart/avalik`).
