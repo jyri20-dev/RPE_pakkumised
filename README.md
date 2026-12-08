@@ -150,3 +150,6 @@ Menüü „Kaart“: üks taustakaart (Maa-amet, tõrke korral CARTO), kaardikih
 
 ### Kaardikihid (v0.34)
 Kaardi ülal rippmenüü **Kaardikihid** (linnukestega): sõiduteed, kõnniteed ja kergliiklusteed, parklad (eraldi linna ja era parklad), platsid, bussipeatused, ülekäigurajad. Andmed OpenStreetMapist (Overpass), salvestatakse piirkonna kaupa vahemällu (`kihid-<piirkond>.json`). Legend: ilmakaardi all „Abi · legend“ või rippmenüü nupp „Legend“. Vasakul all väike „⤓ logi“ laeb alla tegevuste ja vigade faili.
+
+### Päis ja külgpaneelid (v0.35)
+Laial ekraanil on põhimenüü päises, valitud osa alammenüü vasakul. Kaardi enda külgpaneeli saab noolega (❮ / ❯) peita. Kaardi taustakaart ja API võtmed: „⚙ Kaart“ (Maa-amet, CARTO, OSM, MapTiler, Thunderforest, Mapbox või oma URL). Kihtide andmete laadimisel tõrke korral näidatakse viga ja tulemust ei salvestata vahemällu; nupp „Värskenda“ laeb OSM-ist uuesti.

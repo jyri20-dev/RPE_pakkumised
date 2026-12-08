@@ -128,6 +128,15 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual(c('pk'), 2); assert.strictEqual(it.filter(y => y.a === 'era').length, 1); assert.strictEqual(it.filter(y => y.a === 'linn').length, 1);
     assert.strictEqual(c('pl'), 1); assert.strictEqual(c('bp'), 1); assert.strictEqual(c('ul'), 1); assert.strictEqual(it.length, 5);
   });
+  await t('taustakaardi seaded ja API võti', async () => {
+    assert.ok((await P('andmed')).data.taust.kihid[0].url.includes('maaamet'));
+    assert.strictEqual((await P('kaardiseaded', 'POST', { taust: 'maptiler' })).status, 400, 'võti puudub');
+    assert.strictEqual((await P('kaardiseaded', 'POST', { taust: 'oma', url: 'http://x/{z}/{x}/{y}' })).status, 400, 'ainult https');
+    assert.strictEqual((await P('kaardiseaded', 'POST', { taust: 'maptiler', voti: 'SALA123' })).status, 200);
+    const d = (await P('andmed')).data; assert.ok(d.taust.kihid[0].url.includes('key=SALA123')); assert.ok(!JSON.stringify(d.kaart).includes('SALA123'), 'võti maskeeritud');
+    assert.ok((await (await fetch(`http://127.0.0.1:${app.port}/api/kaart/avalik`)).json()).taust.kihid[0].url.includes('maptiler'));
+    assert.strictEqual((await P('kaardiseaded', 'POST', { taust: 'maaamet' })).status, 200);
+  });
   await t('PDF väljavõte ja kustutamised', async () => {
     const r = await fetch(`http://127.0.0.1:${app.port}/api/too/pdf?piirkond=${area.id}&toolaad=${tl}`, { headers: { cookie: app.cookie } }); const buf = Buffer.from(await r.arrayBuffer());
     assert.strictEqual(r.status, 200); assert.strictEqual(buf.slice(0, 5).toString(), '%PDF-'); assert.ok(buf.length > 600);

@@ -2,10 +2,10 @@
 (async () => {
   const D = await (await fetch('/api/kaart/avalik')).json();
   const map = L.map('map'), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const main = D.tile ? L.tileLayer(D.tile, { maxZoom: 20 }) : L.tileLayer('https://tiles.maaamet.ee/tm/tms/1.0.0/kaart@GMC/{z}/{x}/{y}.png&ASUTUS=MAAAMET&KESKKOND=LIVE&IS=TMSNAIDE', { tms: true, maxZoom: 20, maxNativeZoom: 18, attribution: 'Kaardiandmed: Maa- ja Ruumiamet' });
+  const ls = D.taust.kihid.map(k => L.tileLayer(k.url, { tms: !!k.tms, maxZoom: 20, maxNativeZoom: k.nz || 19, subdomains: k.sub || 'abc', opacity: k.op || 1, attribution: D.taust.attr }));
+  const main = L.layerGroup(ls).addTo(map);
   const backup = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: '© OpenStreetMap, © CARTO' });
-  main.addTo(map); let ok = 0, bad = 0;
-  main.on('tileload', () => ok++); main.on('tileerror', () => { if (++bad >= 6 && !ok && !map.hasLayer(backup)) { map.removeLayer(main); backup.addTo(map).bringToBack(); } });
+  let ok = 0, bad = 0; for (const l of ls) { l.on('tileload', () => ok++); l.on('tileerror', () => { if (++bad >= 6 && !ok && !map.hasLayer(backup)) { map.removeLayer(main); backup.addTo(map).bringToBack(); } }); }
   const layer = L.layerGroup().addTo(map), sel = document.getElementById('p');
   sel.innerHTML = D.piirkonnad.map(p => `<option value="${esc(p.id)}">${esc(p.nimi)}</option>`).join('');
   const draw = (fit) => {

@@ -1131,38 +1131,32 @@ body.auth #app{display:flow-root;padding:0 16px}
   body:has(.offer-editor) #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
 
-/* Töölaua külgmenüü. Väiksel ekraanil jääb põhimenüü päisesse. */
+/* Laial ekraanil: põhimenüü on päises, valitud osa alammenüü on vasakul küljel. Kitsal ekraanil jääb kõik päisesse. */
 @media screen and (min-width:1160px){
-  body:not(.auth){
-    --sidebar:220px;
-    --gx:clamp(24px,3vw,44px);
-    padding-inline-start:var(--sidebar);
-  }
+  body:not(.auth){--gx:clamp(24px,3vw,44px);--subw:220px}
+  body:not(.auth):has(#sub:not([hidden])){padding-inline-start:var(--subw)}
   .top{
-    position:fixed;inset:0 auto 0 0;width:var(--sidebar);
-    display:flex;flex-flow:column nowrap;align-items:stretch;gap:0;
-    overflow:auto;scrollbar-width:thin;padding:24px 14px 12px;
-    background:#182332;color:#e8eef6;border:0;border-right:1px solid #293648;
+    position:sticky;top:0;inset:0 0 auto 0;width:auto;
+    display:flex;flex-flow:row wrap;align-items:center;gap:0 14px;
+    overflow:visible;padding:4px 18px;
+    background:#182332;color:#e8eef6;border:0;border-bottom:1px solid #293648;
   }
-  .top .brand{min-height:44px;margin:0 10px 24px}
-  .top .brand img{height:32px}
-  #nav,.top .me{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-  #nav a,.top .me a,.top .me .link{
-    min-height:42px;border-radius:8px;
-    display:flex;align-items:center;justify-content:flex-start;
-    padding:8px 11px;color:#c5d0df;text-align:left;font-size:14px;
-  }
+  body:not(.auth):has(#sub:not([hidden])) .top{margin-inline-start:calc(-1 * var(--subw))}
+  .top .brand{min-height:0;margin:0 10px 0 0}
+  .top .brand img{height:26px}
+  #nav,.top .me{display:flex;gap:2px}
+  #nav a,.top .me a,.top .me .link{min-height:36px;border-radius:6px;display:flex;align-items:center;padding:4px 12px;color:#c5d0df;font-size:14px}
   #nav a:hover,.top .me a:hover,.top .me .link:hover{background:#263449;color:#fff}
-  #nav a.on,.top .me a.on{background:#2b384a;color:#fff;box-shadow:inset 3px 0 #faa21c}
-  .top .me{margin:auto 0 0;padding-top:12px;border-top:1px solid #374356}
-  .top #nav_me{padding:8px 11px;gap:8px}
-  .top #nav_me .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  #nav a.on,.top .me a.on{background:#2b384a;color:#fff;box-shadow:inset 0 -3px #faa21c}
+  .top .me{margin:0 0 0 auto;padding:0;border:0}
+  .top #nav_me{padding:4px 10px;gap:8px}
   .top #nav_me .role{display:none}
   .top #nav_me .av{color:#ffd58b;background:#4b3721;flex:none}
-  .subin{padding-inline:var(--gx)}
-  .subin a{padding:9px 13px;border:0;border-radius:8px}
-  .subin a.on{background:var(--soft)}
-  .subin{padding-block:8px}
+  .sub{position:fixed;left:0;top:var(--toph,48px);bottom:0;width:var(--subw);overflow:auto;z-index:15;background:var(--card);border-right:1px solid var(--line);border-bottom:0;padding:16px 10px}
+  .subin{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:0;overflow:visible;max-width:none;margin:0}
+  .subin a{border:0;border-left:3px solid transparent;border-radius:6px;padding:9px 12px;white-space:normal;font-size:14px}
+  .subin a:hover{background:var(--soft)}
+  .subin a.on{background:var(--soft);border-left-color:var(--or);color:var(--head)}
 }
 @media print{body{padding:0!important}}
 
@@ -1352,15 +1346,3 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 .hgw { color: #a35200; }
 .hgres h4 { margin: 12px 0 2px; font-size: .95rem; }
 @media (max-width: 700px) { .hgkv th { width: 110px; } .hgob td.hgs { display: none; } }
-
-/* Tööjaotuse kaardivaade: kitsas päisemenüü külgmenüü asemel, kaart täisekraanil */
-@media screen and (min-width:1160px){
-  body.too-top:not(.auth){padding-inline-start:0}
-  body.too-top .top{position:sticky;inset:0 0 auto 0;width:auto;flex-flow:row wrap;align-items:center;gap:0 14px;padding:4px 16px;overflow:visible;background:#182332;border:0;border-bottom:1px solid #293648}
-  body.too-top .top .brand{min-height:0;margin:0}
-  body.too-top .top .brand img{height:24px}
-  body.too-top #nav,body.too-top .top .me{display:flex;gap:2px}
-  body.too-top #nav a,body.too-top .top .me a,body.too-top .top .me .link{min-height:32px;padding:4px 10px;font-size:13px}
-  body.too-top .top .me{margin:0 0 0 auto;padding:0;border:0}
-  body.too-top .sub{display:none}
-}
