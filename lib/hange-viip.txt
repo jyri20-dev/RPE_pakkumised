@@ -26,6 +26,7 @@ VÄLJAD (üldised väljad kehtivad igale hankele; niitmisele omased väljad – 
 - liik: hanke liik 1–3 sõnaga.
 - mahud: kõik mahud ja kogused paaridena „töö → kogus ja ühik“ (m², m, tk, h, t, kuud, kordi), osade kaupa kui osi on; ka hinnang kordade või töötundide kohta (märgi „≈“). Kui pakkumustabelis on read, too kokkuvõte.
 - tahtajad: tähtajad ja etapid kronoloogiliselt (küsimused, pakkumus, tööde algus/lõpp, vahetähtajad, garantii, puuduste kõrvaldamine).
+- hinda_sisse: kõik kulud, mis dokumentide järgi kuuluvad hinda või on töövõtja kanda (load, transport ja mehhanismid, liikluskorraldus, jäätmed, uuringud, ajutised ehitised, garantii, kindlustus), paaridena „kulu → viide ja tingimus“.
 - hinnastamine: mida hinnas arvestada (tööd, ühikud, lisakulud, tehnika, LK vahendid) – lühike nimekiri, mille põhjal teeb pakkumuse.
 - pealkiri: hanke nimetus, aastavahemik mõttekriipsuga.
 - allikas: loetud dokumendid sõnadega, versioonid ja kuupäevad (nt „hanke alusdokumendid RHR-is (tehniline kirjeldus v2 30.11.2026, lepingu projekt, pakkumuse tabelid, …)“).

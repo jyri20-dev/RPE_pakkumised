@@ -155,5 +155,25 @@ t('ülevaate mudel (ekraan/tekst): niitmine ja mitte-niitmise hange', () => {
   assert.ok(M4.sektsioonid.find(x => x.id === 'hinnastamine'));
 });
 
+t('üldised väljavõtjad päris hankelausetega: hinda sisse kuuluv, suhtelised tähtajad, mahud jutust, mittesiduvus; Excel mitte-niitmise hankele', () => {
+  const tk = docx(['TEHNILINE KIRJELDUS', 'Hanke ese ja eesmärk', 'Töö maksumuse sisse kuulub töötajate, materjalide ja mehhanismide transport ja/või rent.',
+    'Pakkuja korraldab omal kulul kõigi ajutiste liikluskorraldusvahendite hankimise ja paigaldamise.', 'Tööde teostamise tähtaeg on 4 kuud alates hankelepingu sõlmimisest.',
+    'Pakkuja aegsasti (vähemalt 7 tööpäeva ette) informeerib Hankijat liikluskorralduse muudatusest.', 'Pakkuja annab töödele vähemalt 24-kuulise garantii.',
+    'Narva linna liikluskorraldusvahendite mahuks hooldusperioodi alguses on umbes 4 950 liiklusmärki ja 3 414 meetrit jalakäijate torupiirdeid.',
+    'Projektis numbrilisel kujul esitatud tööde või materjalide mahud on ainult abimaterjaliks Pakkujale.', 'Pakkuja peab kontrollima esitatud mahtusid ning pakkumuse hind on kindel.']);
+  const S5 = H.summarize({ info: { nimi: 'Asfalteerimine ja liikluskorraldus', maksumus: 120000 }, docs: H.readDocs([{ name: 'Lisa 1 Tehniline kirjeldus.docx', buf: tk }]) });
+  assert.ok(S5.hindaSisse.length >= 2, 'hinda sisse: ' + S5.hindaSisse.length);
+  assert.ok(S5.tahtajadRel.some(s => /4 kuud/.test(s.t)) && S5.tahtajadRel.some(s => /7 tööpäeva/.test(s.t)) && S5.tahtajadRel.some(s => /24-kuulise/.test(s.t)), 'suhtelised tähtajad');
+  assert.ok(S5.mahudTekst.some(s => /4 950 liiklusmärki/.test(s.t)), 'mahud jutust');
+  assert.ok(S5.mittesiduv.length >= 1, 'mittesiduv');
+  const { readXlsx } = require('../lib/office');
+  const sh = readXlsx(require('../lib/hange-excel').hangeExcel(S5));
+  assert.deepStrictEqual(sh.map(x => x.name), ['Lühidalt', 'Kokkuvõte', 'Kohustused', 'Mahud ja tehnika', 'Hinnaread']);
+  const txt = JSON.stringify(sh);
+  assert.ok(/Hinna sisse kuuluv/.test(txt) && /4 950 liiklusmärki/.test(txt) && /abimaterjaliks/.test(txt));
+  const V = require('../lib/hange-view'); const M = V.build(S5);
+  assert.ok(M.sektsioonid.some(x => x.id === 'hinda_sisse') && M.sektsioonid.find(x => x.id === 'riskid').items.some(i => /Mahud ei pruugi/.test(i.t)));
+});
+
 if (process.env.HANGE_PDF) fs.writeFileSync(process.env.HANGE_PDF, H.hangePdf(S));
 console.log(`hange: ${n} kontrolli OK`);
