@@ -2,7 +2,7 @@
 // nimekirja objektidele (nt Keila PDF) leitakse tänav nime järgi automaatselt. Vaataja näeb kogu kaarti, juht ainult oma auto lõike.
 (function (root) {
   'use strict';
-  let X = null, D = null, map = null, featLayer = null, roadsLayer = null, nameLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
+  let X = null, D = null, map = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
   const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', sidewalks: true, thFilter: '', undo: null, layers: new Map(), prev: [] };
   const wayCache = new Map();
   const E = s => X.esc(s);
@@ -72,7 +72,7 @@
     if (!D.toolaadid.length) S.toolaad = '';
     ensureLeaflet(() => { drawShell(); initMap(); refreshMap(true); });
   }
-  function destroy() { if (map) { try { map.remove(); } catch (e) { /* */ } } map = featLayer = roadsLayer = nameLayer = segLayer = selLayer = drawLayer = null; S.kihid = null; S.sel = null; S.draw = []; S.mode = 'vaata'; S.teed = null; S.edit = null; S.undo = null; S.layers = new Map(); S.prev = []; wayCache.clear(); }
+  function destroy() { if (map) { try { map.remove(); } catch (e) { /* */ } } map = featLayer = roadsLayer = nameLayer = zebraLayer = segLayer = selLayer = drawLayer = null; S.kihid = null; S.sel = null; S.draw = []; S.mode = 'vaata'; S.teed = null; S.edit = null; S.undo = null; S.layers = new Map(); S.prev = []; wayCache.clear(); }
   function ensureLeaflet(cb) {
     if (root.L) return cb();
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(l);
@@ -180,10 +180,10 @@
     const open = keepOpen && el('dd_p') && !el('dd_p').hidden, tot = el('t_tot');
     if ((needT && !S.teed) || (needK && !S.kihid) || refresh) { if (tot) tot.textContent = 'Laen kihte OpenStreetMapist…'; }
     let fail = '';
-    const part = async fn => { try { await fn(); drawRoads(); drawFeat(); } catch (e) { fail = e.message; } };
+    const part = async fn => { try { await fn(); drawRoads(); drawFeat(); drawZebra(); } catch (e) { fail = e.message; } };
     await Promise.all([needT ? part(() => loadTeed(refresh)) : 0, needK ? part(() => loadKihid(refresh)) : 0]);
     if (fail) logAdd(false, 'kihid – ' + fail);
-    drawRoads(); drawFeat(); syncKat(); bar(); if (open && el('dd_p')) { el('dd_p').hidden = false; el('dd_b').setAttribute('aria-expanded', 'true'); }
+    drawRoads(); drawFeat(); drawZebra(); syncKat(); bar(); { const lg = el('t_leg'); if (lg && !lg.hidden) legend(true, true); } if (open && el('dd_p')) { el('dd_p').hidden = false; el('dd_b').setAttribute('aria-expanded', 'true'); }
     if (fail && el('t_tot')) el('t_tot').textContent = 'Kihtide laadimine ebaõnnestus';
     showErr(fail);
   }
@@ -215,15 +215,17 @@
       else if (f.t === 'bp' && S.lay.buss && f.p) L.marker(f.p, { icon: mk('bs', 'B') }).bindTooltip(tip('Bussipeatus')).addTo(featLayer);
       else if (f.t === 'fo' && S.lay.foor && f.p) L.marker(f.p, { icon: mk('fo', '', 14) }).bindTooltip('Foor').addTo(featLayer);
       else if (f.t === 'as' && S.lay.asut && f.p) { const a = AS[f.s] || ['Asutus', 'A']; L.marker(f.p, { icon: mk('as', a[1], 20) }).bindTooltip(`${a[0]}${f.n ? ': ' + f.n : ''}`).addTo(featLayer); }
-      else if (f.t === 'ul' && S.lay.ülek && f.p) L.marker(f.p, { icon: mk('zb', '', 12), interactive: false }).addTo(featLayer);
     }
   }
   const AS = { school: ['Kool', 'K'], kindergarten: ['Lasteaed', 'L'], hospital: ['Haigla', 'H'], fire_station: ['Päästeamet', 'P'] };
   const mkH = (cls, txt) => `<div class="mk ${cls}">${txt}</div>`;
-  const LEGEND = () => [[sw('#1e3a8a', 'line'), 'Sõiduteed'], [sw('#db2777', 'dash'), 'Kõnniteed ja kergliiklusteed'], [sw('#0284c7', 'fill') + mkH('pl2', 'P'), 'Linna parklad'], [sw('#7c3aed', 'fill') + mkH('pe', 'P'), 'Era parklad'], [sw('#ea580c', 'fill'), 'Platsid'], [mkH('bs', 'B'), 'Bussipeatused'], [mkH('zb', '') + sw('#eab308', 'dash'), 'Ülekäigurajad (märk ja joon)'], [mkH('fo', ''), 'Foorid'], [mkH('as', 'K'), 'Kool (K), lasteaed (L), haigla (H), päästeamet (P)'], [sw('#b45309', 'dash'), 'Katastripiirid']];
-  function legend(show) {
-    const b = el('t_leg'); if (!b) return; if (show === undefined) b.hidden = !b.hidden; else b.hidden = !show; if (b.hidden) return;
-    b.innerHTML = `<b>Legend</b><button class="lx" id="lg_x" aria-label="Sulge">✕</button><div class="lgt">Kaardikihid</div>${LEGEND().map(([ic, t]) => `<div class="lgr"><span class="lgi">${ic}</span>${t}</div>`).join('')}`;
+  const LEGEND = () => [['sõidu', sw('#1e3a8a', 'line'), 'Sõiduteed'], ['kõnni', sw('#db2777', 'dash'), 'Kõnniteed ja kergliiklusteed'], ['pk_linn', sw('#0284c7', 'fill') + mkH('pl2', 'P'), 'Linna parklad'], ['pk_era', sw('#7c3aed', 'fill') + mkH('pe', 'P'), 'Era parklad'], ['plats', sw('#ea580c', 'fill'), 'Platsid'], ['buss', mkH('bs', 'B'), 'Bussipeatused'], ['ülek', mkH('zb', '') + sw('#eab308', 'dash'), 'Ülekäigurajad (märk ja joon)'], ['foor', mkH('fo', ''), 'Foorid'], ['asut', mkH('as', 'K'), 'Kool (K), lasteaed (L), haigla (H), päästeamet (P)'], ['kataster', sw('#b45309', 'dash'), 'Katastripiirid']];
+  // Legend näitab ainult sisselülitatud kihte; kui ühtegi pole, on legend peidus
+  function legend(show, silent) {
+    const b = el('t_leg'); if (!b) return; const rows = LEGEND().filter(r => S.lay[r[0]]);
+    if (show === undefined) show = b.hidden; if (!rows.length) { b.hidden = true; if (show && !silent) X.toast('Lülita kaardikihid sisse, siis näed legendi'); return; }
+    b.hidden = !show; if (b.hidden) return;
+    b.innerHTML = `<b>Legend</b><button class="lx" id="lg_x" aria-label="Sulge">✕</button><div class="lgt">Kaardikihid</div>${rows.map(([, ic, t]) => `<div class="lgr"><span class="lgi">${ic}</span>${t}</div>`).join('')}`;
     el('lg_x').onclick = () => { b.hidden = true; };
   }
   function totals() { const ls = visible().filter(l => l.geom.length), m = ls.reduce((a, l) => a + (l.pikkus || 0), 0), t = el('t_tot'); if (t) t.textContent = `Kaardil ${ls.length} / ${visible().length} objekti · ${fmtM(m)} · tehtud ${visible().filter(l => l.staatus === 'tehtud').length}`; }
@@ -350,7 +352,7 @@
   function initMap() {
     map = L.map('tmap', { zoomControl: true, renderer: L.canvas({ tolerance: 7 }) }).setView([58.7, 25.3], 7);
     baseLayers = mkBase(); setBase();
-    featLayer = L.layerGroup().addTo(map); roadsLayer = L.layerGroup().addTo(map); map.createPane('names').style.zIndex = 640; map.getPane('names').style.pointerEvents = 'none'; nameLayer = L.layerGroup().addTo(map); map.on('zoomend', () => { if (S.mode !== 'vali') restyleRoads(); drawNames(); }); map.on('moveend', drawNames); segLayer = L.layerGroup().addTo(map); selLayer = L.layerGroup().addTo(map); drawLayer = L.layerGroup().addTo(map);
+    featLayer = L.layerGroup().addTo(map); roadsLayer = L.layerGroup().addTo(map); map.createPane('names').style.zIndex = 640; map.getPane('names').style.pointerEvents = 'none'; nameLayer = L.layerGroup().addTo(map); zebraLayer = L.layerGroup().addTo(map); map.on('zoomend', () => { if (S.mode !== 'vali') restyleRoads(); drawNames(); drawZebra(); }); map.on('moveend', drawNames); segLayer = L.layerGroup().addTo(map); selLayer = L.layerGroup().addTo(map); drawLayer = L.layerGroup().addTo(map);
     map.on('click', e => { if (S.mode === 'joonista' && canEdit()) { S.draw.push([e.latlng.lat, e.latlng.lng]); drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide(); } });
     map.on('locationerror', () => X.toast('Asukohta ei saa määrata'));
   }
@@ -416,11 +418,33 @@
       }
     }
   }
+  // Ülekäigurajad: sebra (valge-must triibuline riba risti teega); suumiga kasvab päris mõõtmeni (~3 m lai)
+  function drawZebra() {
+    if (!zebraLayer) return; zebraLayer.clearLayers(); if (!S.lay.ülek || S.mode === 'vali' || !map) return;
+    const z = map.getZoom(), lat0 = map.getCenter().lat, cos = Math.cos(lat0 * Math.PI / 180), mpp = 156543.03 * cos / Math.pow(2, z), px = m => m / mpp;
+    const stripe = g => {
+      if (z < 16) { L.polyline(g, { color: '#eab308', weight: 5, opacity: 0.95, dashArray: '3 3', interactive: false }).addTo(zebraLayer); return; }
+      const W = Math.max(5, px(3)), st = Math.max(2, px(0.5));
+      L.polyline(g, { color: '#1f2937', weight: W + 2, opacity: 0.85, lineCap: 'butt', interactive: false }).addTo(zebraLayer);
+      L.polyline(g, { color: '#ffffff', weight: W, opacity: 1, lineCap: 'butt', dashArray: `${st} ${st}`, interactive: false }).addTo(zebraLayer);
+    };
+    const cw = S.teed ? S.teed.teed.filter(w => w.k === 'crossing') : [], mid = cw.map(w => w.g[Math.floor(w.g.length / 2)]);
+    for (const w of cw) stripe(w.g);
+    const roads = S.teed ? S.teed.teed.filter(w => !SIDEW.has(w.h) && w.k !== 'crossing') : [], kx = 111320 * cos, ky = 111320;
+    for (const f of (S.kihid ? S.kihid.items : [])) {
+      if (f.t !== 'ul' || !f.p) continue; if (mid.some(m => Math.abs(m[0] - f.p[0]) * ky < 12 && Math.abs(m[1] - f.p[1]) * kx < 12)) continue;
+      let best = null, bd = 25;
+      for (const r of roads) { const g = r.g; for (let i = 1; i < g.length; i++) { const ax = (g[i - 1][1] - f.p[1]) * kx, ay = (g[i - 1][0] - f.p[0]) * ky, bx = (g[i][1] - f.p[1]) * kx, by = (g[i][0] - f.p[0]) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)), d = Math.hypot(ax + dx * t, ay + dy * t); if (d < bd) { bd = d; best = [dx, dy]; } } }
+      if (!best) { L.marker(f.p, { icon: mk('zb', '', 12), interactive: false }).addTo(zebraLayer); continue; }
+      const L2 = Math.hypot(best[0], best[1]) || 1, nx = -best[1] / L2 * 3.5, ny = best[0] / L2 * 3.5;
+      stripe([[f.p[0] - ny / ky, f.p[1] - nx / kx], [f.p[0] + ny / ky, f.p[1] + nx / kx]]);
+    }
+  }
   function restyleRoads() { if (S.layers) for (const pl of S.layers.values()) if (pl._w) pl.setStyle(roadStyle(pl._w)); }
   function drawRoads() {
     roadsLayer.clearLayers(); S.layers = new Map(); const vali = S.mode === 'vali', anyL = S.lay.sõidu || S.lay.kõnni || S.lay.ülek; if ((!vali && !anyL) || !S.teed) return;
     for (const w of S.teed.teed) {
-      if (!vali) { const foot = SIDEW.has(w.h), cr = w.k === 'crossing'; if (cr ? !S.lay.ülek : foot ? !S.lay.kõnni : !S.lay.sõidu) continue; }
+      if (!vali) { const foot = SIDEW.has(w.h), cr = w.k === 'crossing'; if (cr || (foot ? !S.lay.kõnni : !S.lay.sõidu)) continue; }
       const pl = L.polyline(w.g, Object.assign(roadStyle(w), { lineCap: 'round' })).addTo(roadsLayer); S.layers.set(w.i, pl); pl._w = w;
       pl.bindTooltip(w.n || ({ footway: 'jalgtee / kõnnitee', cycleway: 'kergliiklustee', path: 'rada', pedestrian: 'jalakäijate tee' }[w.h] || w.h), { sticky: true });
       if (!vali) pl.options.interactive = false;
