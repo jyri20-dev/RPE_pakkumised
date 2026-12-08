@@ -3,14 +3,15 @@
 (function (root) {
   'use strict';
   let X = null, D = null, map = null, roadsLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
-  const S = { piirkond: '', toolaad: '', varvi: 'auto', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, base: 'orto' };
+  const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, base: 'orto' };
   const E = s => X.esc(s);
   const el = id => document.getElementById(id);
   const J = (p, body, method) => X.api('too/' + p, body === undefined ? {} : { method: method || 'POST', body });
   const fmtT = s => { const d = new Date(s); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}.${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const carOf = id => D.autod.find(a => a.id === id);
   const carName = a => a ? `${a.nimi}${a.number ? ' ' + a.number : ''}` : 'Määramata';
-  const colorOf = l => S.varvi === 'staatus' ? (l.staatus === 'tehtud' ? '#16a34a' : '#dc2626') : (carOf(l.autoId) ? carOf(l.autoId).varv : '#9ca3af');
+  const thOf = l => { const c = carOf(l.autoId); const id = l.tehnikaId || (c && c.tehnikaId); return D.tehnika.find(t => t.id === id); };
+  const colorOf = l => S.varvi === 'staatus' ? (l.staatus === 'tehtud' ? '#16a34a' : '#dc2626') : S.varvi === 'tehnika' ? (thOf(l) || carOf(l.autoId) || { varv: '#9ca3af' }).varv : (carOf(l.autoId) ? carOf(l.autoId).varv : '#9ca3af');
   const canEdit = () => D && D.roll.muuda;
   const css = `<style>
   .tw{display:grid;grid-template-columns:350px 1fr;height:calc(100vh - 118px);min-height:520px}
@@ -57,9 +58,10 @@
       <label for="t_p">Piirkond</label>
       <div class="row2" style="grid-template-columns:1fr auto"><select id="t_p">${D.piirkonnad.length ? D.piirkonnad.map(p => `<option value="${p.id}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('') : '<option value="">– piirkondi pole –</option>'}</select>${ed ? '<button id="t_np" title="Lisa piirkond">+</button>' : ''}</div>
       <label for="t_t">Tööliik</label><select id="t_t"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
-      <div class="seg"><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">Värv auto järgi</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">Tehtud / ootel</button></div>
+      <div class="seg"><button data-v="tehnika" class="${S.varvi === 'tehnika' ? 'on' : ''}">Tehnika järgi</button><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">Auto järgi</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">Tehtud / ootel</button></div>
       <div class="seg" id="t_base">${[['orto', 'Ortofoto'], ['kaart', 'Maa-ameti kaart'], ['osm', 'OSM']].map(([k, t]) => `<button data-b="${k}" class="${S.base === k ? 'on' : ''}">${t}</button>`).join('')}<button id="t_loc" title="Minu asukoht">📍</button></div>
       <div id="t_pan"></div>
+      <h3>Tehnika</h3>${D.tehnika.map(t => ({ t, n: ls.filter(l => (thOf(l) || {}).id === t.id).length })).map(({ t, n }) => `<div class="lg"><span class="sw" style="background:${S.varvi === 'tehnika' ? E(t.varv) : '#ccc'}"></span><b>${E(t.nimi)}</b><span style="margin-left:auto">${n}</span></div>`).join('')}
       <h3>Autod</h3>${legend.map(({ c, n }) => `<div class="lg"><span class="sw" style="background:${S.varvi === 'auto' ? E(c.varv) : '#ccc'}"></span><span><b>${E(c.nimi)}</b> ${E(c.number)} <small>${E(c.liik || '')}</small></span><span style="margin-left:auto">${n}</span></div>`).join('')}${unassigned ? `<div class="lg"><span class="sw" style="background:#9ca3af"></span>Määramata<span style="margin-left:auto">${unassigned}</span></div>` : ''}
       ${ed ? '<div class="seg"><button id="t_car">Autod…</button><button id="t_tl">Tööliigid…</button></div>' : ''}
       <h3>Lõigud (${ls.length})</h3><div id="t_list">${ls.sort((x, y) => x.jrk - y.jrk).map(l => `<div class="li${l.staatus === 'tehtud' ? ' done' : ''}" data-l="${l.id}"><span class="sw" style="background:${colorOf(l)}"></span><span style="flex:1"><b>${l.jrk}. ${E(l.nimi)}</b><small>${E(carName(carOf(l.autoId)))}${l.laius ? ' · ' + String(l.laius).replace('.', ',') + ' m' : ''}${l.pikkus ? ' · ' + l.pikkus + ' m' : ''}${l.markus ? ' · ' + E(l.markus) : ''}</small></span><input type="checkbox" class="t_done" data-l="${l.id}" ${l.staatus === 'tehtud' ? 'checked' : ''} ${(ed || D.roll.juht) ? '' : 'disabled'} title="Tehtud" aria-label="Tehtud"></div>`).join('') || '<p class="muted">Lõike pole.</p>'}</div>
@@ -77,6 +79,7 @@
       const e = S.edit, nm = e ? e.nimi : (S.sel ? S.sel.nimi : ''), tl = e ? e.toolaadId : (S.toolaad || (D.toolaadid[0] || {}).id), au = e ? e.autoId : (S.lastCar || '');
       box = `<div class="box"><b>${e ? 'Muuda lõiku' : 'Uus lõik'}</b>${S.sel && !e ? `<div class="muted">${S.sel.ways.length} teelõiku, ~${S.sel.m} m. Shift+klõps lisab/eemaldab teelõigu.</div>` : ''}
         <label>Nimi</label><input id="e_n" value="${E(nm)}" maxlength="120"><label>Tööliik</label><select id="e_t">${D.toolaadid.map(t => `<option value="${t.id}"${t.id === tl ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>
+        <label>Tehnika (värv kaardil)</label><select id="e_h"><option value="">– auto järgi –</option>${D.tehnika.map(t => `<option value="${t.id}"${t.id === (e ? e.tehnikaId : S.lastTh) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>
         <label>Auto</label><select id="e_a"><option value="">– määramata –</option>${D.autod.map(c => `<option value="${c.id}"${c.id === au ? ' selected' : ''}>${E(carName(c))} ${E(c.liik)}</option>`).join('')}</select>
         <div class="row2"><div><label>Laius (m)</label><input id="e_w" type="number" step="0.01" min="0" value="${e ? e.laius || '' : ''}"></div><div><label>Märkus</label><input id="e_m" maxlength="300" value="${E(e ? e.markus : '')}"></div></div>
         <div class="seg"><button class="pri" id="e_s">Salvesta</button><button id="e_c">Tühista</button>${e ? '<button id="e_d" style="color:#9b1c1c">Kustuta</button>' : ''}</div></div>`;
@@ -169,9 +172,9 @@
   function drawTemp() { drawLayer.clearLayers(); if (S.draw.length) { L.polyline(S.draw, { color: '#0ea5e9', weight: 5, dashArray: '6 6' }).addTo(drawLayer); S.draw.forEach(p => L.circleMarker(p, { radius: 4, color: '#0ea5e9' }).addTo(drawLayer)); } }
 
   async function saveLoik() {
-    const e = S.edit; const body = { id: e ? e.id : undefined, piirkondId: S.piirkond, toolaadId: el('e_t').value, autoId: el('e_a').value, nimi: el('e_n').value, laius: el('e_w').value, markus: el('e_m').value };
+    const e = S.edit; const body = { id: e ? e.id : undefined, piirkondId: S.piirkond, toolaadId: el('e_t').value, autoId: el('e_a').value, tehnikaId: el('e_h').value, nimi: el('e_n').value, laius: el('e_w').value, markus: el('e_m').value };
     if (!e) body.geom = S.mode === 'joonista' ? [S.draw] : S.sel.ways.map(w => w.g);
-    try { await J('loik', body); S.lastCar = body.autoId; X.toast('Lõik salvestatud'); S.sel = null; S.edit = null; S.draw = []; selLayer.clearLayers(); drawLayer.clearLayers(); await reload(); drawRoads(); } catch (er) { X.toast(er.message); }
+    try { await J('loik', body); S.lastCar = body.autoId; S.lastTh = body.tehnikaId; X.toast('Lõik salvestatud'); S.sel = null; S.edit = null; S.draw = []; selLayer.clearLayers(); drawLayer.clearLayers(); await reload(); drawRoads(); } catch (er) { X.toast(er.message); }
   }
 
   // ---------- dialoogid (paneel kaardi kohal) ----------
@@ -192,17 +195,19 @@
     const c = typeof editId === 'string' ? carOf(editId) : null;
     const m = modal(`<h2>Autod</h2>${D.autod.map(a => `<div class="li" data-id="${a.id}"><span class="sw" style="background:${E(a.varv)}"></span><span style="flex:1"><b>${E(a.nimi)}</b> ${E(a.number)} <small>${E(a.mark)} ${E(a.liik)}</small></span><button data-del="${a.id}">Kustuta</button></div>`).join('') || '<p class="muted">Autosid pole.</p>'}
       <h3>${c ? 'Muuda autot' : 'Lisa auto'}</h3><form id="c_f"><div class="row2"><div><label>Nimi *</label><input id="c_n" placeholder="Džiip, Hako, Avant" value="${E(c ? c.nimi : '')}"></div><div><label>Number</label><input id="c_nr" placeholder="123 ABC" value="${E(c ? c.number : '')}"></div><div><label>Mark</label><input id="c_m" value="${E(c ? c.mark : '')}"></div><div><label>Masina liik</label><input id="c_l" placeholder="traktor, väikelaadur…" value="${E(c ? c.liik : '')}"></div></div>
-      <label>Värv kaardil</label><input type="color" id="c_c" value="${E(c ? c.varv : D.palett[D.autod.length % D.palett.length])}" style="width:80px;height:34px">
+      <label>Tehnika</label><select id="c_h"><option value="">–</option>${D.tehnika.map(t => `<option value="${t.id}"${c && c.tehnikaId === t.id ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select><label>Värv kaardil (kui värvid auto järgi)</label><input type="color" id="c_c" value="${E(c ? c.varv : D.palett[D.autod.length % D.palett.length])}" style="width:80px;height:34px">
       <label>Juhid, kes seda autot näevad (kontod, kellel on õigus „Juht“)</label><div style="max-height:130px;overflow:auto;border:1px solid #e3e6ea;border-radius:6px;padding:4px">${D.kasutajad.map(u => `<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" class="c_u" value="${u.id}"${c && (c.kasutajad || []).includes(u.id) ? ' checked' : ''}> ${E(u.nimi)} <small>${E(u.email)}</small></label>`).join('')}</div>
       <div class="seg"><button class="pri">Salvesta auto</button></div></form>`);
     m.querySelectorAll('[data-id]').forEach(r => r.onclick = ev => { if (ev.target.dataset.del) return; carsDialog(r.dataset.id); });
     m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Kustutad auto? Selle lõigud jäävad määramata.')) return; try { await J('auto/' + b.dataset.del, undefined, 'DELETE'); await reload(); carsDialog(); } catch (er) { X.toast(er.message); } });
-    el('c_f').onsubmit = async e => { e.preventDefault(); try { await J('auto', { id: c ? c.id : undefined, nimi: el('c_n').value, number: el('c_nr').value, mark: el('c_m').value, liik: el('c_l').value, varv: el('c_c').value, kasutajad: [...m.querySelectorAll('.c_u:checked')].map(x => x.value) }); await reload(); carsDialog(); } catch (er) { X.toast(er.message); } };
+    el('c_f').onsubmit = async e => { e.preventDefault(); try { await J('auto', { id: c ? c.id : undefined, nimi: el('c_n').value, number: el('c_nr').value, mark: el('c_m').value, liik: el('c_l').value, tehnikaId: el('c_h').value, varv: el('c_c').value, kasutajad: [...m.querySelectorAll('.c_u:checked')].map(x => x.value) }); await reload(); carsDialog(); } catch (er) { X.toast(er.message); } };
   }
   function typesDialog() {
     const m = modal(`<h2>Tööliigid</h2>${D.toolaadid.map(t => `<div class="li"><span style="flex:1">${E(t.nimi)} <small>${E(D.hooajad[t.hooaeg])}</small></span><button data-del="${t.id}">Kustuta</button></div>`).join('')}
       <h3>Lisa tööliik</h3><form id="t_f" class="row"><input id="t_n" placeholder="nt Kõnniteede lumelükkamine" style="flex:1"><select id="t_h">${Object.entries(D.hooajad).map(([k, v]) => `<option value="${k}">${E(v)}</option>`).join('')}</select><button class="pri">Lisa</button></form>`);
     m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { try { await J('toolaad/' + b.dataset.del, undefined, 'DELETE'); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } });
+    m.querySelector('#t_f').insertAdjacentHTML('afterend', `<h2 style="margin-top:18px">Tehnika ja värvid</h2>${D.tehnika.map(t => `<form class="row th_f" data-id="${t.id}" style="margin:4px 0"><input type="color" value="${E(t.varv)}" style="width:50px"><input value="${E(t.nimi)}" style="flex:1" maxlength="60"><button class="pri">Salvesta</button><button type="button" class="th_d">Kustuta</button></form>`).join('')}<form class="row th_f" style="margin:4px 0"><input type="color" value="#2563eb" style="width:50px"><input placeholder="Uus tehnika" style="flex:1" maxlength="60"><button class="pri">Lisa</button></form>`);
+    m.querySelectorAll('.th_f').forEach(f => { f.onsubmit = async e => { e.preventDefault(); try { await J('tehnika', { id: f.dataset.id, varv: f.children[0].value, nimi: f.children[1].value }); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } }; const d = f.querySelector('.th_d'); if (d) d.onclick = async () => { if (!confirm('Kustutad tehnika? Lõigud jäävad ilma tehnikata.')) return; try { await J('tehnika/' + f.dataset.id, undefined, 'DELETE'); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } }; });
     el('t_f').onsubmit = async e => { e.preventDefault(); try { await J('toolaad', { nimi: el('t_n').value, hooaeg: el('t_h').value }); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } };
   }
   async function histDialog() {

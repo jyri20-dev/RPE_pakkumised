@@ -28,7 +28,7 @@ const { startApp, t, done } = require('./_w4abi');
     const s = await P('otsi?q=Keila'); assert.strictEqual(s.data.tulemused[0].bbox[0], 59.29);
     assert.strictEqual((await P('piirkond', 'POST', { nimi: 'Keila', bbox: [60, 24, 59, 25] })).status, 400, 'lõuna > põhi');
     const r = await P('piirkond', 'POST', { nimi: 'Keila', bbox: [59.29, 24.38, 59.32, 24.46], zoom: 14 }); assert.strictEqual(r.status, 200); area = r.data.piirkond;
-    const d = (await P('andmed')).data; assert.ok(d.toolaadid.length >= 5, 'vaike-tööliigid'); tl = d.toolaadid.find(x => /Kõnniteede/.test(x.nimi)).id;
+    const d = (await P('andmed')).data; assert.ok(d.toolaadid.length >= 5, 'vaike-tööliigid'); tl = d.toolaadid.find(x => /kergliiklus/.test(x.nimi)).id;
   });
   await t('autod: mark, number, värv, juhi konto; vigane värv asendub paletiga', async () => {
     car1 = (await P('auto', 'POST', { nimi: 'Džiip', mark: 'Suzuki', number: '123 abc', liik: 'maastur', varv: '#16A34A' })).data.auto;
@@ -55,6 +55,17 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('maara', 'POST', { ids: [L2.id], autoId: car1.id })).data.muudetud, 1);
     L2 = (await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, autoId: car2.id, nimi: 'Piiri (käsitsi)', markus: 'kitsas' })).data.loik; assert.strictEqual(L2.autoId, car2.id); assert.strictEqual(L2.geom.length, 1, 'geomeetria jäi');
     assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 400, 'piirkonnas on lõike');
+  });
+  await t('tehnika: vaikimisi Džiip / Hako-Avant / segatöö, lõigule ja autole seotav, kustutamisel vabaneb', async () => {
+    const d = (await P('andmed')).data; assert.deepStrictEqual(d.tehnika.map(x => x.nimi), ['Džiip', 'Hako / Avant', 'Segatöö / täpsustada']);
+    const hako = d.tehnika[1].id;
+    const l = (await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, autoId: car2.id, tehnikaId: hako, nimi: L2.nimi })).data.loik; assert.strictEqual(l.tehnikaId, hako);
+    assert.strictEqual((await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, tehnikaId: 'olematu000', nimi: L2.nimi })).data.loik.tehnikaId, '', 'tundmatu tehnika → tühi');
+    const nt = (await P('tehnika', 'POST', { nimi: 'Labidas', varv: '#123456' })).data.tehnika; assert.strictEqual(nt.varv, '#123456');
+    const c = (await P('auto', 'POST', { id: car1.id, nimi: car1.nimi, number: car1.number, tehnikaId: nt.id })).data.auto; assert.strictEqual(c.tehnikaId, nt.id);
+    assert.strictEqual((await P('tehnika/' + nt.id, 'DELETE')).status, 200); assert.strictEqual((await P('andmed')).data.autod.find(x => x.id === car1.id).tehnikaId, '');
+    assert.strictEqual((await P('tehnika', 'POST', { nimi: '' })).status, 400);
+    await P('maara', 'POST', { ids: [L2.id], tehnikaId: hako });
   });
   let driver, viewer, nobody;
   await t('õigused: vaataja näeb kõike ega muuda; juht näeb ainult oma auto lõike; õiguseta 403', async () => {
