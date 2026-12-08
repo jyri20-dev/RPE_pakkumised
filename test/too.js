@@ -47,9 +47,9 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('auto', 'POST', { nimi: '' })).status, 400);
   });
   await t('tänavaandmed Overpassist: vahemälu, uuendus, liiga suur piirkond', async () => {
-    const a = await P('teed?piirkond=' + area.id); assert.strictEqual(a.status, 200); assert.strictEqual(a.data.teed.length, 4); assert.strictEqual(hits, 1);
-    await P('teed?piirkond=' + area.id); assert.strictEqual(hits, 1, 'vahemälust');
-    await P('teed?piirkond=' + area.id + '&varskenda=1'); assert.strictEqual(hits, 2);
+    const a = await P('teed?piirkond=' + area.id); assert.strictEqual(a.status, 200); assert.strictEqual(a.data.teed.length, 4); assert.ok(hits >= 1); const h1 = hits;
+    await P('teed?piirkond=' + area.id); assert.strictEqual(hits, h1, 'vahemälust');
+    await P('teed?piirkond=' + area.id + '&varskenda=1'); assert.ok(hits > h1, 'uuendus päris uuesti');
     const big = (await P('piirkond', 'POST', { nimi: 'Eesti', bbox: [57.5, 21.5, 59.8, 28] })).data.piirkond;
     assert.strictEqual((await P('teed?piirkond=' + big.id)).status, 400);
     assert.strictEqual((await P('piirkond/' + big.id, 'DELETE')).status, 200);

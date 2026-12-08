@@ -179,8 +179,8 @@
     const open = keepOpen && el('dd_p') && !el('dd_p').hidden, tot = el('t_tot');
     if ((needT && !S.teed) || (needK && !S.kihid) || refresh) { if (tot) tot.textContent = 'Laen kihte OpenStreetMapist…'; }
     let fail = '';
-    try { if (needT) await loadTeed(refresh); } catch (e) { fail = e.message; }
-    try { if (needK) await loadKihid(refresh); } catch (e) { fail = e.message; }
+    const part = async fn => { try { await fn(); drawRoads(); drawFeat(); } catch (e) { fail = e.message; } };
+    await Promise.all([needT ? part(() => loadTeed(refresh)) : 0, needK ? part(() => loadKihid(refresh)) : 0]);
     if (fail) logAdd(false, 'kihid – ' + fail);
     drawRoads(); drawFeat(); syncKat(); bar(); if (open && el('dd_p')) { el('dd_p').hidden = false; el('dd_b').setAttribute('aria-expanded', 'true'); }
     if (fail && el('t_tot')) el('t_tot').textContent = 'Kihtide laadimine ebaõnnestus';

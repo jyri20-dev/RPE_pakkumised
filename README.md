@@ -158,3 +158,4 @@ Laial ekraanil on põhimenüü päises, valitud osa alammenüü vasakul. Kaardi 
 - Kaardi ülaribal on taustakaardi valik (salvestub brauserisse). „⚙ Kaart“ määrab vaikimisi tausta ja hoiab **API võtmeid teenuste kaupa** (MapTiler, Stadia, HERE, Thunderforest, Mapbox; võti kehtib kõigile sama teenuse kaartidele). Võtmeta: Maa-amet, CARTO Voyager/hele, Esri satelliit.
 - Uued kihid: foorid, koolid/lasteaiad/haiglad/päästeamet (OpenStreetMap) ja katastripiirid (Maa-amet).
 - Kihtide vea korral punane teade kaardil, nupp „Diagnostika“ (kontrollib Overpassi, Nominatimi, Maa-ameti ja ilmateenuse ligipääsu serverist) ning Overpassi päring kõigile serveritele korraga (v0.36.1).
+- Kihtide laadimine kiiremaks (v0.36.3): piirkond jagatakse ruutudeks, tee- ja kihiandmed laetakse paralleelselt ning piirkonna salvestamisel eellaetakse taustal; Overpassi XML-vead näidatakse loetavalt.
