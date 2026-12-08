@@ -396,7 +396,7 @@
         if (act === 'go') { S.piirkond = p.id; S.teed = null; m.remove(); refreshMap(true); side(); return; }
         if (act === 'frame') { const bb = map.getBounds(); await J('piirkond', { id: p.id, nimi: p.nimi, bbox: [bb.getSouth(), bb.getWest(), bb.getNorth(), bb.getEast()], zoom: map.getZoom() }); S.teed = null; X.toast('Kaader salvestatud'); }
         if (act === 'ren') { const n = prompt('Piirkonna uus nimi:', p.nimi); if (!n) return; await J('piirkond', { id: p.id, nimi: n }); }
-        if (act === 'del') { if (!confirm(`Kustutad piirkonna „${p.nimi}“?`)) return; await J('piirkond/' + p.id, undefined, 'DELETE'); if (S.piirkond === p.id) S.piirkond = ''; }
+        if (act === 'del') { const n = D.loigud.filter(l => l.piirkondId === p.id).length; if (!confirm(`Kustutad piirkonna „${p.nimi}“${n ? ' koos ' + n + ' lõigu / objektiga' : ''}? Seda ei saa tagasi võtta.`)) return; await J('piirkond/' + p.id + '?koos=1', undefined, 'DELETE'); if (S.piirkond === p.id) S.piirkond = ''; }
         await reload(); if (!S.piirkond && D.piirkonnad[0]) S.piirkond = D.piirkonnad[0].id; refreshMap(true); side(); areaDialog();
       } catch (er) { X.toast(er.message); }
     });

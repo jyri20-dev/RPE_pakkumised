@@ -59,7 +59,7 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('loik', 'POST', { piirkondId: area.id, toolaadId: 'olematu0000', nimi: 'x', geom: [[[59.3, 24.4], [59.31, 24.41]]] })).status, 400);
     assert.strictEqual((await P('maara', 'POST', { ids: [L2.id], autoId: car1.id })).data.muudetud, 1);
     L2 = (await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, autoId: car2.id, nimi: 'Piiri (käsitsi)', markus: 'kitsas' })).data.loik; assert.strictEqual(L2.autoId, car2.id); assert.strictEqual(L2.geom.length, 1, 'geomeetria jäi');
-    assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 400, 'piirkonnas on lõike');
+    assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 409, 'piirkonnas on lõike');
   });
   await t('tehnika: vaikimisi Džiip / Hako-Avant / segatöö, lõigule ja autole seotav, kustutamisel vabaneb', async () => {
     const d = (await P('andmed')).data; assert.deepStrictEqual(d.tehnika.map(x => x.nimi), ['Džiip', 'Hako / Avant', 'Segatöö / täpsustada']);
@@ -123,6 +123,14 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('toolaad/' + tl, 'DELETE')).status, 400, 'tööliigil on lõike');
     assert.strictEqual((await P('loik/' + L2.id, 'DELETE')).status, 200); assert.strictEqual((await P('loik/' + L1.id, 'DELETE')).status, 200);
     assert.strictEqual((await P('auto/' + car2.id, 'DELETE')).status, 200); assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 200);
+  });
+  await t('piirkonna kustutamine koos lõikudega', async () => {
+    const a2 = (await P('piirkond', 'POST', { nimi: 'Kustutatav', bbox: [59.29, 24.39, 59.31, 24.42], zoom: 14 })).data.piirkond;
+    const tl2 = (await P('andmed')).data.toolaadid[0].id;
+    await P('impordi', 'POST', { piirkondId: a2.id, toolaadId: tl2, read: [['1', 'Test tänav', 'Džiip', '2', '']] });
+    assert.strictEqual((await P('piirkond/' + a2.id, 'DELETE')).status, 409);
+    assert.strictEqual((await P('piirkond/' + a2.id + '?koos=1', 'DELETE')).status, 200);
+    const d = (await P('andmed')).data; assert.ok(!d.piirkonnad.some(x => x.id === a2.id) && !d.loigud.some(l => l.piirkondId === a2.id));
   });
   await app.stop(); fake.close(); done();
 })().catch(e => { console.error(e); process.exit(1); });
