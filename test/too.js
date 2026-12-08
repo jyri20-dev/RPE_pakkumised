@@ -1,0 +1,88 @@
+'use strict';
+// Tööportaal / tööjaotus kaardil: piirkond, autod, tööliigid, lõigud, õigused (planeerija / vaataja / juht), Overpass-vahemälu
+// (võlts-Overpass ja -Nominatim), tehtud märkimine, ajalugu, PDF. Käivita: node test/too.js
+const assert = require('assert');
+const http = require('http');
+const { startApp, t, done } = require('./_w4abi');
+
+(async () => {
+  let hits = 0;
+  const way = (id, name, h, pts) => ({ type: 'way', id, tags: Object.assign({ highway: h }, name ? { name } : {}), geometry: pts.map(([lat, lon]) => ({ lat, lon })) });
+  const fake = http.createServer((req, res) => {
+    let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
+      if (req.url.startsWith('/overpass')) { hits++; res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ elements: [
+        way(1, 'Haapsalu mnt', 'primary', [[59.3040, 24.4100], [59.3045, 24.4150]]), way(2, 'Haapsalu mnt', 'primary', [[59.3045, 24.4150], [59.3050, 24.4200]]),
+        way(3, 'Piiri', 'residential', [[59.3030, 24.4120], [59.3035, 24.4130]]), way(4, '', 'footway', [[59.3041, 24.4101], [59.3046, 24.4151]]) ] })); }
+      if (req.url.startsWith('/nominatim')) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify([{ display_name: 'Keila, Harju maakond, Eesti', boundingbox: ['59.29', '59.32', '24.38', '24.46'] }])); }
+      res.statusCode = 404; res.end();
+    });
+  });
+  await new Promise(r => fake.listen(0, '127.0.0.1', r)); const fp = fake.address().port;
+  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim` } });
+  const as = (ck) => (p, m = 'GET', b) => app.call('too/' + p, m, b, ck);
+  const P = as(app.cookie);
+  const mkUser = async (nimi, email, oigused) => { const u = await app.call('kasutajad', 'POST', { nimi, email, password: 'parool12345', roll: 'kasutaja', oigused }); assert.strictEqual(u.status, 201, JSON.stringify(u.data)); return { id: u.data.kasutaja.id, call: as(await app.login(email, 'parool12345')) }; };
+  let area, car1, car2, tl, L1, L2;
+
+  await t('piirkonna otsing (võlts-Nominatim), piirkonna salvestus ja valideerimine', async () => {
+    const s = await P('otsi?q=Keila'); assert.strictEqual(s.data.tulemused[0].bbox[0], 59.29);
+    assert.strictEqual((await P('piirkond', 'POST', { nimi: 'Keila', bbox: [60, 24, 59, 25] })).status, 400, 'lõuna > põhi');
+    const r = await P('piirkond', 'POST', { nimi: 'Keila', bbox: [59.29, 24.38, 59.32, 24.46], zoom: 14 }); assert.strictEqual(r.status, 200); area = r.data.piirkond;
+    const d = (await P('andmed')).data; assert.ok(d.toolaadid.length >= 5, 'vaike-tööliigid'); tl = d.toolaadid.find(x => /Kõnniteede/.test(x.nimi)).id;
+  });
+  await t('autod: mark, number, värv, juhi konto; vigane värv asendub paletiga', async () => {
+    car1 = (await P('auto', 'POST', { nimi: 'Džiip', mark: 'Suzuki', number: '123 abc', liik: 'maastur', varv: '#16A34A' })).data.auto;
+    car2 = (await P('auto', 'POST', { nimi: 'Hako', liik: 'väikelaadur', varv: 'roheline' })).data.auto;
+    assert.strictEqual(car1.number, '123 ABC'); assert.strictEqual(car1.varv, '#16a34a'); assert.match(car2.varv, /^#[0-9a-f]{6}$/);
+    assert.strictEqual((await P('auto', 'POST', { nimi: '' })).status, 400);
+  });
+  await t('tänavaandmed Overpassist: vahemälu, uuendus, liiga suur piirkond', async () => {
+    const a = await P('teed?piirkond=' + area.id); assert.strictEqual(a.status, 200); assert.strictEqual(a.data.teed.length, 4); assert.strictEqual(hits, 1);
+    await P('teed?piirkond=' + area.id); assert.strictEqual(hits, 1, 'vahemälust');
+    await P('teed?piirkond=' + area.id + '&varskenda=1'); assert.strictEqual(hits, 2);
+    const big = (await P('piirkond', 'POST', { nimi: 'Eesti', bbox: [57.5, 21.5, 59.8, 28] })).data.piirkond;
+    assert.strictEqual((await P('teed?piirkond=' + big.id)).status, 400);
+    assert.strictEqual((await P('piirkond/' + big.id, 'DELETE')).status, 200);
+  });
+  await t('lõigud: lisamine (tänav + käsitsi joonistatud), pikkus, valideerimine, mitme lõigu määramine', async () => {
+    const teed = (await P('teed?piirkond=' + area.id)).data.teed; const g = teed.filter(x => x.n === 'Haapsalu mnt').map(x => x.g);
+    L1 = (await P('loik', 'POST', { piirkondId: area.id, toolaadId: tl, autoId: car1.id, nimi: 'Haapsalu mnt', geom: g, laius: '2,5' })).data.loik;
+    assert.strictEqual(L1.jrk, 1); assert.strictEqual(L1.laius, 2.5); assert.ok(L1.pikkus > 200 && L1.pikkus < 800, 'pikkus ' + L1.pikkus);
+    L2 = (await P('loik', 'POST', { piirkondId: area.id, toolaadId: tl, autoId: car2.id, nimi: 'Piiri (käsitsi)', geom: [[[59.303, 24.412], [59.3035, 24.413]]] })).data.loik; assert.strictEqual(L2.jrk, 2);
+    assert.strictEqual((await P('loik', 'POST', { piirkondId: area.id, toolaadId: tl, nimi: 'x', geom: [[[59.3, 24.4]]] })).status, 400, 'ühe punktiga joon');
+    assert.strictEqual((await P('loik', 'POST', { piirkondId: area.id, toolaadId: tl, nimi: 'x', geom: [[['a', 1], [2, 3]]] })).status, 400);
+    assert.strictEqual((await P('loik', 'POST', { piirkondId: area.id, toolaadId: 'olematu0000', nimi: 'x', geom: [[[59.3, 24.4], [59.31, 24.41]]] })).status, 400);
+    assert.strictEqual((await P('maara', 'POST', { ids: [L2.id], autoId: car1.id })).data.muudetud, 1);
+    L2 = (await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, autoId: car2.id, nimi: 'Piiri (käsitsi)', markus: 'kitsas' })).data.loik; assert.strictEqual(L2.autoId, car2.id); assert.strictEqual(L2.geom.length, 1, 'geomeetria jäi');
+    assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 400, 'piirkonnas on lõike');
+  });
+  let driver, viewer, nobody;
+  await t('õigused: vaataja näeb kõike ega muuda; juht näeb ainult oma auto lõike; õiguseta 403', async () => {
+    driver = await mkUser('Juht Jaan', 'jaan@rpe.ee', ['toojuht']); viewer = await mkUser('Vaataja', 'vaataja@rpe.ee', ['tookaart']); nobody = await mkUser('Muu', 'muu@rpe.ee', ['pakkumised']);
+    await P('auto', 'POST', { id: car1.id, nimi: car1.nimi, number: car1.number, varv: car1.varv, kasutajad: [driver.id] });
+    const dv = (await driver.call('andmed')).data; assert.strictEqual(dv.roll.juht, true); assert.deepStrictEqual(dv.loigud.map(l => l.id), [L1.id]); assert.deepStrictEqual(dv.autod.map(a => a.id), [car1.id]); assert.deepStrictEqual(dv.kasutajad, []);
+    const vv = (await viewer.call('andmed')).data; assert.strictEqual(vv.loigud.length, 2); assert.strictEqual(vv.roll.muuda, false);
+    assert.strictEqual((await viewer.call('loik', 'POST', { piirkondId: area.id, toolaadId: tl, nimi: 'x', geom: [[[59.3, 24.4], [59.31, 24.41]]] })).status, 403);
+    assert.strictEqual((await viewer.call('auto', 'POST', { nimi: 'x' })).status, 403);
+    assert.strictEqual((await viewer.call('teed?piirkond=' + area.id)).status, 403);
+    assert.strictEqual((await driver.call('ajalugu')).status, 403); assert.strictEqual((await driver.call('pdf?piirkond=' + area.id)).status, 403);
+    assert.strictEqual((await nobody.call('andmed')).status, 403);
+    assert.strictEqual((await viewer.call('ajalugu')).status, 200);
+  });
+  await t('tehtud märkimine: juht ainult oma auto lõigul, vaataja mitte; tühistamine; ajalugu', async () => {
+    assert.strictEqual((await driver.call('tehtud/' + L2.id, 'POST', { tehtud: true })).status, 403, 'teise auto lõik');
+    assert.strictEqual((await viewer.call('tehtud/' + L1.id, 'POST', { tehtud: true })).status, 403);
+    const r = await driver.call('tehtud/' + L1.id, 'POST', { tehtud: true }); assert.strictEqual(r.status, 200); assert.strictEqual(r.data.loik.staatus, 'tehtud'); assert.strictEqual(r.data.loik.tehtud.kes, 'Juht Jaan');
+    assert.strictEqual((await P('andmed')).data.loigud.find(l => l.id === L1.id).staatus, 'tehtud');
+    await driver.call('tehtud/' + L1.id, 'POST', { tehtud: false });
+    const h = (await P('ajalugu')).data.ajalugu; assert.ok(h.some(x => x.tegevus === 'Tehtud' && x.kes === 'Juht Jaan')); assert.ok(h.some(x => x.tegevus === 'Lõik lisatud'));
+  });
+  await t('PDF väljavõte ja kustutamised', async () => {
+    const r = await fetch(`http://127.0.0.1:${app.port}/api/too/pdf?piirkond=${area.id}&toolaad=${tl}`, { headers: { cookie: app.cookie } }); const buf = Buffer.from(await r.arrayBuffer());
+    assert.strictEqual(r.status, 200); assert.strictEqual(buf.slice(0, 5).toString(), '%PDF-'); assert.ok(buf.length > 600);
+    assert.strictEqual((await P('toolaad/' + tl, 'DELETE')).status, 400, 'tööliigil on lõike');
+    assert.strictEqual((await P('loik/' + L2.id, 'DELETE')).status, 200); assert.strictEqual((await P('loik/' + L1.id, 'DELETE')).status, 200);
+    assert.strictEqual((await P('auto/' + car2.id, 'DELETE')).status, 200); assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 200);
+  });
+  await app.stop(); fake.close(); done();
+})().catch(e => { console.error(e); process.exit(1); });

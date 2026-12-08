@@ -30,6 +30,12 @@ Eraldi kliendiala aadressil `/portaal/` (RPE Pakkumiste sees, oma sisselogimiseg
 
 Turvalisus: kliendi sessioon (`rpe_cid`) on sisemisest eraldi, klient näeb ainult enda andmeid, failid antakse alla ainult omanikule, sisselogimiskatsed on piiratud, lehel on range CSP. **Internetti ava ainult portaal**: sea Portaal → Seaded → „Ainult portaali port“ (või `RPE_PORTAAL_PORT`), suuna see pordisuunamise või pöördproksiga välja – sellel pordil on kättesaadav ainult `/portaal/` ja portaali API. Portaali andmed (`portaal/` andmekaustas) lähevad varukoopiasse.
 
+## Tööjaotus (kaart)
+
+Menüü **Tööjaotus**: kaardil (Maa-ameti ortofoto, Maa-ameti kaart või OSM) valid piirkonna (linn, vald, maakond – otsing nime järgi või kaardi praegune kaader), tööliigi (talv: lume lükkamine, kõnniteed, libeduse tõrje; suvi: niitmine jne – oma tööliike saab lisada) ja **klõpsad tänaval**: kogu tänav (kõik sama nimega teelõigud) valitakse, sellele määrad auto ja laiuse ning tänav värvub auto värvi. Shift+klõps lisab või eemaldab üksiku teelõigu (nt kõnniteed, mis OSM-is pole nimega), nupp **Joonista** laseb lõigu ise kaardile joonistada. **Autod**: nimi (Džiip, Hako, Avant…), mark, number, masina liik, värv ja juhi kontod. Värvi saab vaadata auto või tehtud/ootel järgi. Tänavageomeetria küsib server OpenStreetMapist (Overpass) korra piirkonna kohta ja hoiab vahemälus (`too/` andmekaustas); NAS vajab selleks internetti. Oma kaardiplaatide aadress: `RPE_TILE_URL`.
+
+Õigused (Seaded → Kasutajad): **Tööjaotus: planeerija** muudab kõike, **vaataja** näeb kogu kaarti ja ajalugu, **juht** näeb ainult talle seotud auto lõike (telefonis) ja märgib need linnukesega tehtuks. Iga muudatus läheb ajalukku (kes, mida, millal). **PDF väljavõte**: legend, värviline skeem ja nimekiri (nr, lõik, töö, auto, laius, staatus).
+
 ## Mida see teeb
 
 1. **Uus pakkumine päringust.** Kleebi Outlookist kogu kirjavahetus ja lisa manused. Rakendus leiab neist:
@@ -118,6 +124,7 @@ node test/hange.js      # hanke ülevaade: .xls, hankepass, liigitus, mahud, PDF
 node test/office.js     # kululoendi (xlsx) lugemine/täitmine, docx ja pdf tekst (soffice olemasolul ka valemite kontroll)
 node test/parse.js      # päringu lahtilugemise täpsus kuldstandardi vastu (-v erinevused, --update uus piir)
 node test/offer.js      # pakkumise arvutus ja kaaskiri
+node test/too.js        # tööjaotus kaardil: õigused, lõigud, Overpass-vahemälu (võlts-API), tehtud, PDF
 node test/portaal.js    # kliendiportaal: õigused, andmete eraldatus, tellimused, käigud, dokumendid, CSP
 node test/w3.js         # märgid → pakkumine, tehisaru märgid, DWG eelvaade, tööaegade reeglid, Telegram (võlts-API)
 node test/w2.js         # tagasiside testjuhtumid, tehisaru + reeglite vastuolud, õppimine, etapid, variandid

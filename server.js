@@ -178,6 +178,10 @@ async function mailResetLink(req, u, invite, trustHost) {
 const { makePortal } = require('./lib/portaal');
 const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, smtpOk: () => publicSettings(false).smtpOk, firma: () => readJSON(SETTINGS_FILE, {}).firma || '', appUrl, audit });
 
+// ---------- tööportaal: tööjaotus kaardil (lib/too.js) ----------
+const { makeToo } = require('./lib/too');
+const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON });
+
 // ---------- http ----------
 function send(res, code, body, type) {
   const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -295,6 +299,7 @@ async function api(req, res, parts) {
   if (P0 === 'tooajad' && !can('tooajad')) return noRight();
   if (P0 === 'hinnakiri' && method === 'GET' && !can('hinnakiri') && !can('pakkumised')) return noRight();
   if (P0 === 'logi' && !can('logi')) return noRight();
+  if (P0 === 'too') return await too.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, users: () => users.list(), rights: { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') } });
   if (P0 === 'portaal-admin') { if (!can('portaal')) return noRight(); return await portal.adminRoute({ req, res, parts: parts.slice(1), method, me, A, send, readBody }); }
   if (['kaugus', 'kliendid', 'statistika'].includes(P0) && !can('pakkumised')) return noRight();
   // Taustatööde ja e-posti päringute teed (lib/automaatika.js)
