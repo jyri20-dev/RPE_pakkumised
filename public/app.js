@@ -56,7 +56,7 @@ function labelCells() {
 let SET = {}, PRICES = [], ME = null, PRICES_LIVE = null;
 const isAdmin = () => !!(ME && ME.roll === 'admin');
 // Osad, kuhu kasutaja ligi pääseb (admin määrab)
-const MODS = [['pakkumised', 'Pakkumised'], ['margid', 'Märgiloendaja'], ['tooajad', 'Tööajad'], ['hinnakiri', 'Hinnakiri'], ['logi', 'Analüüsi logi']];
+const MODS = [['pakkumised', 'Pakkumised'], ['margid', 'Märgiloendaja'], ['tooajad', 'Tööajad'], ['hinnakiri', 'Hinnakiri'], ['logi', 'Analüüsi logi'], ['portaal', 'Kliendiportaal']];
 const can = m => !!(ME && (ME.roll === 'admin' || (ME.oigused || []).includes(m)));
 const extCtx = () => ({ api, toast, esc, $, app, me: ME, smtpOk: !!SET.smtpOk }); // ext.js vaadetele
 // Ülemine menüü = osad; iga osa all oma alamvahekaardid
@@ -64,9 +64,10 @@ const SECTIONS = {
   pak: { t: 'Pakkumised', tabs: [['#/', 'Nimekiri', () => can('pakkumised')], ['#/uus', 'Uus päringust', () => can('pakkumised')], ['#/hange', 'Hanke ülevaade', () => can('pakkumised')], ['#/kliendid', 'Kliendid', () => can('pakkumised')], ['#/statistika', 'Statistika', () => can('pakkumised')], ['#/hinnakiri', 'Hinnakiri', () => can('hinnakiri') || can('pakkumised')], ['#/pseaded', 'Kaaskirja seaded', () => isAdmin()]] },
   mar: { t: 'Märgiloend', tabs: [['#/margid', 'Skeemi lugemine', () => can('margid')], ['#/mall', 'Exceli mall', () => isAdmin()]] },
   too: { t: 'Tööajad', tabs: [['#/tooajad', 'Kuu ülevaade', () => can('tooajad')], ['#/tooajad/import', 'Impordi WhatsAppist', () => can('tooajad')], ['#/tooajad/nimed', 'Seo töötajate nimed', () => can('tooajad')], ['#/tooajad/reeglid', 'Reeglid', () => isAdmin()], ['#/tooajad/telegram', 'Telegram', () => isAdmin()]] },
+  por: { t: 'Portaal', tabs: [['#/portaal', 'Tellimused', () => can('portaal')], ['#/portaal/kliendid', 'Kliendid', () => can('portaal')], ['#/portaal/dokumendid', 'Dokumendid', () => can('portaal')], ['#/portaal/seaded', 'Seaded', () => can('portaal')]] },
   set: { t: 'Seaded', tabs: [['#/seaded', 'Ülevaade', () => isAdmin()], ['#/haldus', 'Rakenduse seisund', () => isAdmin()], ['#/kasutajad', 'Kasutajad', () => isAdmin()], ['#/seaded/epost', 'E-post', () => isAdmin()], ['#/seaded/paringud', 'Sissetulevad päringud', () => isAdmin()], ['#/seaded/teavitused', 'Teavitused', () => isAdmin()], ['#/seaded/ai', 'Tehisaru', () => isAdmin()], ['#/seaded/susteem', 'Varukoopiad ja uuendused', () => isAdmin()], ['#/logi', 'Logid', () => can('logi')]] }
 };
-const SECTION_OF = { haldus: 'set', '': 'pak', p: 'pak', uus: 'pak', hinnakiri: 'pak', pseaded: 'pak', kliendid: 'pak', statistika: 'pak', margid: 'mar', mall: 'mar', tooajad: 'too', kasutajad: 'set', seaded: 'set', logi: 'set' };
+const SECTION_OF = { haldus: 'set', '': 'pak', p: 'pak', uus: 'pak', hinnakiri: 'pak', pseaded: 'pak', kliendid: 'pak', statistika: 'pak', margid: 'mar', mall: 'mar', tooajad: 'too', portaal: 'por', kasutajad: 'set', seaded: 'set', logi: 'set' };
 const visTabs = k => SECTIONS[k].tabs.filter(t => t[2]());
 const firstView = () => { for (const k of Object.keys(SECTIONS)) { const t = visTabs(k)[0]; if (t && k !== 'set') return t[0].slice(2); } return (visTabs('set')[0] || ['#/konto'])[0].slice(2); };
 function drawSub(view) {
@@ -147,7 +148,7 @@ async function routeOnce() {
   const [view, id, part] = h.split('/');
   app.oninput = app.onchange = app.onclick = null;
   // vaated, kuhu kasutajal pole õigust → esimene lubatud vaade
-  const need = { p: 'pakkumised', uus: 'pakkumised', hange: 'pakkumised', '': 'pakkumised', list: 'pakkumised', kliendid: 'pakkumised', statistika: 'pakkumised', logi: 'logi', margid: 'margid', tooajad: 'tooajad' }[view || ''];
+  const need = { p: 'pakkumised', uus: 'pakkumised', hange: 'pakkumised', '': 'pakkumised', list: 'pakkumised', kliendid: 'pakkumised', statistika: 'pakkumised', logi: 'logi', margid: 'margid', tooajad: 'tooajad', portaal: 'portaal' }[view || ''];
   const admOnly = ['seaded', 'kasutajad', 'pseaded', 'mall', 'haldus'].includes(view);
   if (view === 'hinnakiri' && ME && !can('hinnakiri') && !can('pakkumised')) { location.hash = '#/' + firstView(); return; }
   if (ME && ((need && !can(need)) || (admOnly && !isAdmin()))) { const f = firstView(); if ((f || '') !== (view || '')) { location.hash = '#/' + f; return; } }
@@ -174,6 +175,7 @@ async function routeOnce() {
     if (view === 'abi') return helpView(id);
     if (view === 'konto') return await accountView();
     if (view === 'tooajad') return await workView(id);
+    if (view === 'portaal') return await RPEPortaal.view(extCtx(), id, part);
     return await listView();
   } catch (e) { if (e.message !== 'login') app.innerHTML = `<p class="pad">Viga: ${esc(e.message)}</p>`; }
 }
@@ -1056,7 +1058,7 @@ async function workTelegram() {
   const tb = $('tg_t'); if (tb) tb.onclick = async e => { const b = e.target.closest('[data-tgs]'); if (!b) return; const inp = tb.querySelector(`[data-tgc="${CSS.escape(b.dataset.tgs)}"]`); await api('tooajad/telegram/grupp', { method: 'PUT', body: { id: b.dataset.tgs, nimi: inp.value } }); toast('Objekti nimi salvestatud.'); };
 }
 // ---------- kasutajad (admin) ----------
-const MOD_INFO = { pakkumised: 'Päringud, pakkumised, kaaskirjad', margid: 'Skeemidelt märkide lugemine ja märkide hinnapakkumine', tooajad: 'WhatsAppi ja Telegrami tööaegade arvestus ja Excel', hinnakiri: 'Vahendite hindade vaatamine', logi: 'Päringute analüüside logi' };
+const MOD_INFO = { pakkumised: 'Päringud, pakkumised, kaaskirjad', margid: 'Skeemidelt märkide lugemine ja märkide hinnapakkumine', tooajad: 'WhatsAppi ja Telegrami tööaegade arvestus ja Excel', hinnakiri: 'Vahendite hindade vaatamine', logi: 'Päringute analüüside logi', portaal: 'Klientide portaal: tellimused, kliendikontod, dokumendid' };
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase() || '?';
 const ago = d => { if (!d) return 'pole veel sisse loginud'; const m = (Date.now() - new Date(d)) / 60000; if (m < 2) return 'just praegu'; if (m < 60) return Math.round(m) + ' min tagasi'; if (m < 1440) return Math.round(m / 60) + ' h tagasi'; if (m < 2880) return 'eile'; return fmtDate(d); };
 async function usersView() {

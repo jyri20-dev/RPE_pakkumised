@@ -174,6 +174,10 @@ async function mailResetLink(req, u, invite, trustHost) {
   await sendMail(smtpCfg(), { to: u.email, subject, text, html });
 }
 
+// ---------- klientide portaal (lib/portaal.js) ----------
+const { makePortal } = require('./lib/portaal');
+const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, smtpOk: () => publicSettings(false).smtpOk, firma: () => readJSON(SETTINGS_FILE, {}).firma || '', appUrl, audit });
+
 // ---------- http ----------
 function send(res, code, body, type) {
   const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -193,14 +197,18 @@ function readBody(req, limit = MAX_BODY) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 function serveStatic(req, res, urlPath) {
   let p; try { p = decodeURIComponent(urlPath); } catch (e) { return send(res, 400, 'Vigane aadress', 'text/plain'); }
+  if (p === '/portaal') { res.writeHead(302, { Location: '/portaal/' }); return res.end(); }
   if (p === '/' || p === '') p = '/index.html';
+  if (p.endsWith('/')) p += 'index.html';
   const file = path.normalize(path.join(PUBLIC_DIR, p));
   if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Keelatud', 'text/plain');
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Ei leitud', 'text/plain');
     // Uuenduse järel peab brauser laadima uue app.js/app.css (versioon aadressis)
-    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid|outlook)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
+    if (file.endsWith('index.html')) data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid|outlook|portaal-admin|portaal)\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`));
+    const hdr = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
+    if (p.startsWith('/portaal/')) { hdr['X-Frame-Options'] = 'DENY'; hdr['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"; }
+    res.writeHead(200, hdr);
     res.end(data);
   });
 }
@@ -268,6 +276,9 @@ async function api(req, res, parts) {
     return send(res, 200, { kasutaja: users.pub(u) });
   }
 
+  // --- klientide portaal (oma sessioon, küpsis rpe_cid) ---
+  if (parts[0] === 'portaal') return await portal.clientRoute({ req, res, parts: parts.slice(1), method, ip, send, readBody, limited, fail });
+
   // --- sisselogitud ---
   const me = req.sisemine || users.session(tok); // sisemine = rakendusesisene väljakutse (apiCall), nt e-postist saabunud päring
   if (!me) return send(res, 401, { error: users.count() === 0 ? 'Loo esimene kasutaja' : 'Logi sisse' });
@@ -284,6 +295,7 @@ async function api(req, res, parts) {
   if (P0 === 'tooajad' && !can('tooajad')) return noRight();
   if (P0 === 'hinnakiri' && method === 'GET' && !can('hinnakiri') && !can('pakkumised')) return noRight();
   if (P0 === 'logi' && !can('logi')) return noRight();
+  if (P0 === 'portaal-admin') { if (!can('portaal')) return noRight(); return await portal.adminRoute({ req, res, parts: parts.slice(1), method, me, A, send, readBody }); }
   if (['kaugus', 'kliendid', 'statistika'].includes(P0) && !can('pakkumised')) return noRight();
   // Taustatööde ja e-posti päringute teed (lib/automaatika.js)
   { const r = await auto.route({ req, res, parts, method, me, isAdmin, can, A, send, readBody }); if (r !== undefined || res.headersSent) return r; }
@@ -1080,6 +1092,26 @@ server.requestTimeout = 10 * 60 * 1000; // hanke ülevaade: registri allalaadimi
 server.on('error', e => { console.error(new Date().toISOString(), `Porti ${currentPort} ei saa kasutada:`, e.message); process.exit(1); });
 if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) { console.error('Vigane port:', process.env.PORT); process.exit(1); }
 server.listen(PORT, () => console.log(`RPE Pakkumised töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));
+// Ainult portaali kuulav port (RPE_PORTAAL_PORT või portaali seadetes): välisvõrku avatakse ainult see, sisemine rakendus jääb kohtvõrku
+const portalHandler = async (req, res) => {
+  try {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/') { res.writeHead(302, { Location: '/portaal/' }); return res.end(); }
+    if (u.pathname.startsWith('/api/portaal/')) return await api(req, res, u.pathname.slice(5).split('/').filter(Boolean));
+    if (u.pathname === '/portaal' || u.pathname.startsWith('/portaal/')) { if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Keelatud', 'text/plain'); return serveStatic(req, res, u.pathname); }
+    return send(res, 404, 'Ei leitud', 'text/plain');
+  } catch (e) {
+    if (![400, 403, 404, 409, 413].includes(e.code)) console.error(new Date().toISOString(), req.method, req.url, e);
+    if (res.headersSent) { try { res.end(); } catch (er) { /* */ } return; }
+    send(res, [400, 403, 404, 409, 413, 429, 500].includes(e.code) ? e.code : 500, { error: [400, 403, 404, 409, 413, 429, 500].includes(e.code) ? e.message : 'Serveri viga' });
+  }
+};
+const PORTAAL_PORT = +process.env.RPE_PORTAAL_PORT || portal.settings().port || 0;
+if (PORTAAL_PORT && PORTAAL_PORT !== PORT && PORTAAL_PORT >= 1024 && PORTAAL_PORT <= 65535) {
+  const ps = http.createServer(portalHandler); ps.requestTimeout = 5 * 60 * 1000;
+  ps.on('error', e => console.error(new Date().toISOString(), `Portaali porti ${PORTAAL_PORT} ei saa kasutada:`, e.message));
+  ps.listen(PORTAAL_PORT, () => console.log(`Klientide portaal (ainult portaal): http://0.0.0.0:${PORTAAL_PORT}/portaal/`));
+}
 // Ajutiste allalaadimiste koristus (vanemad kui seadetes N päeva): käivitusel ja igal ööl
 auto.scheduler.add({ name: 'allalaadimised', daily: () => '03:41', catchUpH: 23, run: () => lingid.cleanup() });
 setTimeout(() => { try { const r = lingid.cleanup(); if (r.kustutatud) console.log(new Date().toISOString(), `Allalaadimised: kustutati ${r.kustutatud} vana töökausta`); } catch (e) { console.error('Allalaadimiste koristus:', e.message); } }, 6000).unref();

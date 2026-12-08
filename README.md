@@ -17,6 +17,19 @@ Kaardiotsing vajab võrguühendust. Tark Tee arvutab marsruudi päringu ajal keh
 
 Menüü **Pakkumised → Hanke ülevaade**: kleebi riigihangete registri link või kogu kiri lingiga (kui kiri küsib „too välja kohustused / mis masinaid vaja“, pakub ka **Uus päringust** kohe nuppu „Tee hanke ülevaade“) (rakendus laeb hanke andmed ja dokumendipaketi ise) või lisa dokumendid (ZIP, docx, pdf, xls, xlsx, odt, hankepass XML). Ülevaade avaneb **ekraanil** (nupp „Näita ülevaadet“: põhiandmed, mahud, tehnika, referentsid, kohustused, riskid, küsimused; „Kopeeri tekstina“) ja on alla laaditav PDF-ina või Excelina (lehed Lühidalt, Kokkuvõte, Kohustused, Pindalad ja masinad, Hinna arvutus): põhiandmed, tähtajad, kvalifikatsioon ja referentsid, kohustused teemade kaupa, sagedused, mahud, tehnika nõuded, raha ja riskid ning küsimused hankijale. Kui dokumentides on pindalad hooldusklassiti ja niitmise sagedus, arvutatakse niitmise maht, töötunnid ja niidukite arv (hinnang, eeldusi saab Excelis muuta) ning Exceli „Hinna arvutus“ leht. Ülevaade töötab igat liiki hangetega (haljastus, teehooldus, liikluskorraldus, ehitus jne): niitmisele omased arvutused tehakse ainult siis, kui dokumentides on hooldusklasside pindalad; muidu on Exceli lehed „Mahud ja tehnika“ ja „Hinnaread“. Kõigi hangete jaoks otsitakse ühiselt: hinna sisse kuuluvad kulud, suhtelised tähtajad (nt „4 kuud alates lepingu sõlmimisest“, „7 tööpäeva ette“), mahud jutust (nt „umbes 4 950 liiklusmärki“) ja hoiatus, kui dokumendi mahud on mittesiduvad. Tehisaru sisse lülitamisel (vaikimisi märgitud) koostab tehisaru tekstid sama ülesehituse ja stiiliga nagu näidisülevaade (lib/hange-naide.json): kaks paralleelset päringut (ülevaade ja kohustused), rakendus kontrollib tsitaadid, numbrid ja niitmiskorrad dokumentide vastu ning kirjutab kõrvalekalded Kokkuvõtte „Märkused“ alla. Ilma tehisaruta tehakse ülevaade reeglite järgi (tekstid on dokumendilaused, tõlgendused puuduvad).
 
+## Kliendiportaal
+
+Eraldi kliendiala aadressil `/portaal/` (RPE Pakkumiste sees, oma sisselogimisega – kliendid ei näe sisemist rakendust). **Portaal → Kliendid**: RPE loob konto ja saadab kutse (või kopeerid parooli määramise lingi ise). Klient saab:
+
+- tellida teenust vormiga (haljasalad, talihooldus, tänavapuhastus, teed ja pinnas, jäätmed, konteinerid, puud, postiaugud, rammimine, ohutu töö teel, tehnika rent; fotod, soovitud aeg, kontakt),
+- tellida **korduvalt / hooajalepinguga** (nädalas, kord 2 nädalas, kord kuus) – RPE kinnitamisel tekivad käigud, mida RPE märgib tehtuks või ära jäetuks,
+- näha oma tellimusi ja staatust (vastuvõetud → kinnitatud → töös → tehtud), kirjutada sõnumeid, tühistada ja **korrata** varasemat tellimust,
+- vaadata ja alla laadida pakkumisi, lepinguid, akte ja arveid ning pakkumine portaalis **kinnitada või sellest keelduda**.
+
+**Portaal → Tellimused** on RPE vaade (staatus, märkus kliendile, sisemine märkus, käigud, dokumendid). Õigus „Kliendiportaal“ antakse Seaded → Kasutajad all. Uutest tellimustest ja kliendi vastustest antakse teada e-kirjaga (vaja SMTP-d; aadressid **Portaal → Seaded**).
+
+Turvalisus: kliendi sessioon (`rpe_cid`) on sisemisest eraldi, klient näeb ainult enda andmeid, failid antakse alla ainult omanikule, sisselogimiskatsed on piiratud, lehel on range CSP. **Internetti ava ainult portaal**: sea Portaal → Seaded → „Ainult portaali port“ (või `RPE_PORTAAL_PORT`), suuna see pordisuunamise või pöördproksiga välja – sellel pordil on kättesaadav ainult `/portaal/` ja portaali API. Portaali andmed (`portaal/` andmekaustas) lähevad varukoopiasse.
+
 ## Mida see teeb
 
 1. **Uus pakkumine päringust.** Kleebi Outlookist kogu kirjavahetus ja lisa manused. Rakendus leiab neist:
@@ -105,6 +118,7 @@ node test/hange.js      # hanke ülevaade: .xls, hankepass, liigitus, mahud, PDF
 node test/office.js     # kululoendi (xlsx) lugemine/täitmine, docx ja pdf tekst (soffice olemasolul ka valemite kontroll)
 node test/parse.js      # päringu lahtilugemise täpsus kuldstandardi vastu (-v erinevused, --update uus piir)
 node test/offer.js      # pakkumise arvutus ja kaaskiri
+node test/portaal.js    # kliendiportaal: õigused, andmete eraldatus, tellimused, käigud, dokumendid, CSP
 node test/w3.js         # märgid → pakkumine, tehisaru märgid, DWG eelvaade, tööaegade reeglid, Telegram (võlts-API)
 node test/w2.js         # tagasiside testjuhtumid, tehisaru + reeglite vastuolud, õppimine, etapid, variandid
 RPE_FEEDBACK_DIR=tagasiside node test/parse.js -v   # Seaded → Logid → Tagasiside zip-i juhtumid (eraldi, piiri ei mõjuta)
