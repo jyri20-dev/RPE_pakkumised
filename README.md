@@ -153,3 +153,7 @@ Kaardi ülal rippmenüü **Kaardikihid** (linnukestega): sõiduteed, kõnniteed 
 
 ### Päis ja külgpaneelid (v0.35)
 Laial ekraanil on põhimenüü päises, valitud osa alammenüü vasakul. Kaardi enda külgpaneeli saab noolega (❮ / ❯) peita. Kaardi taustakaart ja API võtmed: „⚙ Kaart“ (Maa-amet, CARTO, OSM, MapTiler, Thunderforest, Mapbox või oma URL). Kihtide andmete laadimisel tõrke korral näidatakse viga ja tulemust ei salvestata vahemällu; nupp „Värskenda“ laeb OSM-ist uuesti.
+
+### Taustakaardid ja lisakihid (v0.36)
+- Kaardi ülaribal on taustakaardi valik (salvestub brauserisse). „⚙ Kaart“ määrab vaikimisi tausta ja hoiab **API võtmeid teenuste kaupa** (MapTiler, Stadia, HERE, Thunderforest, Mapbox; võti kehtib kõigile sama teenuse kaartidele). Võtmeta: Maa-amet, CARTO Voyager/hele, Esri satelliit.
+- Uued kihid: foorid, koolid/lasteaiad/haiglad/päästeamet (OpenStreetMap) ja katastripiirid (Maa-amet).
