@@ -159,3 +159,4 @@ Laial ekraanil on põhimenüü päises, valitud osa alammenüü vasakul. Kaardi 
 - Uued kihid: foorid, koolid/lasteaiad/haiglad/päästeamet (OpenStreetMap) ja katastripiirid (Maa-amet).
 - Kihtide vea korral punane teade kaardil, nupp „Diagnostika“ (kontrollib Overpassi, Nominatimi, Maa-ameti ja ilmateenuse ligipääsu serverist) ning Overpassi päring kõigile serveritele korraga (v0.36.1).
 - Kihtide laadimine kiiremaks (v0.36.3): piirkond jagatakse ruutudeks, tee- ja kihiandmed laetakse paralleelselt ning piirkonna salvestamisel eellaetakse taustal; Overpassi XML-vead näidatakse loetavalt.
+- Teed joonistatakse paksult (paksus kasvab suumiga, poolläbipaistev) ja tänavanimed jooksevad mööda teed valge äärisega (v0.36.4).
