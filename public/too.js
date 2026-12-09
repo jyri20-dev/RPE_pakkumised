@@ -2,8 +2,8 @@
 // nimekirja objektidele (nt Keila PDF) leitakse tänav nime järgi automaatselt. Vaataja näeb kogu kaarti, juht ainult oma auto lõike.
 (function (root) {
   'use strict';
-  let X = null, D = null, map = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
-  const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', sidewalks: true, thFilter: '', undo: null, layers: new Map(), prev: [] };
+  let X = null, D = null, map = null, segLbl = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
+  const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', sidewalks: true, thFilter: '', ootel: false, warn: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
   const wayCache = new Map();
   const E = s => X.esc(s);
   const el = id => document.getElementById(id);
@@ -18,7 +18,19 @@
   const carOf = id => D.autod.find(a => a.id === id);
   const carName = a => a ? `${a.nimi}${a.number ? ' ' + a.number : ''}` : 'Määramata';
   const thOf = l => { const c = carOf(l.autoId); const id = l.tehnikaId || (c && c.tehnikaId); return D.tehnika.find(t => t.id === id); };
-  const colorOf = l => S.varvi === 'staatus' ? (l.staatus === 'tehtud' ? '#16a34a' : '#dc2626') : S.varvi === 'tehnika' ? (thOf(l) || carOf(l.autoId) || { varv: '#9ca3af' }).varv : (carOf(l.autoId) ? carOf(l.autoId).varv : '#9ca3af');
+  // Värvimõõde: millise tunnuse järgi lõik kaardil, legendis ja nimekirjas värvitakse
+  const GRAY = '#9ca3af', VARV_NIMI = { tehnika: 'tehnika', auto: 'auto', tootaja: 'töötaja', toolaad: 'tööliik', staatus: 'staatus' };
+  const palC = i => { const p = D.palett || ['#16a34a', '#dc2626', '#2563eb', '#f59e0b', '#9333ea', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569']; return p[((i % p.length) + p.length) % p.length]; };
+  const workerOf = l => { const t = thOf(l), c = carOf(l.autoId); return ((t && t.tootajad) || [])[0] || ((c && c.kasutajad) || [])[0] || ''; };
+  const dim = l => {
+    if (S.varvi === 'staatus') return l.staatus === 'tehtud' ? { id: 't', nimi: 'Tehtud', c: '#16a34a' } : { id: 'o', nimi: 'Ootel', c: '#dc2626' };
+    if (S.varvi === 'tootaja') { const id = workerOf(l), i = (D.kasutajad || []).findIndex(u => u.id === id); return i >= 0 ? { id, nimi: D.kasutajad[i].nimi, c: palC(i) } : { id: '-', nimi: 'Töötaja määramata', c: GRAY }; }
+    if (S.varvi === 'toolaad') { const i = D.toolaadid.findIndex(t => t.id === l.toolaadId); return i >= 0 ? { id: l.toolaadId, nimi: D.toolaadid[i].nimi, c: palC(i) } : { id: '-', nimi: 'Tööliik määramata', c: GRAY }; }
+    const c = carOf(l.autoId);
+    if (S.varvi === 'auto') return c ? { id: c.id, nimi: carName(c), c: c.varv } : { id: '-', nimi: 'Auto määramata', c: GRAY };
+    const t = thOf(l); return t ? { id: t.id, nimi: t.nimi, c: t.varv } : c ? { id: 'a' + c.id, nimi: carName(c), c: c.varv } : { id: '-', nimi: 'Tehnika määramata', c: GRAY };
+  };
+  const colorOf = l => dim(l).c;
   const canEdit = () => D && D.roll.muuda;
   // tehnikaga seotud vastutavad töötajad ja autod (nähtavad ainult neile, kellel on õigus kõike näha)
   const thWho = t => { const w = (t.tootajad || []).map(id => (D.kasutajad || []).find(u => u.id === id)).filter(Boolean).map(u => E(u.nimi)), c = D.autod.filter(a => a.tehnikaId === t.id).map(a => E(a.number || a.nimi)); return [w.length ? 'Töötajad: ' + w.join(', ') : '', c.length ? 'Autod: ' + c.join(', ') : ''].filter(Boolean).join(' · '); };
@@ -43,7 +55,7 @@
   function destroy() {
     viewGeneration++;
     if (map) map.remove();
-    map = featLayer = roadsLayer = nameLayer = zebraLayer = segLayer = selLayer = drawLayer = katLayer = null;
+    map = segLbl = featLayer = roadsLayer = nameLayer = zebraLayer = segLayer = selLayer = drawLayer = katLayer = null;
     S.kihid = S.teed = S.sel = S.edit = S.undo = null;
     S.draw = []; S.mode = 'vaata'; S.layers = new Map(); S.prev = []; wayCache.clear();
   }
@@ -68,7 +80,8 @@
   const curArea = () => D.piirkonnad.find(p => p.id === S.piirkond);
   const inArea = () => D.loigud.filter(l => l.piirkondId === S.piirkond && (!S.toolaad || l.toolaadId === S.toolaad));
   // pintslirežiimis (Vali tänav) on kõik värvitud lõigud alati nähtavad, tehnikafilter kehtib ainult vaatamisel
-  const visible = () => inArea().filter(l => !S.thFilter || S.mode === 'vali' || (thOf(l) || {}).id === S.thFilter);
+  const base = () => inArea().filter(l => !S.thFilter || S.mode === 'vali' || (thOf(l) || {}).id === S.thFilter);
+  const visible = () => base().filter(l => !S.ootel || S.mode === 'vali' || l.staatus !== 'tehtud');
   const defaultTool = () => S.toolaad || (D.toolaadid.find(t => /kergliiklus/.test(t.nimi)) || D.toolaadid[0] || {}).id;
 
   // ---------- nimed ja tänavate valik ----------
@@ -158,7 +171,7 @@
     set(preference === null ? compact.matches : preference === '1');
   }
   const LAYERS = [
-    { k: 'tood', t: 'Tööjaotus', c: '#16a34a', ic: 'line', legend: 'Tööjaotus – värv näitab tehnikat' },
+    { k: 'tood', t: 'Tööjaotus', c: '#16a34a', ic: 'line' },
     { k: 'sõidu', t: 'Sõiduteed', c: '#335b91', ic: 'line' },
     { k: 'kõnni', t: 'Kõnni- ja kergliiklusteed', c: '#ac426d', ic: 'dash' },
     { k: 'pk_linn', t: 'Linna parklad', c: '#286e98', ic: 'fill' },
@@ -372,6 +385,15 @@
   const AS = { school: ['Kool', 'K'], kindergarten: ['Lasteaed', 'L'], hospital: ['Haigla', 'H'], fire_station: ['Päästeamet', 'P'] };
   // Legend kirjeldab ainult praegu nähtavaid kihte.
   let legendTrigger = null;
+  // Tööjaotuse legend: päris värvid valitud mõõtme järgi + joone kuju tähendus
+  function toodLegend() {
+    const g = new Map();
+    for (const l of base().filter(x => x.geom.length)) { const d = dim(l), e = g.get(d.id) || { ...d, k: 0, m: 0 }; e.k++; e.m += l.pikkus || 0; g.set(d.id, e); }
+    const line = (w, op, dots) => `<svg width="24" height="10" aria-hidden="true"><line x1="2" x2="22" y1="5" y2="5" stroke="#4b5563" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>${dots ? '<line x1="2" x2="22" y1="5" y2="5" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1 4"/>' : ''}</svg>`;
+    return `<li class="lg_h"><b>Tööjaotus</b> <small>värv = ${VARV_NIMI[S.varvi] || 'tehnika'}</small></li>`
+      + [...g.values()].sort((x, y) => y.k - x.k).map(e => `<li><span class="lgi"><i class="sw2 line" style="--c:${E(e.c)}"></i></span><span>${E(e.nimi)} <small>${e.k} · ${fmtM(e.m)}</small></span></li>`).join('')
+      + `<li><span class="lgi">${line(5, 1)}</span><span>Ootel – täisjoon</span></li><li><span class="lgi">${line(3, .6, true)}</span><span>Tehtud – õhem, täpiline keskjoon</span></li>`;
+  }
   function legend(show, silent, trigger) {
     const b = el('t_leg'); if (!b) return;
     const rows = LAYERS.filter(l => S.lay[l.k]);
@@ -391,10 +413,15 @@
       el('lg_x').onclick = () => legend(false);
       b.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); legend(false); } };
     }
-    el('lg_rows').innerHTML = rows.map(l => `<li><span class="lgi">${layerSymbol(l)}${l.mk && l.ic ? sw(l.c, l.ic) : ''}</span><span>${l.legend || l.t}</span></li>`).join('');
+    el('lg_rows').innerHTML = rows.map(l => l.k === 'tood' ? toodLegend() : `<li><span class="lgi">${layerSymbol(l)}${l.mk && l.ic ? sw(l.c, l.ic) : ''}</span><span>${l.legend || l.t}</span></li>`).join('');
     if (!silent) el('t_leg_title').focus();
   }
-  function totals() { const ls = visible().filter(l => l.geom.length), m = ls.reduce((a, l) => a + (l.pikkus || 0), 0), t = el('t_tot'); if (t) t.textContent = `Kaardil ${ls.length} / ${visible().length} objekti · ${fmtM(m)} · tehtud ${visible().filter(l => l.staatus === 'tehtud').length}`; }
+  function totals() {
+    const t = el('t_tot'); if (!t || !D) return;
+    const placed = base().filter(l => l.geom.length), m = placed.reduce((x, l) => x + (l.pikkus || 0), 0), dl = placed.filter(l => l.staatus === 'tehtud'), dm = dl.reduce((x, l) => x + (l.pikkus || 0), 0), pct = m ? Math.round(dm / m * 100) : 0;
+    t.innerHTML = placed.length ? `<span class="pg" title="Tehtud kilomeetrid kaardile märgitud lõikudest"><span class="pg_bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span><b>${pct} %</b></span> <span class="pg_t" title="Tehtud / kokku: ${fmtM(dm)} / ${fmtM(m)}, ${dl.length} / ${placed.length} lõiku">${(dm / 1000).toFixed(1).replace('.', ',')} / ${(m / 1000).toFixed(1).replace('.', ',')} km</span> <button type="button" class="pg_f${S.ootel ? ' on' : ''}" data-pg>${S.ootel ? 'Näita kõiki' : 'Ainult ootel'}</button>` : `Kaardil lõike veel pole${base().length ? ` (${base().length} nimekirjas)` : ''}`;
+    const f = t.querySelector('[data-pg]'); if (f) f.onclick = () => { S.ootel = !S.ootel; refreshMap(); side(); };
+  }
   async function weather() {
     const a = curArea(), w = el('t_wx'); if (!w) return; if (!a) { w.innerHTML = ''; return; }
     const foot = '<div class="wxf"><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
@@ -411,6 +438,12 @@
   function side() {
     const ed = canEdit(), a = curArea(), ls = visible(), all = inArea();
     const cnt = t => all.filter(l => (thOf(l) || {}).id === t.id).length, noTh = all.filter(l => !thOf(l)).length;
+    const bl = base(), wGeom = bl.filter(l => !l.geom.length).length, wTh = bl.filter(l => !thOf(l)).length, wCar = bl.filter(l => !l.autoId).length;
+    const warnF = l => !S.warn || (S.warn === 'geom' ? !l.geom.length : S.warn === 'th' ? !thOf(l) : !l.autoId), lsl = ls.filter(warnF);
+    const chip = (k, n, txt) => (n || S.warn === k) ? `<button type="button" class="wchip${S.warn === k ? ' on' : ''}" data-w="${k}">${txt}</button>` : '';
+    const chips = ed ? `<div class="wchips">${chip('geom', wGeom, '⚠ ' + wGeom + ' kaardil määramata')}${chip('th', wTh, wTh + ' ilma tehnikata')}${chip('auto', wCar, wCar + ' ilma autota')}</div>` : '';
+    const stkRows = D.tehnika.map(t => ({ id: t.id, nimi: t.nimi, c: t.varv, ls: bl.filter(l => l.geom.length && (thOf(l) || {}).id === t.id) })).concat([{ id: '', nimi: 'Tehnika määramata', c: GRAY, ls: bl.filter(l => l.geom.length && !thOf(l)) }]).map(r => ({ ...r, m: r.ls.reduce((x, l) => x + (l.pikkus || 0), 0), d: r.ls.filter(l => l.staatus === 'tehtud').reduce((x, l) => x + (l.pikkus || 0), 0) })).filter(r => r.m > 0);
+    const stk = stkRows.length ? `<div class="stk" role="group" aria-label="Tehnika osakaal kilomeetrites; täisvärv = tehtud">${stkRows.map(r => `<${r.id ? 'button type="button" data-th="' + r.id + '"' : 'div'} class="stk_s" style="flex:${r.m};--c:${E(r.c)}" title="${E(r.nimi)}: ${fmtM(r.m)}, tehtud ${fmtM(r.d)}"><i style="width:${Math.round(r.d / r.m * 100)}%"></i></${r.id ? 'button' : 'div'}>`).join('')}</div>` : '';
     const workOpen = el('t_work')?.open || S.mode !== 'vaata' || S.edit;
     const active = document.activeElement, focusId = active.closest('#tside, #t_work_area') && active.id, areaId = active.dataset.pc;
     el('t_area').textContent = a ? ' · ' + a.nimi : '';
@@ -420,14 +453,16 @@
       ${!D.piirkonnad.length ? `<p class="muted map-no-area">${ed ? 'Otsi ülal linn või vald, vali see kaardil ja vajuta „Vali piirkonnaks“.' : 'Piirkondi pole veel lisatud.'}</p>` : ''}`;
     el('t_work_area').innerHTML = `<details class="map-work" id="t_work"${workOpen ? ' open' : ''}><summary>Tööjaotus</summary>
       <label for="t_t">Tööliik</label><select id="t_t"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
-      <div class="seg"><span style="font-size:12px">Värv:</span><button data-v="tehnika" class="${S.varvi === 'tehnika' ? 'on' : ''}">tehnika</button><button data-v="auto" class="${S.varvi === 'auto' ? 'on' : ''}">auto</button><button data-v="staatus" class="${S.varvi === 'staatus' ? 'on' : ''}">tehtud</button></div>
+      <div class="seg"><span style="font-size:12px">Värv:</span>${[['tehnika', 'tehnika'], ['auto', 'auto'], ...(ed ? [['tootaja', 'töötaja']] : []), ['toolaad', 'tööliik'], ['staatus', 'tehtud']].map(([k, t]) => `<button data-v="${k}" class="${S.varvi === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div id="t_pan"></div>
-      <div class="map-th-head"><h3>Lõigud (${ls.length})</h3>${ls.length ? '<button type="button" id="t_csv" title="Laadi lõigud alla CSV-failina (Excel)">CSV</button>' : ''}</div>
+      <div class="map-th-head"><h3>Lõigud (${lsl.length}${S.warn ? ' / ' + ls.length : ''})</h3>${ls.length ? '<button type="button" id="t_csv" title="Laadi lõigud alla CSV-failina (Excel)">CSV</button>' : ''}</div>
       ${ls.length > 6 ? '<input type="search" id="t_q" placeholder="Otsi lõiku…" aria-label="Otsi lõiku" autocomplete="off">' : ''}
-      <div id="t_list">${ls.sort((x, y) => x.jrk - y.jrk).map(l => `<div class="li${l.staatus === 'tehtud' ? ' done' : ''}" data-l="${l.id}" data-s="${E((l.nimi + ' ' + (l.nr || '')).toLowerCase())}">${ed ? `<button type="button" class="li_c" data-lc="${l.id}" title="Muuda värvi (tehnikat)" aria-label="Muuda värvi"><span class="cw" style="background:${colorOf(l)}"></span></button>` : `<span class="cw" style="background:${colorOf(l)}"></span>`}<span style="flex:1"><b>${l.nr ? E(l.nr) : l.jrk}. ${E(l.nimi)}</b>${l.geom.length ? '' : ' <span title="Kaardil määramata – klõpsa ja seejärel kaardil tänaval">⚠</span>'}<small>${E((thOf(l) || {}).nimi || carName(carOf(l.autoId)))}${l.laius ? ' · ' + String(l.laius).replace('.', ',') + ' m' : ''}${l.pikkus ? ' · ' + l.pikkus + ' m' : ''}</small></span><input type="checkbox" class="t_done" data-l="${l.id}" ${l.staatus === 'tehtud' ? 'checked' : ''} ${(ed || D.roll.juht) ? '' : 'disabled'} title="Tehtud" aria-label="Tehtud">${ed ? `<button type="button" class="li_x" data-lx="${l.id}" title="Kustuta lõik" aria-label="Kustuta lõik">✕</button>` : ''}</div>`).join('') || '<p class="muted">Lõike pole.</p>'}</div>
+      ${chips}
+      <div id="t_list">${lsl.sort((x, y) => x.jrk - y.jrk).map(l => `<div class="li${l.staatus === 'tehtud' ? ' done' : ''}" data-l="${l.id}" data-s="${E((l.nimi + ' ' + (l.nr || '')).toLowerCase())}">${ed ? `<button type="button" class="li_c" data-lc="${l.id}" title="Muuda värvi (tehnikat)" aria-label="Muuda värvi"><span class="cw" style="background:${colorOf(l)}"></span></button>` : `<span class="cw" style="background:${colorOf(l)}"></span>`}<span style="flex:1"><b>${l.nr ? E(l.nr) : l.jrk}. ${E(l.nimi)}</b>${l.geom.length ? '' : ' <span title="Kaardil määramata – klõpsa ja seejärel kaardil tänaval">⚠</span>'}<small>${E((thOf(l) || {}).nimi || carName(carOf(l.autoId)))}${l.laius ? ' · ' + String(l.laius).replace('.', ',') + ' m' : ''}${l.pikkus ? ' · ' + l.pikkus + ' m' : ''}</small></span><input type="checkbox" class="t_done" data-l="${l.id}" ${l.staatus === 'tehtud' ? 'checked' : ''} ${(ed || D.roll.juht) ? '' : 'disabled'} title="Tehtud" aria-label="Tehtud">${ed ? `<button type="button" class="li_x" data-lx="${l.id}" title="Kustuta lõik" aria-label="Kustuta lõik">✕</button>` : ''}</div>`).join('') || '<p class="muted">Lõike pole.</p>'}</div>
     </details>
     <details class="map-work" id="t_tech"${el('t_tech') && !el('t_tech').open ? '' : ' open'}><summary>Tehnika <small>(${D.tehnika.length})</small></summary>
       <div class="map-th-head"><small>${S.mode === 'vali' && ed ? 'Klõpsa värvil = pintsel' : 'Klõpsa värvil = andmed'}</small>${ed ? '<button type="button" id="t_thm" title="Lisa, muuda või eemalda tehnikat">⚙ Halda tehnikat</button>' : ''}</div>
+      ${stk}
       ${D.tehnika.map(t => `<button class="lgb${(S.mode === 'vali' ? S.brush === t.id : S.thFilter === t.id) ? ' on' : ''}" data-th="${t.id}"${t.kirjeldus ? ` title="${E(t.kirjeldus)}"` : ''}><span class="cw" style="background:${E(t.varv)}"></span><b>${E(t.nimi)}</b><span>${cnt(t)}</span>${thWho(t) ? `<small class="lgw">${thWho(t)}</small>` : ''}</button>`).join('')}
       ${noTh ? `<div class="lgb" style="cursor:default"><span class="cw" style="background:#9ca3af"></span>Tehnika määramata<span>${noTh}</span></div>` : ''}
       ${S.thFilter ? '<button id="t_thall">Näita kõiki tehnikaid</button>' : ''}
@@ -485,6 +520,8 @@
     });
     if (el('t_thall')) el('t_thall').onclick = () => { S.thFilter = ''; refreshMap(); side(); };
     document.querySelectorAll('#t_list .li').forEach(r => r.onclick = e => { if (e.target.closest('.t_done, .li_c, .li_x')) return; focusLoik(r.dataset.l); });
+    document.querySelectorAll('#t_list .li').forEach(r => { r.onmouseenter = () => hlLoik(r.dataset.l, true, false); r.onmouseleave = () => hlLoik(r.dataset.l, false); });
+    document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { S.warn = S.warn === b.dataset.w ? '' : b.dataset.w; side(); });
     document.querySelectorAll('.li_c').forEach(b => b.onclick = e => { e.stopPropagation(); colorMenu(b, D.loigud.find(x => x.id === b.dataset.lc)); });
     document.querySelectorAll('.li_x').forEach(b => b.onclick = e => { e.stopPropagation(); delLoik(D.loigud.find(x => x.id === b.dataset.lx)); });
     if (el('t_q')) el('t_q').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#t_list .li').forEach(r => { r.hidden = !!q && !r.dataset.s.includes(q); }); };
@@ -535,7 +572,7 @@
         // eemaldamine järgmisse tsüklisse: Leaflet kasutab kaarti veel 'load' sündmuse lõpus
         setTimeout(() => {
           if (viewMap !== map || baseLayers !== layers || !map.hasLayer(layers.main)) return;
-          layers.layers.forEach(layer => layer.off());
+          layers.layers.forEach(layer => ['loading', 'tileload', 'tileerror', 'load'].forEach(ev => layer.off(ev)));
           map.removeLayer(layers.main);
           layers.backup.addTo(map).bringToBack();
           map.getPane('map-background').classList.add('base-quiet');
@@ -588,10 +625,11 @@
     nameLayer = L.layerGroup().addTo(map);
     zebraLayer = L.layerGroup().addTo(map);
     segLayer = L.layerGroup().addTo(map);
+    segLbl = L.layerGroup().addTo(map);
     selLayer = L.layerGroup().addTo(map);
     drawLayer = L.layerGroup().addTo(map);
-    map.on('zoomend', () => { if (S.mode !== 'vali') restyleRoads(); drawNames(); drawFeat(); drawZebra(); mapLayerHints(); });
-    map.on('moveend', drawNames);
+    map.on('zoomend', () => { refreshMap(); if (S.mode !== 'vali') restyleRoads(); drawNames(); drawFeat(); drawZebra(); mapLayerHints(); });
+    map.on('moveend', () => { drawNames(); drawSegLabels(); });
     map.on('click', e => { if (S.mode === 'joonista' && canEdit()) { S.draw.push([e.latlng.lat, e.latlng.lng]); drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide(); } });
     map.on('locationerror', () => X.toast('Asukohta ei saa määrata'));
   }
@@ -611,19 +649,46 @@
       try { await J('tehtud/' + l.id, { tehtud: l.staatus !== 'tehtud' }); map.closePopup(); await reload(); } catch (er) { X.toast(er.message); }
     });
   }
+  // Lõigu joone paksus sõltub suumist; tehtud lõik on õhem (värv = mõõde, joone kuju = staatus)
+  const segW = () => Math.max(3, Math.min(9, (map ? map.getZoom() : 14) - 8));
+  function hlLoik(id, on, scroll) {
+    const e = S.segPl.get(id);
+    if (e) { e.setStyle(on ? { weight: e._base.weight + 3, opacity: 1 } : e._base); if (on) e.bringToFront(); }
+    const r = document.querySelector(`#t_list .li[data-l="${id}"]`); if (r) { r.classList.toggle('hl', on); if (on && scroll) r.scrollIntoView({ block: 'nearest' }); }
+  }
+  function drawSegLabels() {
+    if (!segLbl) return; segLbl.clearLayers();
+    if (!map || S.mode === 'vali' || !S.lay.tood || map.getZoom() < 16) return;
+    const bnd = map.getBounds(), seen = new Set(); let n = 0;
+    for (const l of visible()) {
+      if (!l.geom.length) continue;
+      const gg = l.geom.reduce((a, g) => g.length > a.length ? g : a, l.geom[0]), p = gg[Math.floor(gg.length / 2)];
+      if (!bnd.contains(p)) continue;
+      const pt = map.latLngToContainerPoint(p), k = Math.round(pt.x / 34) + ':' + Math.round(pt.y / 20);
+      if (seen.has(k) || ++n > 150) continue; seen.add(k);
+      L.marker(p, { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: 'seg-lbl', html: `<b style="--c:${E(colorOf(l))}">${E(l.nr || l.jrk)}</b>`, iconSize: [0, 0] }) }).addTo(segLbl);
+    }
+  }
   function refreshMap(fit) {
     if (!map) return;
     const a = curArea(); if (a && fit) map.fitBounds([[a.bbox[0], a.bbox[1]], [a.bbox[2], a.bbox[3]]]);
-    totals(); segLayer.clearLayers(); const vali = S.mode === 'vali';
+    totals(); segLayer.clearLayers(); S.segPl = new Map(); const vali = S.mode === 'vali', w0 = segW();
     // „Tööjaotus“ kiht (päise rippmenüüs): värvitud lõigud; tänava valimisel on need alati nähtaval
-    for (const l of (S.lay.tood || vali) ? visible().filter(x => x.geom.length) : []) {
-      const done = l.staatus === 'tehtud';
-      const pl = L.polyline(l.geom, { color: colorOf(l), weight: 6, opacity: done ? 0.55 : 0.92, dashArray: done && S.varvi === 'auto' ? '2 8' : null, lineCap: 'round', interactive: !vali }).addTo(segLayer);
+    const list = (S.lay.tood || vali) ? visible().filter(x => x.geom.length) : [], wOf = l => l.staatus === 'tehtud' ? Math.max(2.5, w0 * .6) : w0;
+    for (const l of list) L.polyline(l.geom, { color: '#fff', weight: wOf(l) + 3, opacity: .85, lineCap: 'round', interactive: false }).addTo(segLayer);
+    for (const l of list) {
+      const done = l.staatus === 'tehtud', w = wOf(l), o = done ? 0.6 : 0.95;
+      const pl = L.polyline(l.geom, { color: colorOf(l), weight: w, opacity: o, lineCap: 'round', interactive: !vali }).addTo(segLayer);
+      pl._base = { weight: w, opacity: o }; S.segPl.set(l.id, pl);
+      if (done) L.polyline(l.geom, { color: '#fff', weight: Math.max(1, w * .3), opacity: .95, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(segLayer);
       if (!vali) {
         pl.bindTooltip(`${l.nr || l.jrk}. ${l.nimi}${(thOf(l) ? ' · ' + thOf(l).nimi : '')}${done ? ' ✔' : ''}`, { sticky: true });
         pl.on('click', ev => { L.DomEvent.stopPropagation(ev); openPopup(l, ev.latlng); });
+        pl.on('mouseover', () => hlLoik(l.id, true, true)); pl.on('mouseout', () => hlLoik(l.id, false));
       }
     }
+    drawSegLabels();
+    const lb = el('t_leg'); if (lb && !lb.hidden) legend(true, true);
   }
   async function focusLoik(id) {
     const l = D.loigud.find(x => x.id === id), viewMap = map;
