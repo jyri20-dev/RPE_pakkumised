@@ -647,3 +647,6 @@ body.stg-open{overflow:hidden}
 .stg-kk-sw input{width:20px;height:20px;flex:none;margin-top:2px}
 .stg-kk-sw span{display:flex;flex-direction:column;gap:2px}
 .stg-kk-sw small{color:#667;font-weight:400}
+
+/* värvitud lõigu nimi joone peal */
+.rn.lk{color:#111827;background:rgba(255,255,255,.82);padding:0 5px;border-radius:4px;text-shadow:none;box-shadow:0 0 0 1px rgba(0,0,0,.12)}

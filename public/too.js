@@ -779,12 +779,51 @@
       L.marker(p, { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: 'seg-lbl', html: `<b style="--c:${E(colorOf(l))}">${E(l.nr || l.jrk)}</b>`, iconSize: [0, 0] }) }).addTo(segLbl);
     }
   }
+  // Kaardil joonistatavad värvitud lõigud (tänava valimisel kõik piirkonna lõigud, muidu filtrite järgi)
+  function loikList() {
+    if (!map || !D) return [];
+    if (S.mode === 'vali') return D.loigud.filter(x => x.piirkondId === S.piirkond && x.geom.length && (!S.thFilter || (thOf(x) || {}).id === S.thFilter));
+    return S.lay.tood ? visible().filter(x => x.geom.length) : [];
+  }
+  // Värvitud tänava nimi jääb alati loetavaks: silt on joone peal (nimede paan on joonte kohal)
+  function loikNames(placed, named) {
+    if (map.getZoom() < 15) return;
+    const screen = map.getSize(), viewport = L.bounds([12, 12], [screen.x - 12, screen.y - 12]), font = map.getZoom() >= 17 ? 13 : 12;
+    const cands = [];
+    for (const l of loikList()) {
+      const nm = String(l.nimi || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+      if (!nm || /^Nimetu teelõik/i.test(nm)) continue;
+      let best = null;
+      for (const g of l.geom) {
+        if (g.length < 2) continue;
+        let a = map.latLngToContainerPoint(g[0]);
+        for (let i = 1; i < g.length; i++) {
+          const b = map.latLngToContainerPoint(g[i]), seg = L.LineUtil.clipSegment(a, b, viewport); a = b;
+          if (!seg) continue; const len = seg[0].distanceTo(seg[1]);
+          if (!best || len > best.len) best = { len, seg };
+        }
+      }
+      if (best && best.len >= Math.max(30, nm.length * font * .5)) cands.push({ l, nm, ...best });
+    }
+    cands.sort((x, y) => y.len - x.len);
+    for (const c of cands.slice(0, 80)) {
+      const [a, b] = c.seg, center = a.add(b).divideBy(2), angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const w2 = c.nm.length * font * .3 + 8, h2 = font / 2 + 6;
+      const dx = Math.abs(Math.cos(angle)) * w2 + Math.abs(Math.sin(angle)) * h2, dy = Math.abs(Math.sin(angle)) * w2 + Math.abs(Math.cos(angle)) * h2;
+      const box = [center.x - dx, center.y - dy, center.x + dx, center.y + dy];
+      if (placed.some(r => r[0] < box[2] && r[2] > box[0] && r[1] < box[3] && r[3] > box[1])) continue;
+      placed.push(box); named.add(norm(c.nm));
+      let deg = angle * 180 / Math.PI; if (deg > 90) deg -= 180; if (deg < -90) deg += 180;
+      L.marker(map.containerPointToLatLng(center), { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
+        html: `<span class="rn lk" style="font-size:${font}px;transform:translate(-50%,-50%) rotate(${deg.toFixed(1)}deg)">${E(c.nm)}</span>` }) }).addTo(nameLayer);
+    }
+  }
   function refreshMap(fit) {
     if (!map) return;
     const a = curArea(); if (a && fit) map.fitBounds([[a.bbox[0], a.bbox[1]], [a.bbox[2], a.bbox[3]]]);
     totals(); segLayer.clearLayers(); S.segPl = new Map(); const vali = S.mode === 'vali', w0 = segW();
     // „Tööjaotus“ kiht (päise rippmenüüs): värvitud lõigud; tänava valimisel on need alati nähtaval
-    const list = (S.lay.tood || vali) ? (vali ? D.loigud.filter(x => x.piirkondId === S.piirkond && x.geom.length && (!S.thFilter || (thOf(x) || {}).id === S.thFilter)) : visible().filter(x => x.geom.length)) : [], wOf = l => l.staatus === 'tehtud' ? Math.max(2.5, w0 * .6) : w0;
+    const list = loikList(), wOf = l => l.staatus === 'tehtud' ? Math.max(2.5, w0 * .6) : w0;
     for (const l of list) { const sel = S.pick.has(l.id); L.polyline(l.geom, { color: sel ? '#0ea5e9' : '#fff', weight: wOf(l) + (sel ? 7 : 3), opacity: sel ? .9 : .85, lineCap: 'round', interactive: false }).addTo(segLayer); }
     for (const l of list) {
       const done = l.staatus === 'tehtud', w = wOf(l), o = done ? 0.6 : 0.95;
@@ -797,7 +836,7 @@
         pl.on('mouseover', () => hlLoik(l.id, true, true)); pl.on('mouseout', () => hlLoik(l.id, false));
       }
     }
-    drawSegLabels(); selLayer.eachLayer(x => x.bringToFront && x.bringToFront());
+    drawSegLabels(); drawNames(); selLayer.eachLayer(x => x.bringToFront && x.bringToFront());
     const lb = el('t_leg'); if (lb && !lb.hidden) legend(true, true);
   }
   async function focusLoik(id) {
@@ -877,12 +916,15 @@
   function drawNames() {
     if (!nameLayer) return;
     nameLayer.clearLayers();
-    if (!map || !S.teed || map.getZoom() < 15 || !(S.lay.sõidu || S.mode === 'vali')) return;
+    if (!map) return;
+    const placed = [], named = new Set();
+    loikNames(placed, named);
+    if (!S.teed || map.getZoom() < 15 || !(S.lay.sõidu || S.mode === 'vali')) return;
     const bounds = map.getBounds(), byName = new Map(), screen = map.getSize();
     const viewport = L.bounds([12, 12], [screen.x - 12, screen.y - 12]);
-    const font = map.getZoom() >= 17 ? 12 : 11, placed = [];
+    const font = map.getZoom() >= 17 ? 12 : 11;
     for (const w of S.teed.teed) {
-      if (!w.n || SIDEW.has(w.h) || w.k === 'crossing' || !bounds.intersects(L.latLngBounds(w.g))) continue;
+      if (!w.n || SIDEW.has(w.h) || w.k === 'crossing' || named.has(norm(w.n)) || !bounds.intersects(L.latLngBounds(w.g))) continue;
       let start = map.latLngToContainerPoint(w.g[0]);
       for (let i = 1; i < w.g.length; i++) {
         const end = map.latLngToContainerPoint(w.g[i]);
