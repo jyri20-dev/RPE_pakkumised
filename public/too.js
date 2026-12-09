@@ -94,7 +94,7 @@
   const curArea = () => D.piirkonnad.find(p => p.id === S.piirkond);
   const inArea = () => D.loigud.filter(l => l.piirkondId === S.piirkond && (!S.toolaad || l.toolaadId === S.toolaad));
   // pintslirežiimis (Vali tänav) on kõik värvitud lõigud alati nähtavad, tehnikafilter kehtib ainult vaatamisel
-  const base = () => inArea().filter(l => !S.thFilter || S.mode === 'vali' || (thOf(l) || {}).id === S.thFilter);
+  const base = () => inArea().filter(l => !S.thFilter || (thOf(l) || {}).id === S.thFilter);
   const visible = () => base().filter(l => !S.ootel || S.mode === 'vali' || l.staatus !== 'tehtud');
   const defaultTool = () => S.toolaad || (D.toolaadid.find(t => /kergliiklus/.test(t.nimi)) || D.toolaadid[0] || {}).id;
 
@@ -503,8 +503,8 @@
       </section>
     </details>
     <details class="map-work" id="t_tech"${el('t_tech') && !el('t_tech').open ? '' : ' open'}><summary><span class="mt-ic" aria-hidden="true">🎨</span><span class="mt-t">Tehnika</span><small class="mt-n">${D.tehnika.length}</small></summary>
-      <div class="map-th-head"><small>${S.mode === 'vali' && ed ? 'Klõpsa värvil = pintsel' : 'Klõpsa värvil = andmed'}</small></div>
-      ${D.tehnika.map(t => `<button class="lgb${(S.mode === 'vali' ? S.brush === t.id : S.thFilter === t.id) ? ' on' : ''}" data-th="${t.id}"${t.kirjeldus ? ` title="${E(t.kirjeldus)}"` : ''}><span class="cw" style="background:${E(t.varv)}"></span><b>${E(t.nimi)}</b><span>${cnt(t)}</span>${thWho(t) ? `<small class="lgw">${thWho(t)}</small>` : ''}</button>`).join('')}
+      <div class="map-th-head"><small>Klõpsa värvil = näita kaardil ainult seda${ed ? ' · 🖌 = pintsel' : ''}</small></div>
+      ${D.tehnika.map(t => `<div class="lgr${S.thFilter === t.id ? ' on' : ''}"><button type="button" class="lgb${S.thFilter === t.id ? ' on' : ''}" data-th="${t.id}" aria-pressed="${S.thFilter === t.id}" title="${E(S.thFilter === t.id ? 'Klõpsa, et näidata kõiki tehnikaid' : 'Klõpsa, et näidata kaardil ainult seda')}${t.kirjeldus ? ' – ' + E(t.kirjeldus) : ''}"><span class="cw" style="background:${E(t.varv)}"></span><b>${E(t.nimi)}</b><span>${cnt(t)}</span>${thWho(t) ? `<small class="lgw">${thWho(t)}</small>` : ''}</button><span class="lgr-a"><button type="button" class="lgr-i" data-thi="${t.id}" title="Andmed ja lõigud" aria-label="Andmed: ${E(t.nimi)}">ⓘ</button>${ed ? `<button type="button" class="lgr-b${S.brush === t.id ? ' on' : ''}" data-thb="${t.id}" aria-pressed="${S.brush === t.id}" title="Kasuta pintslina (värvi tänavaid selle tehnikaga)" aria-label="Pintsel: ${E(t.nimi)}">🖌</button>` : ''}</span></div>`).join('')}
       ${noTh ? `<div class="lgb" style="cursor:default"><span class="cw" style="background:#9ca3af"></span>Tehnika määramata<span>${noTh}</span></div>` : ''}
       ${S.thFilter ? '<button id="t_thall">Näita kõiki tehnikaid</button>' : ''}
     </details>${signsHtml()}`;
@@ -582,10 +582,17 @@
     if (el('t_undo')) el('t_undo').onclick = undo;
     if (el('t_fin')) el('t_fin').onclick = async () => { const n = visible().filter(l => l.geom.length).length; await setMode('vaata'); X.toast(`Salvestatud – kaardil ${n} lõiku`); };
     document.querySelectorAll('#t_chips [data-pc]').forEach(b => b.onclick = () => { S.piirkond = b.dataset.pc; S.teed = null; S.kihid = null; S.sel = null; S.edit = null; wayCache.clear(); roadsLayer.clearLayers(); refreshMap(true); side(); applyLayers(); weather(); });
+    // Klõps tehnika värvil: näita kaardil ainult seda (uus klõps samal värvil näitab taas kõiki) – igas režiimis
     document.querySelectorAll('#t_work_area [data-th]').forEach(b => b.onclick = () => {
-      // Vali tänav: klõps tehnika värvil valib pintslivärvi (ei peida muid värvitud tänavaid)
-      if (S.mode === 'vali' && canEdit()) { S.brush = b.dataset.th; el('t_pan').innerHTML = editorHtml(); bindSide(); side(); return; }
-      thDialog(b.dataset.th);
+      S.thFilter = S.thFilter === b.dataset.th ? '' : b.dataset.th;
+      refreshMap(); side();
+    });
+    document.querySelectorAll('#t_work_area [data-thi]').forEach(b => b.onclick = () => thDialog(b.dataset.thi));
+    document.querySelectorAll('#t_work_area [data-thb]').forEach(b => b.onclick = async () => {
+      if (!canEdit()) return;
+      S.brush = b.dataset.thb;
+      if (S.mode !== 'vali') await setMode('vali'); else { el('t_pan').innerHTML = editorHtml(); bindSide(); side(); }
+      X.toast('Pintsel: ' + ((D.tehnika.find(t => t.id === S.brush) || {}).nimi || ''));
     });
     if (el('t_thall')) el('t_thall').onclick = () => { S.thFilter = ''; refreshMap(); side(); };
     document.querySelectorAll('#t_list .li').forEach(r => r.onclick = e => { if (e.target.closest('.t_done, .li_d, .li_c, .li_x, .li_p')) return; if (S.pickMode && canEdit()) { togglePick(r.dataset.l); return; } focusLoik(r.dataset.l); });
