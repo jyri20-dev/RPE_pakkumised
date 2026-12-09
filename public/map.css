@@ -616,3 +616,29 @@ body.stg-open{overflow:hidden}
 .map-tools .box.draw input{width:100%;box-sizing:border-box;border-radius:10px}
 .map-tools .box.draw label{margin-top:8px}
 .map-tools .box.draw button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Värvimise plokk (Tööjaotuse esimene osa) */
+.map-tools .pt{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--or2);border-radius:14px;background:linear-gradient(180deg,#fffaf0,#fff);margin:6px 0 10px}
+.map-tools .pt-s{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.92em;margin-top:2px}
+.map-tools .pt-s small{font-weight:400;color:var(--mut,#667)}
+.map-tools .pt-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--or,#f59e0b);color:#fff;font-size:.8em;flex:none}
+.map-tools .pt-pal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.map-tools .pt-c{display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 10px;border-radius:10px;border:2px solid #e5e7eb;background:#fff;text-align:left;cursor:pointer;font-weight:600}
+.map-tools .pt-c i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-style:normal;font-size:.85em}
+.map-tools .pt-c span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-tools .pt-c.on{border-color:#111827;box-shadow:0 0 0 3px rgba(245,158,11,.35);background:#fffbeb}
+.map-tools .pt-auto i{background:#f3f4f6}
+.map-tools .pt select{width:100%;min-height:40px;border-radius:10px}
+.map-tools .pt-tg{font-size:.88em;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:6px 8px}
+.map-tools .pt-ms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.map-tools .pt-m{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;border-radius:10px;border:2px solid #e5e7eb;background:#fff;cursor:pointer;line-height:1.2}
+.map-tools .pt-m small{font-size:.72em;color:#667}
+.map-tools .pt-m.on{background:var(--or,#f59e0b);border-color:var(--or,#f59e0b);color:#fff}.map-tools .pt-m.on small{color:#fff}
+.map-tools .pt-hint{font-size:.86em;color:#445}
+.map-tools .link{background:none;border:0;padding:0;color:#b45309;text-decoration:underline;cursor:pointer;font:inherit}
+
+.map-tools .pt-pal{grid-template-columns:1fr}
+.map-tools .pt-c span{white-space:normal;overflow:visible}
+.map-tools .pt-note{color:#667;font-size:.8em;line-height:1.3}
+.map-tools .pt-m{flex-direction:row;justify-content:center;flex-wrap:wrap;gap:4px;padding:8px 2px;font-size:.84em}
+.map-tools .pt-m b{font-weight:600}
