@@ -184,6 +184,8 @@
     };
     set(preference === null ? compact.matches : preference === '1');
   }
+  // Liiklusmärkide osa (külgriba sektsioon, kaardikiht, märkide joonistus) on vaikimisi peidus; lüliti: Seaded → Kaart
+  const signsOn = () => { try { return localStorage.getItem('rpe_kaart_margid') === '1'; } catch (e) { return false; } };
   const LAYERS = [
     { k: 'tood', t: 'Tööjaotus', c: '#16a34a', ic: 'line' },
     { k: 'margid', t: 'Liiklusmärgid', c: '#d52b1e', mk: 'sg', mark: '' },
@@ -218,7 +220,7 @@
       }).join('');
       const menu = (k, label, body, cls = '') => `<section class="map-layer-tools map-dd ${cls}"><h2><button type="button" id="${k}_b" class="ddb" aria-controls="${k}_p" aria-expanded="false" aria-haspopup="true">${label}</button></h2><div id="${k}_p" class="ddpanel" hidden>${body}</div></section>`;
       host.innerHTML = menu('dd', 'Kaardikihid <span class="ddn" id="dd_n"></span>', `
-          <div class="map-layer-list">${LAYERS.map(l => `<label class="ddr">
+          <div class="map-layer-list">${LAYERS.filter(l => l.k !== 'margid' || signsOn()).map(l => `<label class="ddr">
             <input type="checkbox" data-ly="${l.k}"><span class="map-layer-symbol">${layerSymbol(l)}</span>
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
           </label>`).join('')}</div>
@@ -421,7 +423,7 @@
   }
   function legend(show, silent, trigger) {
     const b = el('t_leg'); if (!b) return;
-    const rows = LAYERS.filter(l => S.lay[l.k]);
+    const rows = LAYERS.filter(l => S.lay[l.k] && (l.k !== 'margid' || signsOn()));
     const old = !b.hidden, focusWasInside = b.contains(document.activeElement);
     const visible = (show === undefined ? !old : show) && rows.length > 0;
     if (trigger) legendTrigger = trigger;
@@ -508,7 +510,7 @@
       ${D.tehnika.map(t => `<div class="lgr${S.thFilter === t.id ? ' on' : ''}"><button type="button" class="lgb${S.thFilter === t.id ? ' on' : ''}" data-th="${t.id}" aria-pressed="${S.thFilter === t.id}" title="${E(S.thFilter === t.id ? 'Klõpsa, et näidata kõiki tehnikaid' : 'Klõpsa, et näidata kaardil ainult seda')}${t.kirjeldus ? ' – ' + E(t.kirjeldus) : ''}"><span class="cw" style="background:${E(t.varv)}"></span><b>${E(t.nimi)}</b><span>${cnt(t)}</span>${thWho(t) ? `<small class="lgw">${thWho(t)}</small>` : ''}</button><span class="lgr-a"><button type="button" class="lgr-i" data-thi="${t.id}" title="Andmed ja lõigud" aria-label="Andmed: ${E(t.nimi)}">ⓘ</button>${ed ? `<button type="button" class="lgr-b${S.brush === t.id ? ' on' : ''}" data-thb="${t.id}" aria-pressed="${S.brush === t.id}" title="Kasuta pintslina (värvi tänavaid selle tehnikaga)" aria-label="Pintsel: ${E(t.nimi)}">🖌</button>` : ''}</span></div>`).join('')}
       ${noTh ? `<div class="lgb" style="cursor:default"><span class="cw" style="background:#9ca3af"></span>Tehnika määramata<span>${noTh}</span></div>` : ''}
       ${S.thFilter ? '<button id="t_thall">Näita kõiki tehnikaid</button>' : ''}
-    </details>${signsHtml()}`;
+    </details>${signsOn() ? signsHtml() : ''}`;
     el('t_pan').innerHTML = editorHtml();
     bindSide(); bindSigns(); myCard(); exportMenu(); saveView();
     if (focusId) el(focusId)?.focus();
@@ -1053,6 +1055,7 @@
     const fn = { applyLayers, refreshMap, side, loadTeed, setBase, switchBase, diag, drawSigns };
     return {
       D: () => D, S, J, X, E, el, reload, canEdit, curArea, fn, toast: m => X.toast(m),
+      signs: { on: signsOn, set: v => { try { localStorage.setItem('rpe_kaart_margid', v ? '1' : '0'); } catch (e) { /* privaatrežiim */ } if (!v) { S.place = null; } if (map) { drawSigns(); bar(); refreshMap(); } side(); } },
       // piirkonna valimine (nagu külgriba nupp): lähtestab tänavad ja kihid ning laeb andmed uuesti
       selectArea: async id => { S.piirkond = id; S.teed = null; S.kihid = null; S.sel = null; S.edit = null; wayCache.clear(); if (roadsLayer) roadsLayer.clearLayers(); await reload(); if (map) refreshMap(true); weather(); applyLayers(); },
       // kaardi praegune kaader (piirkonna kaadri salvestamiseks)
@@ -1070,7 +1073,7 @@
   async function mkCatalog() { if (!S.mk) S.mk = await J('margid'); return S.mk; }
   function drawSigns() {
     if (!mkLayer) return; mkLayer.clearLayers();
-    if (!S.lay.margid || !map) return;
+    if (!S.lay.margid || !map || !signsOn()) return;
     const z = map.getZoom(), size = z >= 18 ? 54 : z >= 17 ? 44 : z >= 16 ? 36 : z >= 15 ? 28 : 22, ed = canEdit();
     for (const m of areaSigns()) {
       const i = mkInfo(m.nr), unit = mkUnit(i);

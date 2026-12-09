@@ -321,9 +321,12 @@
             ${k.reg ? `<a class="stg-kk-lnk" href="${E(k.reg)}" target="_blank" rel="noopener noreferrer">Hangi võti ↗<span style="position:absolute;left:-9999px"> (avaneb uues aknas)</span></a>` : ''}</div>
           </section>`;
         }).join('') || '<p class="stg-empty">API võtmeid pole vaja seadistada.</p>'}</div>
+        ${ctx.signs ? `<div class="stg-kk-sh"><span class="n" aria-hidden="true">3</span><div><h3 id="kk_h3">Liiklusmärgid kaardil</h3><p>Märkide lisamine ja märgiloend on vaikimisi peidus.</p></div></div>
+        <label class="stg-kk-sw" for="kk_mk"><input type="checkbox" id="kk_mk"${ctx.signs.on() ? ' checked' : ''}><span><b>Näita liiklusmärkide osa</b><small>Lisab külgribale sektsiooni „Liiklusmärgid“ ja kaardikihtide nimekirja märkide kihi. Lüliti kehtib selles brauseris ja rakendub kohe.</small></span></label>` : ''}
         <div class="stg-kk-bar"><span class="stg-kk-msg" id="kk_msg" role="status" aria-live="polite"></span><button type="button" class="stg-kk-b" id="kk_rst" hidden>Tühista muudatused</button><button type="button" class="stg-kk-b pri" id="kk_save" disabled>Salvesta</button></div>`;
 
       const q = s => box.querySelector(s), qa = s => [...box.querySelectorAll(s)];
+      const mkCb = box.querySelector('#kk_mk'); if (mkCb) mkCb.onchange = () => { ctx.signs.set(mkCb.checked); ctx.toast(mkCb.checked ? 'Liiklusmärgid on külgribal tagasi' : 'Liiklusmärgid peidetud'); };
       function problem() {
         const b = baseBy(st.taust); if (!b) return 'Vali taustakaart.';
         if (b.oma && !URL_RE.test(st.url.trim())) return 'Sisesta oma kaardiserveri URL (https://…/{z}/{x}/{y}).';
