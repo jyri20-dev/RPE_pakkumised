@@ -181,6 +181,9 @@ const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, sm
 // ---------- tööportaal: tööjaotus kaardil (lib/too.js) ----------
 const { makeToo } = require('./lib/too');
 const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON });
+const kam = require('./lib/kaamerad').makeKaamerad({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, appUrl,
+  areas: () => too.load().piirkonnad || [],
+  aiCfg: () => { const st = readJSON(SETTINGS_FILE, {}); return st.ai_key && st.ai_on ? { key: st.ai_key, model: st.ai_model } : null; } });
 
 // ---------- http ----------
 function send(res, code, body, type) {
@@ -308,6 +311,11 @@ async function api(req, res, parts) {
   if (P0 === 'logi' && !can('logi')) return noRight();
   if (P0 === 'too') {
     try {
+      if (parts[1] === 'kaamerad') {
+        const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
+        if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
+        return await kam.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: rg });
+      }
       return await too.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, users: () => users.list(),
         rights: { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') } });
     } catch (e) {
@@ -1133,6 +1141,7 @@ if (PORTAAL_PORT && PORTAAL_PORT !== PORT && PORTAAL_PORT >= 1024 && PORTAAL_POR
   ps.listen(PORTAAL_PORT, () => console.log(`Klientide portaal (ainult portaal): http://0.0.0.0:${PORTAAL_PORT}/portaal/`));
 }
 // Ajutiste allalaadimiste koristus (vanemad kui seadetes N päeva): käivitusel ja igal ööl
+kam.job(auto.scheduler, () => appUrl(null, false));
 auto.scheduler.add({ name: 'allalaadimised', daily: () => '03:41', catchUpH: 23, run: () => lingid.cleanup() });
 setTimeout(() => { try { const r = lingid.cleanup(); if (r.kustutatud) console.log(new Date().toISOString(), `Allalaadimised: kustutati ${r.kustutatud} vana töökausta`); } catch (e) { console.error('Allalaadimiste koristus:', e.message); } }, 6000).unref();
 if (process.env.RPE_AJASTAJA_MS !== '0') auto.start(+process.env.RPE_AJASTAJA_MS || 30000); // taustatööd: e-posti päringud, meeldetuletused, varukoopia, uuenduste kontroll (0 = väljas, testides)

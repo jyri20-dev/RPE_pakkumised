@@ -69,6 +69,7 @@
   function destroy() {
     viewGeneration++; unmountHeaderBtn();
     if (map) map.remove();
+    if (root.RPETOO_KAM) root.RPETOO_KAM.destroy();
     map = segLbl = featLayer = roadsLayer = nameLayer = zebraLayer = mkLayer = segLayer = selLayer = drawLayer = katLayer = null;
     S.kihid = S.teed = S.sel = S.edit = S.undo = null;
     S.draw = []; S.target = ''; S.mode = 'vaata'; S.layers = new Map(); S.prev = []; wayCache.clear();
@@ -160,7 +161,7 @@
       </aside>
       <div class="map-stage">
         <div id="tmap" role="region" aria-label="Piirkonna kaart"></div>
-        <div id="t_wx"></div><section id="t_my" aria-label="Minu lõigud" hidden></section><section id="t_pl" role="status" hidden></section><section id="t_leg" aria-labelledby="t_leg_title" hidden></section><div id="t_cand"></div>
+        <div id="t_wx"></div><section id="t_cam" aria-label="Kaamerad" hidden></section><section id="t_my" aria-label="Minu lõigud" hidden></section><section id="t_pl" role="status" hidden></section><section id="t_leg" aria-labelledby="t_leg_title" hidden></section><div id="t_cand"></div>
       </div>
     </div>`;
     side(); bar(); weather(); foldInit();
@@ -446,8 +447,10 @@
   }
   // Legend avaneb paremal üleval ilmakaardi alla (seal, kus ilmakaart on), mitte nurka alla
   function placeLegend() {
+    const cm = el('t_cam'), w0 = el('t_wx'), wb = w0 && w0.offsetHeight ? w0.offsetTop + w0.offsetHeight + 8 : 12;
+    if (cm && !cm.hidden) cm.style.top = wb + 'px';
     const b = el('t_leg'); if (!b || b.hidden) return;
-    const w = el('t_wx'), top = w && w.offsetHeight ? w.offsetTop + w.offsetHeight + 8 : 12;
+    const top = cm && !cm.hidden && cm.offsetHeight ? cm.offsetTop + cm.offsetHeight + 8 : wb;
     b.style.top = top + 'px'; b.style.bottom = 'auto'; b.style.maxHeight = 'calc(100% - ' + (top + 44) + 'px)';
   }
   function totals() {
@@ -456,7 +459,9 @@
     t.innerHTML = placed.length ? `<span class="pg" title="Tehtud kilomeetrid kaardile märgitud lõikudest"><span class="pg_bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span><b>${pct} %</b></span> <span class="pg_t" title="Tehtud / kokku: ${fmtM(dm)} / ${fmtM(m)}, ${dl.length} / ${placed.length} lõiku">${(dm / 1000).toFixed(1).replace('.', ',')} / ${(m / 1000).toFixed(1).replace('.', ',')} km</span> <button type="button" class="pg_f${S.ootel ? ' on' : ''}" data-pg>${S.ootel ? 'Näita kõiki' : 'Ainult ootel'}</button>` : `Kaardil lõike veel pole${base().length ? ` (${base().length} nimekirjas)` : ''}`;
     const f = t.querySelector('[data-pg]'); if (f) f.onclick = () => { S.ootel = !S.ootel; refreshMap(); side(); };
   }
+  const kamApi = () => ({ map: () => map, area: curArea, J, E, canEdit, toast: m => X.toast(m), place: () => placeLegend() });
   async function weather() {
+    if (root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
     const a = curArea(), w = el('t_wx'); if (!w) return; if (!a) { w.innerHTML = ''; return; }
     const foot = '<div class="wxf"><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
       const button = el('wx_help');
@@ -733,6 +738,7 @@
     segLbl = L.layerGroup().addTo(map);
     selLayer = L.layerGroup().addTo(map);
     drawLayer = L.layerGroup().addTo(map);
+    if (root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
     map.on('zoomend', () => { drawSigns(); refreshMap(); restyleRoads(); drawNames(); drawFeat(); drawZebra(); mapLayerHints(); });
     map.on('moveend', () => { drawNames(); drawSegLabels(); });
     // Vali tänav: hiirega liikudes esile tõstetakse lähim tänav (sama, mille klõps värvib)
@@ -1156,6 +1162,7 @@
       // kaardi praegune kaader (piirkonna kaadri salvestamiseks)
       mapView: () => { if (!map) return null; const b = map.getBounds(); return { bbox: [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()], zoom: map.getZoom() }; },
       // kui andmed (tehnika, autod, piirkonnad…) muutusid: laeb andmed uuesti ja värskendab kaardi ning külgriba
+      kam: { reload: async () => { if (root.RPETOO_KAM) { if (!root.RPETOO_KAM.ready()) root.RPETOO_KAM.sync(kamApi()); await root.RPETOO_KAM.reload(); } }, count: () => { const d = root.RPETOO_KAM && root.RPETOO_KAM.data(); return d ? d.kaamerad.length : ''; } },
       changed: async () => { await reload(); if (map) refreshMap(); window.RPETOO_SHELL && window.RPETOO_SHELL.refreshNav(); }
     };
   }
