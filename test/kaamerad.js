@@ -89,6 +89,8 @@ const call = async (method, parts, body, rights = { muuda: true }) => { let out;
   const n1 = sent.length; aiOut = { tee: 'jaine', lumi_sajab: true, nahtavus: 'halb', kommentaar: 'Tuisk.' };
   tick(2); await K.kontrolli({}); assert.ok(sent.length > n1); assert.ok(sent.slice(n1).some(m => /Tee olud halvenesid – Keskväljak/.test(m.subject)));
   assert.ok(sent.slice(n1).some(m => /nähtavus/i.test(m.subject)));
+  { const L = (await call('GET', ['kaamerad'], null, { kaik: true })).b, o = L.kaamerad.find(x => x.id === c1.id).olek;
+    assert.strictEqual(o.ai.tee, 'jäine / libe'); assert.strictEqual(o.ai.lumi, true); assert.ok(o.hoiatus.includes('lumi')); assert.strictEqual(L.seire.ai, true); assert.strictEqual(L.hoiatused, undefined); }
   // test-kiri ja kustutamine
   assert.strictEqual((await call('POST', ['kaamerad', 'test'], {})).code, 200);
   assert.strictEqual((await call('DELETE', ['kaamerad', c1.id])).code, 200); assert.strictEqual((await call('DELETE', ['kaamerad', c1.id])).code, 404);

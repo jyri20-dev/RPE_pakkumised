@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const REG = root.RPETOO_SETTINGS = root.RPETOO_SETTINGS || {};
-  const GROUPS = [['Haldus', ['toolaadid', 'tehnika', 'autod', 'piirkonnad', 'kaamerad']], ['Seaded', ['kaart', 'diag', 'ajalugu']]];
+  const GROUPS = [['Haldus', ['toolaadid', 'tehnika', 'autod', 'piirkonnad', 'kaamerad']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let host = null, cur = '', ctxG = null, prevFocus = null;
 

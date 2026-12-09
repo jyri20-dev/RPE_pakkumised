@@ -19,11 +19,8 @@
   function injectCss() { if (document.getElementById('stg-css-kaamerad')) return; const s = document.createElement('style'); s.id = 'stg-css-kaamerad'; s.textContent = CSS; document.head.appendChild(s); }
   const fmt = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}.${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
 
-  (window.RPETOO_SETTINGS = window.RPETOO_SETTINGS || {}).kaamerad = {
-    title: 'Kaamerad ja hoiatused', icon: '📷',
-    desc: 'Avalikud teekaamerad ja oma kaamerad kaardil ning automaatsed e-posti hoiatused lume, libeduse ja teeolude halvenemise kohta.',
-    count: ctx => { try { return ctx.kam.count(); } catch (e) { return ''; } },
-    async render(box, ctx) {
+  const make = mode => async function (box, ctx) {
+      const K = mode === 'k', T = mode === 't';
       injectCss(); const E = ctx.E, ed = ctx.canEdit(), dis = ed ? '' : ' disabled';
       box.innerHTML = '<p class="stg-note">Laen…</p>';
       let r; try { r = await ctx.J('kaamerad'); } catch (e) { box.innerHTML = `<p class="stg-empty">${E(e && e.message || String(e))}</p>`; return; }
@@ -32,8 +29,12 @@
       const done = async fn => { try { await fn(); await ctx.kam.reload(); ctx.rerender(); } catch (e) { ctx.toast(e && e.message || String(e)); } };
       const ck = (k, t, h) => `<label><input type="checkbox" data-r="${k}"${H[k] ? ' checked' : ''}${dis}><span>${t}${h ? `<br><small>${h}</small>` : ''}</span></label>`;
       const ilm = Object.values(seis.ilm || {});
+      const nowCard = `<section class="stg-card" aria-label="Praegune seis"><h3 class="stg-h">Praegune seis</h3>
+  ${ilm.length ? `<ul class="stg-km-hist">${ilm.map(i => `<li><b>${E(i.nimi)}</b><span>õhk ${E(i.temp)} °C · sadu ${E(i.sadu)} mm · lumi ${E(i.lumi)} cm/h · tuul ${E(i.tuul)} m/s</span></li>`).join('')}</ul>` : '<p class="stg-note">Ilma andmeid pole veel – vajuta „Kontrolli kohe“.</p>'}
+  ${cams.filter(c => c.olek && c.olek.ai).length ? `<h4 class="stg-h">Tehisaru kaamerapiltidel nägi</h4><ul class="stg-km-hist">${cams.filter(c => c.olek && c.olek.ai).slice(0, 12).map(c => { const a = c.olek.ai; return `<li><b>${E(c.nimi)}</b><span>${a.lumi ? '❄ lumi sajab · ' : ''}tee ${E(a.tee || 'ei tea')}${a.nahtavus ? ' · nähtavus ' + E(a.nahtavus) : ''}${a.kommentaar ? ' – ' + E(a.kommentaar) : ''}</span><time>${E(fmt(a.aeg))}</time></li>`; }).join('')}</ul>` : ''}
+  <p class="stg-note">Kaamera pildi all näitab väike rida viimast olekut (⚠ hoiatus, ❄ lumi, tee seis).</p></section>`;
       box.innerHTML = `
-<section class="stg-card" aria-label="Transpordiameti teekaamerad">
+${K ? `<section class="stg-card" aria-label="Transpordiameti teekaamerad">
   <h3 class="stg-h">Transpordiameti teekaamerad (TarkTee)</h3>
   <p class="stg-note">Avalikud riigimaanteede kaamerad koos teeilmajaama teeseisuga. Vali piirkond – impordin kõik kaamerad selle piirkonna kaardikaadris. Pilt uueneb umbes iga 5–10 minuti järel.</p>
   <div class="stg-km-act" style="margin-top:8px"><select id="km_ia" aria-label="Piirkond"${dis}>${aOpts(ctx.curArea && ctx.curArea() && ctx.curArea().id)}</select><button type="button" class="pri" id="km_imp"${dis}>Impordi teekaamerad</button></div>
@@ -52,6 +53,8 @@
   ${cams.length > 8 ? '<label class="stg-field" style="max-width:320px;margin-bottom:8px"><span>Otsi</span><input id="km_q" type="search" placeholder="nimi…"></label>' : ''}
   <div id="km_list"></div>
 </section>
+<p class="stg-note">Teavitused (lumi, libedus, teeolud): vaata jaotist „Teavitused“.</p>` : ''}
+${T ? `${nowCard}
 <section class="stg-card" aria-label="E-posti hoiatused">
   <h3 class="stg-h">E-posti hoiatused</h3>
   ${r.smtpOk ? '' : '<div class="stg-km-warn">E-posti server pole seadistatud – kirju ei saa saata. Seadista see: Seaded → E-post.</div>'}
@@ -75,8 +78,9 @@
   <div class="stg-km-res" id="km_cres" hidden></div>
   <p class="stg-note" style="margin-top:8px">${seis.viimane ? 'Viimane kontroll: ' + E(fmt(seis.viimane)) + ' · aktiivseid hoiatusi: ' + (seis.aktiivsed || 0) : 'Kontrolli pole veel tehtud.'}${ilm.length ? ' · ilm: ' + ilm.map(i => `${E(i.nimi)} ${i.temp} °C`).join(', ') : ''}</p>
   ${r.ajalugu && r.ajalugu.length ? `<h4 class="stg-h">Viimased hoiatused</h4><ul class="stg-km-hist">${r.ajalugu.map(h => `<li><time>${E(fmt(h.aeg))}</time><b>${E(h.pealkiri)}</b><span>${h.saadetud ? 'saadetud ' + h.saadetud + ' aadressile' : E(h.markus || 'ei saadetud')}${h.viga && h.viga.length ? ' · viga: ' + E(h.viga[0]) : ''}</span></li>`).join('')}</ul>` : ''}
-</section>`;
+</section>` : ''}`;
 
+      if (K) {
       // nimekiri (kuni 40 vastet korraga)
       const listBox = box.querySelector('#km_list');
       const drawList = () => {
@@ -103,6 +107,8 @@
         done(async () => { await ctx.J('kaamerad', { nimi: v('km_n'), lat: v('km_la'), lon: v('km_lo'), url: v('km_u'), piirkondId: v('km_a') }); ctx.toast('Kaamera lisatud'); });
       };
 
+      }
+      if (T) {
       // hoiatused
       const collect = () => { const o = { saajad: box.querySelector('#km_sj').value, tuulMs: box.querySelector('#km_tw').value, lumiCm: box.querySelector('#km_lc').value, intervall: box.querySelector('#km_iv').value, vaikus: box.querySelector('#km_vk').value }; box.querySelectorAll('[data-r]').forEach(c => { o[c.dataset.r] = c.checked; }); return o; };
       const save = async () => { await ctx.J('kaamerad/seaded', collect()); };
@@ -114,6 +120,9 @@
           const rows = o.tulemus.map(t => t.hoiatus ? `⚠ ${t.hoiatus}${t.vaikusel ? ' (vaikuse aeg)' : ''}` : t.viga ? `${t.kaamera || t.piirkond}: ${t.viga}` : t.kaamera ? `${t.kaamera}: tee ${t.tee == null ? 'teadmata' : t.tee}` : '').filter(Boolean);
           res.innerHTML = rows.length ? rows.slice(0, 40).map(x => ctx.E(x)).join('<br>') : 'Praegu pole midagi, millest hoiatada.'; } catch (e) { res.textContent = e && e.message || String(e); }
       };
-    }
+      }
   };
+  const R = (window.RPETOO_SETTINGS = window.RPETOO_SETTINGS || {});
+  R.kaamerad = { title: 'Kaamerad', icon: '📷', desc: 'Avalikud teekaamerad ja oma kaamerad kaardil: märgid, pisipildid ja suur vaade. E-posti teavitused seadistad jaotises „Teavitused“.', count: ctx => { try { return ctx.kam.count(); } catch (e) { return ''; } }, render: make('k') };
+  R.teavitused = { title: 'Teavitused', icon: '🔔', desc: 'Automaatne jälgimine: ilm ja kaamerapildid (tehisaru) – lume, libeduse või teeolude halvenemise korral saadetakse e-kiri.', render: make('t') };
 })();

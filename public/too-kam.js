@@ -16,6 +16,8 @@
 #t_cam .cm-t .im{aspect-ratio:4/3;width:100%;border-radius:6px;overflow:hidden;background:#1d2733;display:grid;place-items:center;color:#9aa7b5;font-size:11px;text-align:center}
 #t_cam .cm-t img{width:100%;height:100%;object-fit:cover;display:block}
 #t_cam .cm-t span.nm{font-size:11px;line-height:1.2;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#t_cam .cm-t span.st{font-size:10.5px;line-height:1.25;color:var(--mut);min-height:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#t_cam .cm-t span.st.w{color:#b45309;font-weight:700}
 #t_cam .cm-pl{margin-top:6px;max-height:190px;overflow:auto;border-top:1px solid var(--line);padding-top:4px}
 #t_cam .cm-pl label{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px;cursor:pointer}
 #t_cam .cm-pl small{color:var(--mut)}
@@ -61,7 +63,7 @@
   }
   async function infoHtml(c, box) {
     try { const r = await api.J('kaamerad/' + encodeURIComponent(c.id) + '/info'), i = r.info; if (!i || !box.isConnected) return;
-      box.textContent = `Tee: ${i.tee}${i.teeTemp != null ? ', ' + String(i.teeTemp).replace('.', ',') + ' °C' : ''}${i.ohuTemp != null ? ' · õhk ' + String(i.ohuTemp).replace('.', ',') + ' °C' : ''}${i.pildiAeg ? ' · pilt ' + fmtAeg(i.pildiAeg) : ''}`;
+      box.textContent = `${c.olek && c.olek.ai && c.olek.ai.kommentaar ? 'AI: ' + c.olek.ai.kommentaar + ' · ' : ''}Tee: ${i.tee}${i.teeTemp != null ? ', ' + String(i.teeTemp).replace('.', ',') + ' °C' : ''}${i.ohuTemp != null ? ' · õhk ' + String(i.ohuTemp).replace('.', ',') + ' °C' : ''}${i.pildiAeg ? ' · pilt ' + fmtAeg(i.pildiAeg) : ''}`;
     } catch (e) { /* info pole kohustuslik */ }
   }
 
@@ -124,7 +126,7 @@
     const sel = picks(a, cams), folded = ls.get(FOLD) === '1', marks = ls.get(MARKS) !== '0';
     box.hidden = false; box.className = folded ? 'fold' : '';
     box.innerHTML = `<div class="cm-h"><b>📷 Kaamerad <small style="font-weight:400;color:var(--mut)">${sel.length}/${cams.length}</small></b>${cams.length > 3 ? `<button type="button" id="cm_pick" aria-expanded="${picking}">Vali</button>` : ''}<button type="button" id="cm_mk" aria-pressed="${marks}" title="Näita või peida kaamerate märgid kaardil">${marks ? 'Märgid ✓' : 'Märgid'}</button><button type="button" id="cm_fold" aria-expanded="${!folded}" aria-label="Peida või näita kaameraid">${folded ? '▸' : '▾'}</button></div>
-<div class="cm-g">${sel.map(c => `<button type="button" class="cm-t" data-cam="${E(c.id)}" title="${E(c.nimi)} – ava suurelt"><span class="im">${c.pilt ? `<img alt="" src="${imgUrl(c, true)}" data-id="${E(c.id)}">` : 'pilti pole'}</span><span class="nm">${E(c.nimi)}</span></button>`).join('')}</div>
+<div class="cm-g">${sel.map(c => `<button type="button" class="cm-t" data-cam="${E(c.id)}" title="${E(c.nimi)} – ava suurelt"><span class="im">${c.pilt ? `<img alt="" src="${imgUrl(c, true)}" data-id="${E(c.id)}">` : 'pilti pole'}</span><span class="nm">${E(c.nimi)}</span><span class="st" data-st="${E(c.id)}"></span></button>`).join('')}</div>
 ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">${cams.map(c => `<label><input type="checkbox" data-pk="${E(c.id)}"${sel.some(s => s.id === c.id) ? ' checked' : ''}${c.pilt ? '' : ' disabled'}> ${E(c.nimi)}${c.pilt ? '' : ' <small>(pilti pole)</small>'}</label>`).join('')}<small>Korraga kuni 3.</small></div>` : ''}`;
     box.querySelectorAll('.cm-t').forEach(b => { b.onclick = () => openModal(cams.find(c => c.id === b.dataset.cam), cams.filter(c => c.pilt)); });
     box.querySelectorAll('.cm-t img').forEach(i => { i.onerror = () => { i.parentNode.textContent = 'pilt puudub'; }; });
@@ -138,9 +140,28 @@ ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">$
       if (!ids.length) { cb.checked = true; return; }
       ls.set(SEL(a), JSON.stringify(ids)); render();
     });
-    drawMarkers(cams); api.place && api.place();
+    paintSt(sel); drawMarkers(cams); api.place && api.place();
   }
-  function tick() { if (document.hidden) return; document.querySelectorAll('#t_cam .cm-t img').forEach(i => { i.src = imgUrl({ id: i.dataset.id }, true); }); }
+  // Väike olekurida pildi all: hoiatus / tehisaru tähelepanek / teeilmajaama teeseis / „jälgitakse“
+  const stParts = (c, road) => {
+    const o = c.olek || {}, ai = o.ai, p = []; let warn = false;
+    if (o.hoiatus && o.hoiatus.length) { p.push('⚠ ' + o.hoiatus.join(', ')); warn = true; }
+    else if (ai && ai.lumi) { p.push('❄ lumi sajab'); }
+    if (ai && ai.tee && !warn) p.push('tee ' + ai.tee); else if (road && !warn) p.push(road);
+    if (!p.length && data && data.seire && data.seire.posti) p.push('🔔 jälgitakse');
+    return { text: p.join(' · '), warn };
+  };
+  const roadTxt = i => i && i.tee ? `tee ${i.tee}${i.teeTemp != null ? ' ' + String(i.teeTemp).replace('.', ',') + '°' : ''}` : '';
+  function fillSt(c, node, road) { if (!node) return; const r = stParts(c, road); node.textContent = r.text; node.title = r.text + (c.olek && c.olek.ai && c.olek.ai.kommentaar ? ' – ' + c.olek.ai.kommentaar : ''); node.classList.toggle('w', r.warn); }
+  function paintSt(cams) {
+    cams.forEach(c => { const n = document.querySelector(`#t_cam [data-st="${CSS_ESC(c.id)}"]`); fillSt(c, n, ''); if (c.pilt) api.J('kaamerad/' + encodeURIComponent(c.id) + '/info').then(r => { const nn = document.querySelector(`#t_cam [data-st="${CSS_ESC(c.id)}"]`); if (nn && r.info) fillSt(c, nn, roadTxt(r.info)); }).catch(() => {}); });
+  }
+  const CSS_ESC = v => String(v).replace(/[^\w-]/g, '');
+  let ticks = 0;
+  function tick() {
+    if (document.hidden) return; document.querySelectorAll('#t_cam .cm-t img').forEach(i => { i.src = imgUrl({ id: i.dataset.id }, true); });
+    if (++ticks % 5 === 0) load(true).then(() => { const a = api && api.area(); if (a) paintSt(picks(a, areaCams(a))); });
+  }
 
   function sync(a) {
     api = a; clearInterval(timer); const g = ++gen;
