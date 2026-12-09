@@ -219,15 +219,17 @@
           </div>`)
         + menu('bg', 'Taustakaart <span class="ddn" id="bg_n"></span>', `<div class="map-layer-list" id="t_bg">${bgOpts}</div>`)
         + menu('ax', 'Import ja eksport', '', 'ax')
+        + (canEdit() ? menu('mg', 'Haldus', '', 'ax') : '')
         + (canEdit() ? menu('st', 'Seaded', `<div class="axs"><button type="button" class="axr" id="t_ks"><b>Kaardi seaded</b><small>Taustakaardi võtmed, kihtide eelistused</small></button><button type="button" class="axr" id="dd_dg"><b>Diagnostika</b><small>Kaardi ja andmete kontroll, logid</small></button></div>`, 'ax') : '');
       if (el('t_ks')) el('t_ks').onclick = mapDialog;
       el('t_bg').onchange = e => { if (e.target.name === 't_bg') switchBase(e.target.value); };
-      const MENUS = ['dd', 'bg', 'ax', 'st'];
+      const MENUS = ['dd', 'bg', 'ax', 'mg', 'st'];
       const shut = (except) => { for (const k of MENUS) { const p = el(k + '_p'); if (k !== except && p && !p.hidden) { p.hidden = true; el(k + '_b').setAttribute('aria-expanded', 'false'); } } };
       for (const k of MENUS) if (el(k + '_b')) {
         el(k + '_b').onclick = () => {
           const panel = el(k + '_p'), open = panel.hidden; shut(k);
           if (open && k === 'ax') exportMenu();
+          if (open && k === 'mg') adminMenu();
           panel.hidden = !open; el(k + '_b').setAttribute('aria-expanded', String(open));
           if (open) { const f = panel.querySelector('input:checked, input, button, a'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus(); }
         };
@@ -485,7 +487,7 @@
       ${S.thFilter ? '<button id="t_thall">Näita kõiki tehnikaid</button>' : ''}
     </details>${signsHtml()}`;
     el('t_pan').innerHTML = editorHtml();
-    bindSide(); bindSigns(); myCard(); exportMenu(); saveView();
+    bindSide(); bindSigns(); myCard(); exportMenu(); adminMenu(); saveView();
     if (focusId) el(focusId)?.focus();
     else if (areaId) [...el('t_chips').querySelectorAll('[data-pc]')].find(button => button.dataset.pc === areaId)?.focus();
   }
@@ -536,7 +538,7 @@
     if (S.sel || S.edit || (S.mode === 'joonista' && S.draw.length > 1)) {
       const e = S.edit, nm = e ? e.nimi : (S.sel ? S.sel.nimi : ''), tl = e ? e.toolaadId : defaultTool(), au = e ? e.autoId : (S.lastCar || '');
       box += `<div class="box"><b>${e ? 'Muuda lõiku' : 'Uus lõik'}</b>${S.sel ? `<div class="muted">${S.sel.ways.length} teelõiku, ~${S.sel.m} m.</div>` : ''}${e && !e.geom.length ? '<div class="note">Klõpsa kaardil tänaval, mis sellele objektile vastab.</div>' : ''}
-        <label>Nimi</label><input id="e_n" value="${E(nm)}" maxlength="120"><label>Tööliik</label><select id="e_t">${D.toolaadid.map(t => `<option value="${t.id}"${t.id === tl ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>
+        <label>Nimi</label><input id="e_n" value="${E(nm)}" maxlength="120"><label>Tööliik</label>${D.toolaadid.length ? '' : '<div class="note">Tööliike pole veel – lisa need menüüst Haldus → Tööliigid.</div>'}<select id="e_t">${D.toolaadid.map(t => `<option value="${t.id}"${t.id === tl ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>
         <label>Tehnika (värv kaardil)</label><select id="e_h"><option value="">– auto järgi –</option>${D.tehnika.map(t => `<option value="${t.id}"${t.id === (e ? e.tehnikaId : S.lastTh) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>
         <label>Auto</label><select id="e_a"><option value="">– määramata –</option>${D.autod.map(c => `<option value="${c.id}"${c.id === au ? ' selected' : ''}>${E(carName(c))} ${E(c.liik)}</option>`).join('')}</select>
         <div class="row2"><div><label>Laius (m)</label><input id="e_w" type="number" step="0.01" min="0" value="${e ? e.laius || '' : ''}"></div><div><label>Märkus</label><input id="e_m" maxlength="300" value="${E(e ? e.markus : '')}"></div></div>
@@ -927,16 +929,22 @@
     box.innerHTML = `
       ${a && a.kirjeldus ? `<div class="axs"><h4>Töö kirjeldus</h4><p style="white-space:pre-wrap;font-size:.85em;margin:2px 0 4px">${E(a.kirjeldus)}</p></div>` : ''}
       ${ed && a ? `<div class="axs"><h4>Import</h4>${row('t_imp', 'Impordi nimekiri…', 'Tänavad failist (Excel, CSV või PDF) – nimed ja värvid')}${row('t_desc', 'Muuda töö kirjeldust', 'Märkus, mida näevad ka teised')}</div>` : ''}
-      ${a && kaik ? `<div class="axs"><h4>Eksport</h4>${row('t_xlsx', 'Excel (värvidega)', 'Nimekiri, mida saab uuesti importida', 'a', `/api/too/excel?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${row('t_pdf', 'PDF väljavõte', 'Prinditav ülevaade piirkonna lõikudest', 'a', `/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${all.length ? row('t_csv2', 'CSV (Excel)', 'Kõik lõigud tabelina') : ''}</div>` : ''}
-      <div class="axs"><h4>Autod (${D.autod.length})</h4>${D.autod.length ? D.autod.map(c => `<div class="axc"><span class="cw" style="background:${E(c.varv)}"></span><b>${E(c.nimi)}</b> ${E(c.number)} <small>${E(c.liik || '')}</small><span>${all.filter(l => l.autoId === c.id).length} lõiku</span></div>`).join('') : '<small class="muted">Autosid pole veel lisatud.</small>'}
-        ${ed ? `<div class="seg"><button type="button" id="t_car">Halda autosid…</button><button type="button" id="t_tl">Tööliigid ja tehnika…</button></div>` : ''}</div>
-      ${kaik ? `<div class="axs"><h4>Muudatused</h4>${row('t_hist', 'Ajalugu', 'Kes ja mida on muutnud')}</div>` : ''}`;
+      ${a && kaik ? `<div class="axs"><h4>Eksport</h4>${row('t_xlsx', 'Excel (värvidega)', 'Nimekiri, mida saab uuesti importida', 'a', `/api/too/excel?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${row('t_pdf', 'PDF väljavõte', 'Prinditav ülevaade piirkonna lõikudest', 'a', `/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${all.length ? row('t_csv2', 'CSV (Excel)', 'Kõik lõigud tabelina') : ''}</div>` : ''}`;
     if (el('t_imp')) el('t_imp').onclick = importDialog;
     if (el('t_desc')) el('t_desc').onclick = descDialog;
-    if (el('t_car')) el('t_car').onclick = carsDialog;
-    if (el('t_tl')) el('t_tl').onclick = typesDialog;
-    if (el('t_hist')) el('t_hist').onclick = histDialog;
     if (el('t_csv2')) el('t_csv2').onclick = csvExport;
+  }
+  // Päise rippmenüü „Haldus“: tööliigid, tehnika, autod, piirkonnad, ajalugu – kõik ühes kohas
+  function adminMenu() {
+    const box = el('mg_p'); if (!box) return;
+    const row = (id, t, d) => `<button type="button" class="axr" id="${id}"><b>${t}</b><small>${d}</small></button>`;
+    box.innerHTML = `<div class="axs"><h4>Seadista</h4>
+      ${row('mg_tl', `Tööliigid (${D.toolaadid.length})`, 'Lisa, nimeta ümber, vali hooaeg, kustuta')}
+      ${row('mg_th', `Tehnika ja värvid (${D.tehnika.length})`, 'Masinad / värvid, mida kaardil kasutatakse')}
+      ${row('mg_car', `Autod (${D.autod.length})`, 'Autod, juhid ja nende tehnika')}
+      ${row('mg_ar', `Piirkonnad (${D.piirkonnad.length})`, 'Ava, nimeta, kustuta')}</div>
+      <div class="axs"><h4>Muudatused</h4>${row('mg_hist', 'Ajalugu', 'Kes ja mida on muutnud')}</div>`;
+    el('mg_tl').onclick = typesDialog; el('mg_th').onclick = () => techDialog(); el('mg_car').onclick = () => carsDialog(); el('mg_ar').onclick = areaDialog; el('mg_hist').onclick = histDialog;
   }
   // ---------- liiklusmärgid (rpe.ee märgikoostaja kataloog) ----------
   const MK_URL = nr => '/api/too/margipilt/' + encodeURIComponent(nr) + '.svg';
@@ -1243,7 +1251,7 @@
     const m = modal(`<h2>Impordi tänavad failist</h2>
       <p style="margin:0 0 10px"><a href="/api/too/impordi-naidis" download>⬇ Lae alla näidisfail (Excel)</a></p>
       <input type="file" id="i_f" accept=".xlsx,.xlsm,.csv,.txt,.pdf" aria-label="Fail" style="width:100%">
-      <label for="i_l">Tööliik</label><select id="i_l">${D.toolaadid.map(t => `<option value="${t.id}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>
+      <label for="i_l">Tööliik</label>${D.toolaadid.length ? `<select id="i_l">${D.toolaadid.map(t => `<option value="${t.id}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>` : '<input id="i_ln" placeholder="nt Kõnniteede talihooldus" maxlength="60">'}
       <div class="seg"><button class="pri" id="i_go">Impordi piirkonda „${E(curArea().nimi)}“</button></div>`);
     el('i_go').onclick = async () => {
       const f = el('i_f').files[0]; if (!f) return X.toast('Vali fail');
@@ -1252,7 +1260,7 @@
       try {
         const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
         const p = await J('impordi-fail', { name: f.name, data });
-        const r = await J('impordi', { piirkondId: S.piirkond, toolaadId: el('i_l').value, read: p.read, varvid: p.varvid });
+        const r = await J('impordi', { piirkondId: S.piirkond, toolaadId: el('i_l') ? el('i_l').value : '', toolaadNimi: el('i_ln') ? el('i_ln').value : '', read: p.read, varvid: p.varvid });
         X.toast(`Imporditud ${r.lisatud}${r.vahele ? ', vahele jäetud ' + r.vahele : ''}${r.tehnika.length ? '; lisati tehnika: ' + r.tehnika.join(', ') : ''}`); m.remove(); await reload();
       } catch (er) { X.toast(er.message); el('i_go') && (el('i_go').disabled = false); }
     };
@@ -1316,11 +1324,12 @@
     if (focusId) { const f = list.querySelector(`[data-id="${focusId}"] .th_n`); if (f) f.focus(); }
   }
   function typesDialog() {
-    const m = modal(`<h2>Tööliigid</h2>${D.toolaadid.map(t => `<div class="li"><span style="flex:1">${E(t.nimi)} <small>${E(D.hooajad[t.hooaeg])}</small></span><button data-del="${t.id}">Kustuta</button></div>`).join('')}
-      <h3>Lisa tööliik</h3><form id="t_f" class="row"><input id="t_n" placeholder="nt Kõnniteede lumelükkamine" style="flex:1"><select id="t_h">${Object.entries(D.hooajad).map(([k, v]) => `<option value="${k}">${E(v)}</option>`).join('')}</select><button class="pri">Lisa</button></form>`);
-    m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { try { await J('toolaad/' + b.dataset.del, undefined, 'DELETE'); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } });
-    m.querySelector('#t_f').insertAdjacentHTML('afterend', '<h2 style="margin-top:18px">Tehnika ja värvid</h2><button type="button" id="t_thm3">⚙ Halda tehnikat</button>');
-    el('t_thm3').onclick = () => { m.remove(); techDialog(); };
+    const hs = Object.entries(D.hooajad), hopt = cur => hs.map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${E(v)}</option>`).join('');
+    const m = modal(`<h2>Tööliigid</h2><p class="muted" style="margin:0 0 8px">Tööliigid jagavad lõigud rühmadesse (nt „Kõnniteede talihooldus“). Muuda nime või hooaega ja vajuta Salvesta.</p>
+      ${D.toolaadid.map(t => `<form class="li tl" data-id="${t.id}" style="cursor:default;gap:6px;flex-wrap:wrap"><input name="n" value="${E(t.nimi)}" maxlength="60" aria-label="Nimi" style="flex:1;min-width:160px"><select name="h" aria-label="Hooaeg">${hopt(t.hooaeg)}</select><button class="pri">Salvesta</button><button type="button" data-del="${t.id}">Kustuta</button></form>`).join('') || '<p class="muted">Tööliike pole veel. Lisa esimene allpool.</p>'}
+      <h3>Lisa tööliik</h3><form id="t_f" class="row"><input id="t_n" placeholder="nt Kõnniteede talihooldus" style="flex:1" maxlength="60"><select id="t_h">${hopt('talv')}</select><button class="pri">Lisa</button></form>`);
+    m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Kustutad selle tööliigi?')) return; try { await J('toolaad/' + b.dataset.del, undefined, 'DELETE'); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } });
+    m.querySelectorAll('form.tl').forEach(f => f.onsubmit = async e => { e.preventDefault(); try { await J('toolaad', { id: f.dataset.id, nimi: f.n.value, hooaeg: f.h.value }); X.toast('Salvestatud'); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } });
     el('t_f').onsubmit = async e => { e.preventDefault(); try { await J('toolaad', { nimi: el('t_n').value, hooaeg: el('t_h').value }); await reload(); typesDialog(); } catch (er) { X.toast(er.message); } };
   }
   async function histDialog() {

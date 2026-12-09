@@ -339,7 +339,7 @@ button.lnk,.map-th-head button,.li_c,.li_x{min-height:0}
 @media (max-width:800px){.map-bar #ax_p{left:0;right:auto}.map-bar .map-ax{flex:none}}
 
 /* Kitsal päis: edenemine ei jää kokkusurutuks, vaid kaardiriba murdub vajadusel uuele reale */
-@media (min-width:801px){#t_tot{flex:0 0 auto;min-width:300px}.map-toolbar{flex-wrap:wrap}.map-bar{flex:1 1 auto;justify-content:flex-end}}
+@media (min-width:801px){#t_tot{flex:0 1 auto;min-width:130px}.map-toolbar{flex-wrap:wrap}.map-bar{flex:1 1 auto;justify-content:flex-end}}
 #ax_p .axs:first-child p{max-height:5.2em;overflow:auto}
 
 /* Päise rippmenüüd: ühtne välimus (Kaardikihid · Taustakaart · Import ja eksport · Seaded) */
