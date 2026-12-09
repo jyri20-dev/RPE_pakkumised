@@ -4,6 +4,9 @@
   'use strict';
   let X = null, D = null, map = null, segLbl = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
   const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', sidewalks: true, thFilter: '', ootel: false, warn: '', pickMode: false, pick: new Set(), bulkUndo: null, myI: 0, myUndo: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
+  // Vaate eelistused (kihid, värvi alus, ainult ootel, piirkond) jäävad selles brauseris meelde
+  try { const v = JSON.parse(localStorage.getItem('rpe_kaart_vaade') || '{}'); if (v.lay) for (const k of Object.keys(S.lay)) if (typeof v.lay[k] === 'boolean') S.lay[k] = v.lay[k]; if (['tehnika', 'auto', 'tootaja', 'toolaad', 'staatus'].includes(v.varvi)) S.varvi = v.varvi; S.ootel = !!v.ootel; if (typeof v.piirkond === 'string') S.piirkond = v.piirkond; } catch (e) { /* Privaatrežiim. */ }
+  const saveView = () => { try { localStorage.setItem('rpe_kaart_vaade', JSON.stringify({ lay: S.lay, varvi: S.varvi, ootel: S.ootel, piirkond: S.piirkond })); } catch (e) { /* Privaatrežiim. */ } };
   const wayCache = new Map();
   const E = s => X.esc(s);
   const el = id => document.getElementById(id);
@@ -224,7 +227,9 @@
           const panel = el(k + '_p'), open = panel.hidden; shut(k);
           if (open && k === 'ax') exportMenu();
           panel.hidden = !open; el(k + '_b').setAttribute('aria-expanded', String(open));
+          if (open) { const f = panel.querySelector('input:checked, input, button, a'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus(); }
         };
+        el(k + '_b').closest('section').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) shut(); });
         el(k + '_p').addEventListener('click', e => { if (e.target.closest('button, a.btn') && !e.target.closest('.ddf, .map-layer-list')) shut(); });
       }
       if (!window.__ddClose) { window.__ddClose = true;
@@ -254,7 +259,7 @@
       c.closest('label').querySelector('.ddc').textContent = cnt(c.dataset.ly);
     });
     mapLayerHints();
-    totals();
+    totals(); saveView();
   }
   function mapLayerHints() {
     const note = el('dd_kat_zoom');
@@ -477,7 +482,7 @@
       ${S.thFilter ? '<button id="t_thall">Näita kõiki tehnikaid</button>' : ''}
     </details>`;
     el('t_pan').innerHTML = editorHtml();
-    bindSide(); myCard(); exportMenu();
+    bindSide(); myCard(); exportMenu(); saveView();
     if (focusId) el(focusId)?.focus();
     else if (areaId) [...el('t_chips').querySelectorAll('[data-pc]')].find(button => button.dataset.pc === areaId)?.focus();
   }

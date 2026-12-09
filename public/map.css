@@ -363,3 +363,8 @@ button.lnk,.map-th-head button,.li_c,.li_x{min-height:0}
 #bg_p .ddr{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:4px;cursor:pointer}
 #bg_p .ddr input{flex:none;margin:0}
 #bg_p .ddt{flex:1;min-width:0;white-space:normal;word-break:normal;overflow-wrap:normal}
+
+.map-bar .ddb[aria-expanded=true]{background:var(--soft);border-color:var(--or)}
+@media (min-width:801px) and (max-width:1300px){.map-bar .ddn{display:none}.map-bar .ddb{padding:4px 10px;font-size:13px}.map-bar{gap:6px}}
+@media (min-width:801px) and (max-width:1300px){#t_tot{flex:0 1 auto;min-width:0}.map-toolbar{gap:6px 10px;padding:8px 12px}.map-bar{flex:0 1 auto;margin-left:auto}#t_fold{padding:4px 10px;font-size:13px}}
+@media (min-width:801px){#t_fold{margin-left:auto}}
