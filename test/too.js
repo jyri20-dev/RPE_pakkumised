@@ -6,11 +6,13 @@ const http = require('http');
 const { startApp, t, done } = require('./_w4abi');
 
 (async () => {
-  let hits = 0, providerState = 'normal';
+  let hits = 0, providerState = 'normal', busyLeft = 0;
   const way = (id, name, h, pts) => ({ type: 'way', id, tags: Object.assign({ highway: h }, name ? { name } : {}), geometry: pts.map(([lat, lon]) => ({ lat, lon })) });
   const fake = http.createServer((req, res) => {
     let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
-      if (req.url.startsWith('/overpass') && providerState !== 'normal') {
+      if (req.url.startsWith('/overpass') && busyLeft > 0) { busyLeft--; res.statusCode = 429; res.setHeader('Retry-After', '1'); return res.end('Too many requests'); }
+      if (req.url.startsWith('/overpass') && providerState === 'tilefail' && decodeURIComponent(b).includes('(59.325,')) { res.statusCode = 503; return res.end('{}'); }
+      if (req.url.startsWith('/overpass') && providerState !== 'normal' && providerState !== 'tilefail') {
         res.setHeader('Content-Type', 'application/json');
         if (providerState === 'offline') { res.statusCode = 503; return res.end('{}'); }
         if (providerState === 'incomplete') return res.end(JSON.stringify({ elements: [], remark: 'runtime error: timed out' }));
@@ -29,7 +31,7 @@ const { startApp, t, done } = require('./_w4abi');
     });
   });
   await new Promise(r => fake.listen(0, '127.0.0.1', r)); const fp = fake.address().port;
-  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim` } });
+  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_OV_RETRY_MS: '20' } });
   const as = (ck) => (p, m = 'GET', b) => app.call('too/' + p, m, b, ck);
   const P = as(app.cookie);
   const mkUser = async (nimi, email, oigused) => { const u = await app.call('kasutajad', 'POST', { nimi, email, password: 'parool12345', roll: 'kasutaja', oigused }); assert.strictEqual(u.status, 201, JSON.stringify(u.data)); return { id: u.data.kasutaja.id, call: as(await app.login(email, 'parool12345')) }; };
@@ -85,6 +87,26 @@ const { startApp, t, done } = require('./_w4abi');
       assert.strictEqual(noWays.data.hoiatus, undefined);
       assert.strictEqual((await P('piirkond/' + empty.id, 'DELETE')).status, 200);
     } finally { providerState = 'normal'; }
+  });
+  await t('Overpass: 429 korratakse varsti, osaline tulemus ei kirjuta salvestatut üle ja puuduvad ruudud laaditakse juurde', async () => {
+    const wide = (await P('piirkond', 'POST', { nimi: 'Kahe ruuduga ala', bbox: [59.30, 24.40, 59.35, 24.41] })).data.piirkond;
+    const ep = 'teed?piirkond=' + wide.id;
+    try {
+      busyLeft = 1; const ok = await P(ep + '&varskenda=1');
+      assert.strictEqual(ok.status, 200, '429 järel korratakse päringut'); assert.strictEqual(ok.data.hoiatus, undefined); assert.ok(ok.data.teed.length > 0);
+      providerState = 'tilefail';
+      const part = await P(ep + '&varskenda=1');
+      assert.strictEqual(part.status, 200); assert.match(part.data.hoiatus, /varem salvestatud/, 'olemas olev salvestus jääb alles');
+      assert.deepStrictEqual(part.data.teed, ok.data.teed);
+      assert.strictEqual((await P('piirkond/' + wide.id, 'DELETE')).status, 200);
+      const wide2 = (await P('piirkond', 'POST', { nimi: 'Kahe ruuduga ala 2', bbox: [59.30, 24.40, 59.35, 24.41] })).data.piirkond;
+      const p2 = await P('teed?piirkond=' + wide2.id);
+      assert.strictEqual(p2.status, 200); assert.match(p2.data.hoiatus, /Osa andmeid puudub/); assert.ok(p2.data.teed.length > 0, 'osaline tulemus kuvatakse');
+      providerState = 'normal';
+      const full = await P('teed?piirkond=' + wide2.id);
+      assert.strictEqual(full.status, 200); assert.strictEqual(full.data.hoiatus, undefined, 'teine katse täidab puuduva ruudu');
+      assert.strictEqual((await P('piirkond/' + wide2.id, 'DELETE')).status, 200);
+    } finally { providerState = 'normal'; busyLeft = 0; }
   });
   await t('lõigud: lisamine (tänav + käsitsi joonistatud), pikkus, valideerimine, mitme lõigu määramine', async () => {
     const teed = (await P('teed?piirkond=' + area.id)).data.teed; const g = teed.filter(x => x.n === 'Haapsalu mnt').map(x => x.g);
