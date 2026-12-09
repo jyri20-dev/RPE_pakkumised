@@ -926,8 +926,8 @@
     const row = (id, t, d, tag = 'button', extra = '') => `<${tag} ${tag === 'a' ? `class="axr" href="${extra}"` : 'type="button" class="axr"'} id="${id}"><b>${t}</b><small>${d}</small></${tag}>`;
     box.innerHTML = `
       ${a && a.kirjeldus ? `<div class="axs"><h4>Töö kirjeldus</h4><p style="white-space:pre-wrap;font-size:.85em;margin:2px 0 4px">${E(a.kirjeldus)}</p></div>` : ''}
-      ${ed && a ? `<div class="axs"><h4>Import</h4>${row('t_imp', 'Impordi nimekiri…', 'Lõigud tänavate nimekirjast (tekst või CSV)')}${row('t_desc', 'Muuda töö kirjeldust', 'Märkus, mida näevad ka teised')}</div>` : ''}
-      ${a && kaik ? `<div class="axs"><h4>Eksport</h4>${row('t_pdf', 'PDF väljavõte', 'Prinditav ülevaade piirkonna lõikudest', 'a', `/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${all.length ? row('t_csv2', 'CSV (Excel)', 'Kõik lõigud tabelina') : ''}</div>` : ''}
+      ${ed && a ? `<div class="axs"><h4>Import</h4>${row('t_imp', 'Impordi nimekiri…', 'Tänavad failist (Excel, CSV või PDF) – nimed ja värvid')}${row('t_desc', 'Muuda töö kirjeldust', 'Märkus, mida näevad ka teised')}</div>` : ''}
+      ${a && kaik ? `<div class="axs"><h4>Eksport</h4>${row('t_xlsx', 'Excel (värvidega)', 'Nimekiri, mida saab uuesti importida', 'a', `/api/too/excel?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${row('t_pdf', 'PDF väljavõte', 'Prinditav ülevaade piirkonna lõikudest', 'a', `/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${all.length ? row('t_csv2', 'CSV (Excel)', 'Kõik lõigud tabelina') : ''}</div>` : ''}
       <div class="axs"><h4>Autod (${D.autod.length})</h4>${D.autod.length ? D.autod.map(c => `<div class="axc"><span class="cw" style="background:${E(c.varv)}"></span><b>${E(c.nimi)}</b> ${E(c.number)} <small>${E(c.liik || '')}</small><span>${all.filter(l => l.autoId === c.id).length} lõiku</span></div>`).join('') : '<small class="muted">Autosid pole veel lisatud.</small>'}
         ${ed ? `<div class="seg"><button type="button" id="t_car">Halda autosid…</button><button type="button" id="t_tl">Tööliigid ja tehnika…</button></div>` : ''}</div>
       ${kaik ? `<div class="axs"><h4>Muudatused</h4>${row('t_hist', 'Ajalugu', 'Kes ja mida on muutnud')}</div>` : ''}`;
@@ -1240,19 +1240,28 @@
     el('a_q').focus();
   }
   async function importDialog() {
-    const pre = await J('eelseadistus');
-    const m = modal(`<h2>Impordi objektide nimekiri</h2><p class="muted">Üks objekt reale: <code>nr; kõnnitee / tänav; masin; laius; märkus</code>. Objektid tulevad nimekirja märgiga ⚠ (kaardil määramata); klõpsa objektil ja seejärel kaardil tänaval, et see sinna paigutada. Masin „Džiip“ → roheline, „Hako / Avant“ → punane; küsimärgi, kaksiku või labidaga → segatöö / täpsustada (kollane).</p>
-      <button id="i_k">Täida Keila kõnniteede nimekirjaga (PDF-ist, 58 objekti)</button><label>Nimekiri</label><textarea id="i_t" style="min-height:200px;width:100%;box-sizing:border-box;font-family:monospace;font-size:.8em"></textarea>
-      <label>Tööliik</label><select id="i_l">${D.toolaadid.map(t => `<option value="${t.id}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select><div class="seg"><button class="pri" id="i_go">Impordi piirkonda „${E(curArea().nimi)}“</button></div>`);
-    el('i_k').onclick = () => { el('i_t').value = pre.read.map(r => r.join('; ')).join('\n'); };
+    let varvid = {};
+    const m = modal(`<h2>Impordi objektide nimekiri</h2><p class="muted">Vali fail (Excel, CSV või PDF-tabel veergudega <b>Nr, Nimi, Tehnika, Laius</b>). Failist võetakse ainult numbrid, nimed, tehnika (värv) ja laius – muud tekstid jäetakse välja. Tehnika, mida veel pole, luuakse automaatselt (Džiip roheline, Hako / Avant punane, segatöö / täpsustada kollane). Tänavad tulevad nimekirja märgiga ⚠ – klõpsa objektil ja seejärel kaardil tänaval, et see sinna paigutada.</p>
+      <div class="seg" style="flex-wrap:wrap"><input type="file" id="i_f" accept=".xlsx,.xlsm,.csv,.txt,.tsv,.pdf" aria-label="Nimekirja fail"><button type="button" id="i_rd" class="pri">Loe fail</button></div>
+      <label for="i_t">Nimekiri (nr; nimi; tehnika; laius) – saad enne importi muuta</label><textarea id="i_t" style="min-height:200px;width:100%;box-sizing:border-box;font-family:monospace;font-size:.8em" placeholder="1; Haapsalu mnt; Džiip; 2,5"></textarea>
+      <label for="i_l">Tööliik</label><select id="i_l">${D.toolaadid.map(t => `<option value="${t.id}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select><div class="seg"><button class="pri" id="i_go">Impordi piirkonda „${E(curArea().nimi)}“</button></div>`);
+    el('i_rd').onclick = async () => {
+      const f = el('i_f').files[0]; if (!f) return X.toast('Vali kõigepealt fail');
+      if (f.size > 25e6) return X.toast('Fail on liiga suur (max 25 MB)');
+      el('i_rd').disabled = true;
+      try {
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+        const r = await J('impordi-fail', { name: f.name, data }); varvid = r.varvid || {};
+        el('i_t').value = r.read.map(x => x.join('; ')).join('\n'); X.toast(`Failist leiti ${r.read.length} objekti`);
+      } catch (er) { X.toast(er.message); } finally { el('i_rd').disabled = false; }
+    };
     el('i_go').onclick = async () => {
-      const read = el('i_t').value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const c = x.split(';').map(y => y.trim()); return [c[0], c[1], c[2], c[3], c.slice(4).join('; ')]; });
-      try { const r = await J('impordi', { piirkondId: S.piirkond, toolaadId: el('i_l').value, read, kirjeldus: el('i_t').value.includes('Keila') || pre.read.some(x => el('i_t').value.includes(x[1])) ? pre.kirjeldus : '' }); X.toast(`Imporditud ${r.lisatud}, vahele jäetud ${r.vahele}`); m.remove(); await reload(); } catch (er) { X.toast(er.message); }
+      const read = el('i_t').value.split('\n').map(x => x.trim()).filter(Boolean).map(x => x.split(';').map(y => y.trim()));
+      try { const r = await J('impordi', { piirkondId: S.piirkond, toolaadId: el('i_l').value, read, varvid }); X.toast(`Imporditud ${r.lisatud}, vahele jäetud ${r.vahele}${r.tehnika.length ? '; lisati tehnika: ' + r.tehnika.join(', ') : ''}`); m.remove(); await reload(); } catch (er) { X.toast(er.message); }
     };
   }
   function descDialog() {
-    const a = curArea(); const m = modal(`<h2>Töö kirjeldus – ${E(a.nimi)}</h2><textarea id="k_t" style="min-height:200px;width:100%;box-sizing:border-box" maxlength="1500">${E(a.kirjeldus || '')}</textarea><div class="seg"><button id="k_k">Täida Keila kirjeldusega</button><button class="pri" id="k_s">Salvesta</button></div>`);
-    el('k_k').onclick = async () => { el('k_t').value = (await J('eelseadistus')).kirjeldus; };
+    const a = curArea(); const m = modal(`<h2>Töö kirjeldus – ${E(a.nimi)}</h2><textarea id="k_t" style="min-height:200px;width:100%;box-sizing:border-box" maxlength="1500">${E(a.kirjeldus || '')}</textarea><div class="seg"><button class="pri" id="k_s">Salvesta</button></div>`);
     el('k_s').onclick = async () => { try { await J('piirkond', { id: a.id, nimi: a.nimi, kirjeldus: el('k_t').value }); m.remove(); await reload(); } catch (er) { X.toast(er.message); } };
   }
   function carsDialog(editId) {
