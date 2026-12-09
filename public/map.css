@@ -323,3 +323,21 @@ button.lnk,.map-th-head button,.li_c,.li_x{min-height:0}
 #t_list.pm .li_x,#t_list.pm .t_done{display:none}
 #t_list.pm .li_c{pointer-events:none}
 @media (max-width:800px){.map-stage{min-height:62dvh}.tw #tmap{height:62dvh}}
+
+/* Päise rippmenüü: Import ja eksport */
+.map-bar #ax_p{position:absolute;top:calc(100% + 6px);right:0;left:auto;z-index:1300;width:min(360px,92vw);max-height:min(70vh,640px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:6px 10px}
+.map-bar #ax_p[hidden]{display:none}
+#ax_b{width:auto;gap:8px;font-size:15px}
+#ax_b::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 4px 1px}
+#ax_b[aria-expanded=true]::after{transform:rotate(225deg);margin:4px 3px 0 1px}
+.axs{padding:6px 0;border-top:1px solid var(--line)}.axs:first-child{border-top:0}
+.axs h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.axr{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:4px;padding:7px 10px;margin:3px 0;text-decoration:none;color:inherit;cursor:pointer}
+.axr:hover{border-color:var(--or);background:var(--soft)}
+.axr b{display:block;font-size:14px}.axr small{display:block;color:var(--mut);font-size:12px}
+.axc{display:flex;gap:6px;align-items:center;margin:3px 0;font-size:13px}.axc>span:last-child{margin-left:auto;color:var(--mut)}
+@media (max-width:800px){.map-bar #ax_p{left:0;right:auto}.map-bar .map-ax{flex:none}}
+
+/* Kitsal päis: edenemine ei jää kokkusurutuks, vaid kaardiriba murdub vajadusel uuele reale */
+@media (min-width:801px){#t_tot{flex:0 0 auto;min-width:300px}.map-toolbar{flex-wrap:wrap}.map-bar{flex:1 1 auto;justify-content:flex-end}}
+#ax_p .axs:first-child p{max-height:5.2em;overflow:auto}
