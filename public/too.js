@@ -478,6 +478,7 @@
     S.pick = new Set([...S.pick].filter(id => bl.some(l => l.id === id)));
     const chip = (k, n, txt) => (n || S.warn === k) ? `<button type="button" class="wchip${S.warn === k ? ' on' : ''}" data-w="${k}">${txt}</button>` : '';
     const apBtn = ed && wGeom ? `<button type="button" id="t_ap" class="tj-ap" title="Leiab tänavad nime järgi ja värvib need tehnika värviga"><span class="tj-ap-i" aria-hidden="true">✨</span><span class="tj-ap-t"><b>Paiguta ${wGeom} objekti kaardile</b><small>Leiab tänavad nime järgi ja värvib need</small></span></button>` : '';
+    const chkBtn = ed && all.length ? '<button type="button" id="t_chk" class="tj-ib tj-chk" title="Leiab, millised objektid pole kaardil ja kus tänav on osaliselt värvimata">🔍 Kontrolli, kas kõik on värvitud</button>' : '';
     const chips = ed ? `<div class="wchips">${chip('geom', wGeom, '⚠ ' + wGeom + ' kaardil määramata')}${chip('th', wTh, wTh + ' ilma tehnikata')}${chip('auto', wCar, wCar + ' ilma autota')}${chip('conf', bl.filter(conf).length, bl.filter(conf).length + ' tehnika ≠ auto tehnika')}</div>` : '';
     const doneN = lsl.filter(l => l.staatus === 'tehtud').length, donePct = lsl.length ? Math.round(doneN * 100 / lsl.length) : 0;
     const workOpen = !el('t_work') || el('t_work').open || S.mode !== 'vaata' || S.edit;
@@ -494,7 +495,7 @@
       <div class="vrow"><label for="t_vm">Värvi järgi</label><select id="t_vm">${[['tehnika', 'Tehnika'], ['auto', 'Auto'], ...(ed ? [['tootaja', 'Töötaja']] : []), ['toolaad', 'Tööliik'], ['staatus', 'Tehtud / ootel']].map(([k, t]) => `<option value="${k}"${S.varvi === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="vchips" role="list" aria-label="Kaardil kasutatavad värvid">${dimItems(true).sort((x, y) => (y.k - x.k) || x.nimi.localeCompare(y.nimi, 'et')).map(e => `<span class="vchip" role="listitem" title="${E(e.nimi)}${e.k ? ': ' + e.k + ' lõiku, ' + fmtM(e.m) : ''}"><i style="background:${E(e.c)}"></i><span>${E(e.nimi)}</span></span>`).join('') || '<small class="muted">Kaardil värvitud lõike veel pole</small>'}</div>
       
-      ${apBtn}
+      ${apBtn}${chkBtn}
       <section class="tj-sec" aria-label="Lõigud">
         <div class="map-th-head"><h3>Lõigud<span class="tj-n">${lsl.length}${S.warn ? ' / ' + ls.length : ''}</span></h3>${ls.length ? `<span class="tj-act">${ed ? `<button type="button" id="t_pm" class="tj-ib${S.pickMode ? ' on' : ''}" aria-pressed="${S.pickMode}" title="Vali mitu lõiku ja muuda neid korraga">${S.pickMode ? '✔ Valmis' : 'Vali mitu'}</button>` : ''}<button type="button" id="t_csv" class="tj-ib" title="Laadi lõigud alla CSV-failina (Excel)" aria-label="Laadi lõigud alla CSV-failina">CSV</button></span>` : ''}</div>
         ${ls.length > 6 ? `<div class="tj-bar"><input type="search" id="t_q" placeholder="Otsi lõiku…" aria-label="Otsi lõiku" autocomplete="off" value="${E(S.tq || '')}"></div>` : ''}
@@ -601,6 +602,7 @@
     document.querySelectorAll('#t_work_area [data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
     document.querySelectorAll('#t_work_area [data-br]').forEach(b => b.onclick = () => { S.brush = b.dataset.br; S.brushSet = true; el('t_pan').innerHTML = editorHtml(); bindSide(); });
     if (el('t_ap')) el('t_ap').onclick = () => autoPlace();
+    if (el('t_chk')) el('t_chk').onclick = checkMap;
     if (el('t_sw')) el('t_sw').onchange = e => { S.sidewalks = e.target.checked; wayCache.clear(); };
     if (el('t_undo')) el('t_undo').onclick = undo;
     if (el('t_fin')) el('t_fin').onclick = async () => { const n = visible().filter(l => l.geom.length).length; await setMode('vaata'); X.toast(`Salvestatud – kaardil ${n} lõiku`); };
@@ -862,18 +864,63 @@
   }
   // Nimekirja objektid paigutatakse kaardile automaatselt: tänav leitakse nime järgi (koos lähedal kulgevate kõnni- ja kergliiklusteedega),
   // värv tuleb objekti tehnikast. Leidmata jäänud (nt „Tervisekeskus“) jäävad märgiga ⚠ käsitsi paigutamiseks.
+  // Lõigu nimele vastav tänavanimi ETAK/OSM andmetes: täpne (normaliseeritud), eesliide või kõik sõnad sisalduvad (ainult kui üheselt)
+  function streetFinder() {
+    const keys = new Map(); for (const n of S.teed.byName.keys()) { const k = norm(n); if (k) (keys.get(k) || keys.set(k, []).get(k)).push(n); }
+    const toks = k => k.split(' ').filter(x => x.length > 2);
+    return nimi => {
+      const k = norm(nimi); if (!k) return null;
+      if (keys.has(k)) return keys.get(k)[0];
+      const pre = [...keys.keys()].filter(x => x.startsWith(k + ' ') || k.startsWith(x + ' ')); if (pre.length === 1) return keys.get(pre[0])[0];
+      const t = toks(k); if (!t.length) return null;
+      const all = [...keys.keys()].filter(x => { const u = toks(x); return u.length && (t.every(w => u.includes(w)) || u.every(w => t.includes(w))); });
+      return all.length === 1 ? keys.get(all[0])[0] : null;
+    };
+  }
+  // Kontroll: mis on kaardil määramata ja millistel värvitud tänavatel on osi värvimata (sama nimega teelõigud, mis pole üheski lõigus)
+  async function checkMap() {
+    if (!canEdit() || !S.piirkond) return;
+    X.toast('Kontrollin tänavaid…');
+    try { if (!S.teed) await loadTeed(); } catch (e) { X.toast(e.message); return; }
+    if (!S.teed) { X.toast('Tänavaid ei saanud laadida – proovi hiljem uuesti'); return; }
+    const find = streetFinder(), owned = ownedKeys(), ls = D.loigud.filter(l => l.piirkondId === S.piirkond).sort((a, b) => a.jrk - b.jrk);
+    const place = [], miss = [], more = [];
+    for (const l of ls) {
+      const n = find(l.nimi);
+      if (!l.geom.length) { (n ? place : miss).push({ l, n }); continue; }
+      if (!n) continue;
+      const have = new Set(l.geom.filter(g => g.length > 1).map(wk)), add = S.teed.byName.get(n).filter(w => !have.has(wk(w.g)) && !owned.has(wk(w.g)));
+      if (add.length) more.push({ l, n, add, m: Math.round(add.reduce((t, w) => t + lenM(w.g), 0)) });
+    }
+    const li = (a, f) => a.length ? `<ul style="margin:4px 0 10px;padding-left:18px">${a.map(f).join('')}</ul>` : '';
+    const m = modal(`<h2>Kaardi kontroll</h2>
+      <p>${place.length ? `<b>${place.length}</b> objekti pole kaardil, aga tänav leiti nime järgi.` : 'Kõik leitavad objektid on kaardil.'}</p>${li(place, x => `<li>${E(x.l.nimi)} → ${E(x.n)}</li>`)}
+      <p>${more.length ? `<b>${more.length}</b> värvitud tänaval on osi, mis pole värvitud (kokku ${fmtM(more.reduce((t, x) => t + x.m, 0))}).` : 'Värvitud tänavatel pole värvimata osi.'}</p>${li(more, x => `<li>${E(x.l.nimi)} <small>+${fmtM(x.m)}</small></li>`)}
+      <p>${miss.length ? `<b>${miss.length}</b> objekti ei leidnud nime järgi – värvi need käsitsi („Vali tänav“ või „Joonista“):` : 'Käsitsi paigutada pole midagi.'}</p>${li(miss, x => `<li><a href="#" data-f="${x.l.id}">${E(x.l.nimi)}</a></li>`)}
+      <div class="seg">${place.length || more.length ? '<button class="pri" id="ck_go">Paiguta ja täienda</button>' : ''}<button id="ck_x">Sulge</button></div>`);
+    m.querySelectorAll('[data-f]').forEach(a => a.onclick = e => { e.preventDefault(); m.remove(); focusLoik(a.dataset.f); });
+    el('ck_x').onclick = () => m.remove();
+    if (el('ck_go')) el('ck_go').onclick = async () => {
+      m.remove(); let ok = 0, bad = 0;
+      for (const { l, n } of place) {
+        const ways = S.teed.byName.get(n).filter(w => !owned.has(wk(w.g))); for (const e of nearFoot(ways)) if (!ways.includes(e) && !owned.has(wk(e.g))) ways.push(e);
+        if (!ways.length) { bad++; continue; }
+        try { await J('loik', { id: l.id, piirkondId: l.piirkondId, toolaadId: l.toolaadId, autoId: l.autoId, tehnikaId: l.tehnikaId || '', nimi: l.nimi, laius: l.laius, markus: l.markus, geom: ways.map(x => x.g).slice(0, 380) }); ok++; } catch (e) { bad++; }
+      }
+      for (const { l, add } of more) {
+        try { await J('loik', { id: l.id, piirkondId: l.piirkondId, toolaadId: l.toolaadId, autoId: l.autoId, tehnikaId: l.tehnikaId || '', nimi: l.nimi, laius: l.laius, markus: l.markus, geom: [...l.geom, ...add.map(x => x.g)].slice(0, 380) }); ok++; } catch (e) { bad++; }
+      }
+      await reload(); if (map) refreshMap();
+      X.toast(`Uuendatud ${ok} lõiku${bad ? `, ${bad} ebaõnnestus` : ''}`);
+    };
+  }
   async function autoPlace(quiet) {
     if (!canEdit() || !S.piirkond) return;
     const todo = D.loigud.filter(l => l.piirkondId === S.piirkond && !l.geom.length); if (!todo.length) { if (!quiet) X.toast('Kõik objektid on juba kaardil'); return; }
     X.toast('Paigutan objekte kaardile…');
     try { if (!S.teed) await loadTeed(); } catch (e) { X.toast(e.message); return; }
     if (!S.teed) { X.toast('Tänavaid ei saanud laadida – proovi hiljem uuesti'); return; }
-    const keys = new Map(); for (const n of S.teed.byName.keys()) { const k = norm(n); if (k) (keys.get(k) || keys.set(k, []).get(k)).push(n); }
-    const find = nimi => {
-      const k = norm(nimi); if (!k) return null;
-      if (keys.has(k)) return keys.get(k)[0];
-      const pre = [...keys.keys()].filter(x => x.startsWith(k + ' ') || k.startsWith(x + ' ')); return pre.length === 1 ? keys.get(pre[0])[0] : null;
-    };
+    const find = streetFinder();
     let ok = 0, miss = 0;
     for (const l of todo) {
       const n = find(l.nimi); if (!n) { miss++; continue; }

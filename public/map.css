@@ -650,3 +650,5 @@ body.stg-open{overflow:hidden}
 
 /* värvitud lõigu nimi joone peal */
 .rn.lk{color:#111827;background:rgba(255,255,255,.82);padding:0 5px;border-radius:4px;text-shadow:none;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+
+.map-tools .tj-chk{display:block;width:100%;margin:6px 0 8px;padding:9px 10px;border-radius:10px;text-align:left;font-weight:600}
