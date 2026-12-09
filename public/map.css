@@ -255,12 +255,17 @@ button.lnk,.map-th-head button,.li_c,.li_x{min-height:0}
 .wchips{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 6px}
 .wchips .wchip{min-height:28px;padding:2px 9px;font-size:12.5px;background:#fff8e6;border-color:#f1d28a;color:#6b4a00}
 .wchips .wchip.on{background:#ffe6a8;border-color:var(--or);font-weight:700}
-.stk{display:flex;gap:2px;margin:6px 0 4px;height:16px}
-.stk_s{flex-basis:0;min-width:6px;padding:0;min-height:0;height:16px;border:0;border-radius:2px;background:color-mix(in srgb,var(--c) 28%,#fff);overflow:hidden;display:block;text-align:left}
-.stk_s i{display:block;height:100%;background:var(--c)}
 .map-tools .li.hl{background:var(--soft)}
 .seg-lbl b{position:absolute;transform:translate(-50%,-50%);min-width:18px;text-align:center;font:700 11px/16px system-ui,sans-serif;background:#fff;color:#1b2430;border:2px solid var(--c);border-radius:4px;padding:0 3px;box-shadow:0 1px 3px #0003;white-space:nowrap}
 #lg_rows .lg_h{display:block;margin-bottom:2px}
 #lg_rows small{color:var(--mut)}
 #t_tot .pg,#t_tot .pg_f{flex:none}
 #t_tot{overflow:hidden}
+
+/* Tänava otsing */
+.stsearch{margin:10px 0 4px}
+.stsearch label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+#t_str{display:grid;gap:2px;margin-top:4px}
+#t_str .st_r{display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:32px;padding:4px 8px;font-weight:600}
+#t_str .st_r small{color:var(--mut);font-weight:400}
+.map-tools .box.found{background:#e8f4fd;border-color:#9ccaf0}
