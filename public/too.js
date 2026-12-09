@@ -277,7 +277,7 @@
     drawable();
     syncKat();
     const tot = el('t_tot');
-    if (tot && ((needRoads && !S.teed) || (needItems && !S.kihid) || refresh)) tot.textContent = 'Laen kihte OpenStreetMapist…';
+    if (tot && ((needRoads && !S.teed) || (needItems && !S.kihid) || refresh)) tot.textContent = 'Laen teid ja kihte…';
     const load = async fn => {
       try {
         const warning = await fn(refresh);
@@ -318,7 +318,8 @@
       const r = await J('diagnostika' + (S.piirkond ? '?piirkond=' + encodeURIComponent(S.piirkond) : ''));
       if (body.isConnected) {
         const ov = r.read.filter(x => /^OpenStreetMap/.test(x.nimi)), okOv = ov.filter(x => x.ok).length;
-        const note = ov.length > 1 ? (okOv ? `<p class="dg_ok" role="status">Kaardiandmed töötavad: ${okOv} / ${ov.length} serverist vastab. Rakendus kasutab töötavat serverit automaatselt, midagi pole vaja teha.</p>` : '<p class="dg_bad" role="alert">Ükski OpenStreetMapi andmeserver ei vasta. Proovi mõne minuti pärast uuesti.</p>') : '';
+        const etakOk = r.read.some(x => /ETAK/.test(x.nimi) && x.ok);
+        const note = etakOk && ov.length && !okOv ? '<p class="dg_ok" role="status">Teed tulevad Maa- ja Ruumiameti ETAK-ist ja töötavad. OpenStreetMap (kõnniteed, parklad, peatused) ei vasta praegu, proovi neid mõne minuti pärast uuesti.</p>' : ov.length > 1 ? (okOv ? `<p class="dg_ok" role="status">Kaardiandmed töötavad: ${okOv} / ${ov.length} serverist vastab. Rakendus kasutab töötavat serverit automaatselt, midagi pole vaja teha.</p>` : '<p class="dg_bad" role="alert">Ükski OpenStreetMapi andmeserver ei vasta. Proovi mõne minuti pärast uuesti.</p>') : '';
         body.innerHTML = note + `<table class="dgt">${r.read.map(x => `<tr><td>${x.ok ? 'Korras' : (/^OpenStreetMap/.test(x.nimi) && okOv ? 'Varu ei vasta' : 'Viga')}</td><td>${E(x.nimi)}</td><td>${x.ms} ms</td><td>${E(x.viga)}</td></tr>`).join('')}</table>`;
       }
     } catch (e) { if (body.isConnected) body.textContent = e.message; }
@@ -661,6 +662,7 @@
   }
   function initMap() {
     map = L.map('tmap', { zoomControl: true, preferCanvas: true, renderer: L.canvas({ tolerance: matchMedia('(pointer: coarse)').matches ? 14 : 7 }) }).setView([58.7, 25.3], 7);
+    map.attributionControl.addAttribution('Teed: Maa- ja Ruumiamet (ETAK, CC BY 4.0) · kõnniteed ja kihid © OpenStreetMap');
     for (const [pane, z] of [['map-background', 200], ['map-cadastre', 340], ['map-areas', 360], ['map-roads', 375], ['map-crossings', 390], ['map-names', 550], ['map-points', 600]]) {
       const node = map.createPane(pane);
       node.style.zIndex = z;

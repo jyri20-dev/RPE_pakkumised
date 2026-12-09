@@ -6,7 +6,7 @@ const http = require('http');
 const { startApp, t, done } = require('./_w4abi');
 
 (async () => {
-  let hits = 0, providerState = 'normal', busyLeft = 0;
+  let hits = 0, providerState = 'normal', busyLeft = 0, etakState = 'ok';
   const way = (id, name, h, pts) => ({ type: 'way', id, tags: Object.assign({ highway: h }, name ? { name } : {}), geometry: pts.map(([lat, lon]) => ({ lat, lon })) });
   const fake = http.createServer((req, res) => {
     let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
@@ -26,12 +26,20 @@ const { startApp, t, done } = require('./_w4abi');
       if (req.url.startsWith('/overpass')) { hits++; res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ elements: [
         way(1, 'Haapsalu mnt', 'primary', [[59.3040, 24.4100], [59.3045, 24.4150]]), way(2, 'Haapsalu mnt', 'primary', [[59.3045, 24.4150], [59.3050, 24.4200]]),
         way(3, 'Piiri', 'residential', [[59.3030, 24.4120], [59.3035, 24.4130]]), way(4, '', 'footway', [[59.3041, 24.4101], [59.3046, 24.4151]]) ] })); }
+      if (req.url.startsWith('/etak')) {
+        res.setHeader('Content-Type', 'application/json');
+        if (etakState === 'down') { res.statusCode = 503; return res.end('<html>maintenance</html>'); }
+        return res.end(JSON.stringify({ type: 'FeatureCollection', features: [
+          { type: 'Feature', id: 'e_501_tee_j.900', geometry: { type: 'LineString', coordinates: [[24.4100, 59.3040], [24.4150, 59.3045]] }, properties: { fid: 900, tyyp: 50, tyyp_tekst: 'Tänav', tahtsus: 30, nimetus: 'Võlts tänav', ads_nimetus: 'Võlts tänav' } },
+          { type: 'Feature', id: 'e_501_tee_j.901', geometry: { type: 'LineString', coordinates: [[24.4150, 59.3045], [24.4200, 59.3050]] }, properties: { fid: 901, tyyp: 20, tyyp_tekst: 'Tugimaantee', tahtsus: 10, nimetus: 'Võlts maantee', ads_nimetus: 'Võlts maantee' } },
+          { type: 'Feature', id: 'e_501_tee_j.902', geometry: { type: 'MultiLineString', coordinates: [[[24.4120, 59.3030], [24.4130, 59.3035]], [[24.4130, 59.3035], [24.4140, 59.3036]]] }, properties: { fid: 902, tyyp: 80, tyyp_tekst: 'Kergliiklustee', tahtsus: 30, nimetus: '' } }] }));
+      }
       if (req.url.startsWith('/nominatim')) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify([{ display_name: 'Keila, Harju maakond, Eesti', boundingbox: ['59.29', '59.32', '24.38', '24.46'] }])); }
       res.statusCode = 404; res.end();
     });
   });
   await new Promise(r => fake.listen(0, '127.0.0.1', r)); const fp = fake.address().port;
-  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_OV_RETRY_MS: '20' } });
+  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_OV_RETRY_MS: '20', RPE_ETAK: '0' } });
   const as = (ck) => (p, m = 'GET', b) => app.call('too/' + p, m, b, ck);
   const P = as(app.cookie);
   const mkUser = async (nimi, email, oigused) => { const u = await app.call('kasutajad', 'POST', { nimi, email, password: 'parool12345', roll: 'kasutaja', oigused }); assert.strictEqual(u.status, 201, JSON.stringify(u.data)); return { id: u.data.kasutaja.id, call: as(await app.login(email, 'parool12345')) }; };
@@ -231,6 +239,36 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('piirkond/' + a2.id, 'DELETE')).status, 409);
     assert.strictEqual((await P('piirkond/' + a2.id + '?koos=1', 'DELETE')).status, 200);
     const d = (await P('andmed')).data; assert.ok(!d.piirkonnad.some(x => x.id === a2.id) && !d.loigud.some(l => l.piirkondId === a2.id));
+  });
+  await t('ETAK on teede esmane allikas, kõnniteed tulevad OSM-ist, tõrke korral varuallikas ja hoiatus', async () => {
+    const app2 = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_ETAK_URL: `http://127.0.0.1:${fp}/etak`, RPE_OV_RETRY_MS: '20' } });
+    try {
+      const Q = (p, m = 'GET', b) => app2.call('too/' + p, m, b, app2.cookie);
+      const a = (await Q('piirkond', 'POST', { nimi: 'ETAK ala', bbox: [59.30, 24.40, 59.31, 24.43] })).data.piirkond;
+      const r = await Q('teed?piirkond=' + a.id);
+      assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.strictEqual(r.data.hoiatus, undefined);
+      const ids = r.data.teed.map(x => x.i);
+      assert.ok(ids.includes('e900') && ids.includes('e901') && ids.includes('e902') && ids.includes('e902_1'), 'ETAK teed (ka MultiLineString): ' + ids);
+      const st = r.data.teed.find(x => x.i === 'e900'), mt = r.data.teed.find(x => x.i === 'e901'), kl = r.data.teed.find(x => x.i === 'e902');
+      assert.strictEqual(st.n, 'Võlts tänav'); assert.strictEqual(st.h, 'residential'); assert.strictEqual(mt.h, 'secondary'); assert.strictEqual(kl.h, 'cycleway');
+      assert.deepStrictEqual(st.g[0], [59.304, 24.41], 'lat,lon järjekord');
+      assert.ok(r.data.teed.some(x => x.h === 'footway'), 'kõnniteed OSM-ist');
+      assert.ok(!r.data.teed.some(x => x.i === 1 && x.h === 'primary'), 'OSM-i teid ei dubleerita');
+      // ETAK maas → varuallikas OSM
+      etakState = 'down';
+      const b = (await Q('piirkond', 'POST', { nimi: 'ETAK ala 2', bbox: [59.30, 24.40, 59.31, 24.431] })).data.piirkond;
+      const rb = await Q('teed?piirkond=' + b.id);
+      assert.strictEqual(rb.status, 200); assert.ok(rb.data.teed.some(x => x.i === 1), 'varuallikas OSM'); etakState = 'ok';
+      // OSM maas → teed ETAK-ist, hoiatus kõnniteede kohta
+      providerState = 'offline';
+      const c2 = (await Q('piirkond', 'POST', { nimi: 'ETAK ala 3', bbox: [59.30, 24.40, 59.31, 24.432] })).data.piirkond;
+      const rc = await Q('teed?piirkond=' + c2.id);
+      assert.strictEqual(rc.status, 200); assert.match(rc.data.hoiatus, /OpenStreetMapi andmeid/); assert.ok(rc.data.teed.some(x => x.i === 'e900'), 'teed ETAK-ist ilma OSM-ita');
+      providerState = 'normal';
+      const rd = await Q('teed?piirkond=' + c2.id);
+      assert.strictEqual(rd.data.hoiatus, undefined, 'hoiatus kaob, kui OSM taastub'); assert.ok(rd.data.teed.some(x => x.h === 'footway'));
+      const dg = await Q('diagnostika'); assert.ok(JSON.stringify(dg.data).includes('ETAK'), 'diagnostika näitab ETAK-i');
+    } finally { etakState = 'ok'; providerState = 'normal'; await app2.stop(); }
   });
   await app.stop(); fake.close(); done();
 })().catch(e => { console.error(e); process.exit(1); });
