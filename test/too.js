@@ -46,6 +46,19 @@ const { startApp, t, done } = require('./_w4abi');
   const mkUser = async (nimi, email, oigused) => { const u = await app.call('kasutajad', 'POST', { nimi, email, password: 'parool12345', roll: 'kasutaja', oigused }); assert.strictEqual(u.status, 201, JSON.stringify(u.data)); return { id: u.data.kasutaja.id, call: as(await app.login(email, 'parool12345')) }; };
   let area, car1, car2, tl, L1, L2;
 
+  await t('lõigu lisamine (tänava värvimine) töötab ka siis, kui tööliike pole: tehakse üldine tööliik', async () => {
+    const pa = (await P('piirkond', 'POST', { nimi: 'Värvimise ala', bbox: [59.29, 24.38, 59.32, 24.46] })).data.piirkond;
+    assert.strictEqual((await P('andmed')).data.toolaadid.length, 0);
+    const r1 = await P('loik', 'POST', { piirkondId: pa.id, nimi: 'Esimene tänav', geom: [[[59.30, 24.41], [59.301, 24.412]]] });
+    assert.strictEqual(r1.status, 200, JSON.stringify(r1.data));
+    const tl1 = (await P('andmed')).data.toolaadid; assert.strictEqual(tl1.length, 1); assert.strictEqual(r1.data.loik.toolaadId, tl1[0].id);
+    const r2 = await P('loik', 'POST', { piirkondId: pa.id, nimi: 'Teine tänav', geom: [[[59.31, 24.41], [59.311, 24.412]]] });
+    assert.strictEqual(r2.status, 200); assert.strictEqual((await P('andmed')).data.toolaadid.length, 1, 'uut tööliiki ei tehta kordkorda');
+    const bad = await P('loik', 'POST', { piirkondId: pa.id, toolaadId: 'aaaaaaaaaa', nimi: 'X', geom: [[[59.31, 24.41], [59.311, 24.412]]] });
+    assert.strictEqual(bad.status, 400);
+    await P('loik/' + r1.data.loik.id, 'DELETE'); await P('loik/' + r2.data.loik.id, 'DELETE'); await P('toolaad/' + tl1[0].id, 'DELETE'); await P('piirkond/' + pa.id, 'DELETE');
+  });
+
   await t('piirkonna otsing (võlts-Nominatim), piirkonna salvestus ja valideerimine', async () => {
     const s = await P('otsi?q=Keila'); assert.strictEqual(s.data.tulemused[0].bbox[0], 59.29);
     assert.strictEqual((await P('piirkond', 'POST', { nimi: 'Keila', bbox: [60, 24, 59, 25] })).status, 400, 'lõuna > põhi');
