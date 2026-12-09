@@ -842,7 +842,14 @@
     await reload(); if (map) refreshMap();
     X.toast(`Kaardile paigutatud ${ok} objekti${miss ? `, ${miss} jäi käsitsi paigutada (⚠)` : ''}`);
   }
+  // Värvimisel peab kaart näitama tehnika värve; muu „Värvi järgi“ (nt Töötaja) jätaks värvitud tänava halliks
+  function tehnikaView() {
+    if (S.varvi === 'tehnika') return false;
+    S.varvi = 'tehnika'; const v = el('t_vm'); if (v) v.value = 'tehnika';
+    X.toast('Kaart näitab nüüd värve tehnika järgi, et värvitud tänav oleks nähtav'); return true;
+  }
   async function setMode(m) {
+    if (m === 'vali' || m === 'joonista') tehnikaView();
     if (m === 'vali' && S.mode !== 'vali') S.savedN = 0;
     S.mode = m; S.found = null; S.sel = null; S.edit = null; S.draw = []; selLayer.clearLayers(); drawLayer.clearLayers(); roadsLayer.clearLayers(); S.layers = new Map();
     refreshMap(); side();
@@ -982,6 +989,7 @@
   const ownerOf = g => { const ks = new Set(g.ways.map(x => wk(x.g))); return D.loigud.find(l => l.piirkondId === S.piirkond && l.geom.some(gg => gg.length > 1 && ks.has(wk(gg)))); };
   const nimetu = () => { const base = 'Nimetu teelõik', used = new Set(D.loigud.filter(l => l.piirkondId === S.piirkond).map(l => l.nimi)); if (!used.has(base)) return base; let n = 2; while (used.has(`${base} ${n}`)) n++; return `${base} ${n}`; };
   async function paint(w) {
+    tehnikaView();
     const g = collect(w), nm = g.nimi || nimetu(), th = S.brush === 'auto' ? null : S.brush;
     if (S.edit && !S.edit.geom.length) return attach(S.edit, g, th);
     const tg = S.target && D.loigud.find(l => l.id === S.target);
@@ -1267,6 +1275,7 @@
 
   // Käsitsi joonistatud joon salvestub kohe valitud värviga
   async function saveDrawn() {
+    tehnikaView();
     if (S.draw.length < 2) return X.toast('Märgi kaardil vähemalt kaks punkti');
     const nm = (S.drawName || '').trim() || nimetu(), th = S.brush === 'auto' ? '' : S.brush;
     const tg = S.target && D.loigud.find(l => l.id === S.target);
