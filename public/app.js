@@ -71,7 +71,10 @@ const SECTIONS = {
 };
 const SECTION_OF = { haldus: 'set', '': 'pak', list: 'pak', p: 'pak', uus: 'pak', hange: 'pak', hinnakiri: 'pak', pseaded: 'pak', kliendid: 'pak', statistika: 'pak', margid: 'mar', mall: 'mar', tooajad: 'too', portaal: 'por', toojaotus: 'toop', kasutajad: 'set', seaded: 'set', logi: 'set' };
 const visTabs = k => SECTIONS[k].tabs.filter(t => t[2]());
-const firstView = () => { for (const k of Object.keys(SECTIONS)) { const t = visTabs(k)[0]; if (t && k !== 'set') return t[0].slice(2); } return (visTabs('set')[0] || ['#/konto'])[0].slice(2); };
+// Isiklik menüü: osi (nt Pakkumised, Portaal) saab oma menüüst peita – õigused ei muutu, Seaded jäävad alati nähtavale. Salvestub selles brauseris.
+const menuHidden = () => { try { const a = JSON.parse(localStorage.getItem('rpe_menu_peidus') || '[]'); return Array.isArray(a) ? a.filter(k => k !== 'set') : []; } catch (e) { return []; } };
+const setMenuHidden = a => { try { localStorage.setItem('rpe_menu_peidus', JSON.stringify(a)); } catch (e) { /* privaatrežiim */ } };
+const firstView = () => { for (const k of Object.keys(SECTIONS)) { const t = visTabs(k)[0]; if (t && k !== 'set' && !menuHidden().includes(k)) return t[0].slice(2); } for (const k of Object.keys(SECTIONS)) { const t = visTabs(k)[0]; if (t && k !== 'set') return t[0].slice(2); } return (visTabs('set')[0] || ['#/konto'])[0].slice(2); };
 function drawSub(view) {
   const el = $('sub'); const k = SECTION_OF[view || ''];
   const cur0 = (a, on) => { a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); };
@@ -709,7 +712,15 @@ async function accountView() {
     <p class="hint" style="margin-top:8px">E-posti ja rolli muudab admin${isAdmin() ? ' (lehel <a href="#/kasutajad">Kasutajad</a> või <a href="#/haldus">Haldus</a>)' : ''}.</p>
     <button class="pri">Salvesta</button></form>
   <form class="card" id="apf"><h2>Muuda parooli</h2><div class="g"><label>Praegune parool<input type="password" name="old" autocomplete="current-password" required></label><label>Uus parool (vähemalt 8 märki)<input type="password" name="p1" autocomplete="new-password" minlength="8" required></label><label>Korda uut parooli<input type="password" name="p2" autocomplete="new-password" required></label></div>
-    <p class="hint" style="margin-top:8px">Pärast parooli muutmist logitakse sinu teised seadmed välja.</p><button class="pri">Muuda parooli</button></form></div>`;
+    <p class="hint" style="margin-top:8px">Pärast parooli muutmist logitakse sinu teised seadmed välja.</p><button class="pri">Muuda parooli</button></form>
+  <section class="card" id="amn"><h2>Minu menüü</h2><p class="hint">Peida osad, mida sa praegu ei vaja – menüü läheb lühemaks. See muudab ainult sinu vaadet selles brauseris, õigused jäävad samaks. Seaded on alati nähtaval.</p>
+    <div class="mods">${Object.keys(SECTIONS).filter(k => k !== 'set' && visTabs(k).length).map(k => `<label class="modopt"><input type="checkbox" data-mn="${k}"${menuHidden().includes(k) ? '' : ' checked'}><span class="sw"></span><span><b>${esc(SECTIONS[k].t)}</b><small>${menuHidden().includes(k) ? 'peidetud' : 'nähtav'}</small></span></label>`).join('')}</div></section></div>`;
+  document.querySelectorAll('#amn [data-mn]').forEach(cb => cb.onchange = () => {
+    const h = new Set(menuHidden()); if (cb.checked) h.delete(cb.dataset.mn); else h.add(cb.dataset.mn);
+    const left = Object.keys(SECTIONS).filter(k => k !== 'set' && visTabs(k).length && !h.has(k));
+    if (!left.length && !isAdmin()) { cb.checked = true; h.delete(cb.dataset.mn); toast('Vähemalt üks osa peab jääma nähtavale.'); return; }
+    setMenuHidden([...h]); navUser(); cb.closest('label').querySelector('small').textContent = cb.checked ? 'nähtav' : 'peidetud';
+  });
   $('acf').onsubmit = async e => { e.preventDefault(); const r = await api('mina', { method: 'PUT', body: { nimi: new FormData(e.target).get('nimi') } }); ME = r.kasutaja; navUser(); toast('Salvestatud.'); };
   $('apf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
@@ -3086,7 +3097,7 @@ function navUser() {
   if (!ME) return;
   $('nav_me').innerHTML = `<span class="av sm" aria-hidden="true">${esc(initials(ME.nimi))}</span><span class="nm">${esc(ME.nimi)}</span>`;
   $('nav_me').setAttribute('aria-label', 'Kasutajamenüü, ' + ME.nimi);
-  for (const a of document.querySelectorAll('#nav [data-sec]')) { const t = visTabs(a.dataset.sec); a.hidden = !t.length; if (t.length) a.setAttribute('href', t[0][0]); }
+  for (const a of document.querySelectorAll('#nav [data-sec]')) { const t = visTabs(a.dataset.sec); a.hidden = !t.length || menuHidden().includes(a.dataset.sec); if (t.length) a.setAttribute('href', t[0][0]); }
 }
 // „Jäta menüü vahele“: räsilink muudaks marsruuti, seega fookus käsitsi
 { const sk = document.querySelector('.skip'); if (sk) sk.onclick = e => { e.preventDefault(); const h = app.querySelector('h1'); (h || app).setAttribute('tabindex', '-1'); (h || app).focus(); }; }
