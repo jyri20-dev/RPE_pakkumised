@@ -385,10 +385,16 @@
   const AS = { school: ['Kool', 'K'], kindergarten: ['Lasteaed', 'L'], hospital: ['Haigla', 'H'], fire_station: ['Päästeamet', 'P'] };
   // Legend kirjeldab ainult praegu nähtavaid kihte.
   let legendTrigger = null;
+  // Valitud värvimõõtme väärtused (värv + nimi + lõikude arv ja pikkus) – legend ja küljepaneeli värvikiibid
+  function dimItems(all) {
+    const g = new Map();
+    if (all && S.varvi === 'tehnika') for (const t of D.tehnika) g.set(t.id, { id: t.id, nimi: t.nimi, c: t.varv, k: 0, m: 0 });
+    for (const l of base().filter(x => x.geom.length)) { const d = dim(l), e = g.get(d.id) || { ...d, k: 0, m: 0 }; e.k++; e.m += l.pikkus || 0; g.set(d.id, e); }
+    return [...g.values()];
+  }
   // Tööjaotuse legend: päris värvid valitud mõõtme järgi + joone kuju tähendus
   function toodLegend() {
-    const g = new Map();
-    for (const l of base().filter(x => x.geom.length)) { const d = dim(l), e = g.get(d.id) || { ...d, k: 0, m: 0 }; e.k++; e.m += l.pikkus || 0; g.set(d.id, e); }
+    const g = new Map(dimItems(false).map(e => [e.id, e]));
     const line = (w, op, dots) => `<svg width="24" height="10" aria-hidden="true"><line x1="2" x2="22" y1="5" y2="5" stroke="#4b5563" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>${dots ? '<line x1="2" x2="22" y1="5" y2="5" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1 4"/>' : ''}</svg>`;
     return `<li class="lg_h"><b>Tööjaotus</b> <small>värv = ${VARV_NIMI[S.varvi] || 'tehnika'}</small></li>`
       + [...g.values()].sort((x, y) => y.k - x.k).map(e => `<li><span class="lgi"><i class="sw2 line" style="--c:${E(e.c)}"></i></span><span>${E(e.nimi)} <small>${e.k} · ${fmtM(e.m)}</small></span></li>`).join('')
@@ -452,7 +458,9 @@
       ${!D.piirkonnad.length ? `<p class="muted map-no-area">${ed ? 'Otsi ülal linn või vald, vali see kaardil ja vajuta „Vali piirkonnaks“.' : 'Piirkondi pole veel lisatud.'}</p>` : ''}`;
     el('t_work_area').innerHTML = `<details class="map-work" id="t_work"${workOpen ? ' open' : ''}><summary>Tööjaotus</summary>
       <label for="t_t">Tööliik</label><select id="t_t"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
-      <div class="seg"><span style="font-size:12px">Värv:</span>${[['tehnika', 'tehnika'], ['auto', 'auto'], ...(ed ? [['tootaja', 'töötaja']] : []), ['toolaad', 'tööliik'], ['staatus', 'tehtud']].map(([k, t]) => `<button data-v="${k}" class="${S.varvi === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="vrow"><label for="t_vm">Värvi järgi</label><select id="t_vm">${[['tehnika', 'Tehnika'], ['auto', 'Auto'], ...(ed ? [['tootaja', 'Töötaja']] : []), ['toolaad', 'Tööliik'], ['staatus', 'Tehtud / ootel']].map(([k, t]) => `<option value="${k}"${S.varvi === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="vchips" aria-label="Kaardil kasutatavad värvid">${dimItems(true).sort((x, y) => (y.k - x.k) || x.nimi.localeCompare(y.nimi, 'et')).map(e => `<span class="vchip" title="${E(e.nimi)}${e.k ? ': ' + e.k + ' lõiku, ' + fmtM(e.m) : ''}"><i style="background:${E(e.c)}"></i>${E(e.nimi)}</span>`).join('') || '<small class="muted">Kaardil värvitud lõike veel pole</small>'}</div>
+      ${ed ? `<div class="seg">${S.varvi === 'tehnika' ? '<button type="button" data-mg="th">⚙ Halda tehnikat</button>' : S.varvi === 'auto' ? '<button type="button" data-mg="car">⚙ Halda autosid</button>' : S.varvi === 'toolaad' ? '<button type="button" data-mg="tl">⚙ Halda tööliike</button>' : S.varvi === 'tootaja' ? '<small class="muted">Töötajad määratakse tehnika all („Halda tehnikat“).</small>' : ''}</div>` : ''}
       <div id="t_pan"></div>
       <div class="map-th-head"><h3>Lõigud (${lsl.length}${S.warn ? ' / ' + ls.length : ''})</h3>${ls.length ? '<button type="button" id="t_csv" title="Laadi lõigud alla CSV-failina (Excel)">CSV</button>' : ''}</div>
       ${ls.length > 6 ? '<input type="search" id="t_q" placeholder="Otsi lõiku…" aria-label="Otsi lõiku" autocomplete="off">' : ''}
@@ -509,7 +517,7 @@
   function editorHtml() {
     if (!canEdit()) return D.roll.juht ? '<p class="muted">Sa näed ainult oma auto lõike. Märgi tehtud töö linnukesega.</p>' : '';
     const a = curArea(); if (!a) return '<div class="box">Vali kaardil töötamiseks kõigepealt piirkond.</div>';
-    const modes = `<div class="seg"><button data-m="vaata" class="${S.mode === 'vaata' ? 'on' : ''}">Vaata</button><button data-m="vali" class="${S.mode === 'vali' ? 'on' : ''}">Vali tänav</button><button data-m="joonista" class="${S.mode === 'joonista' ? 'on' : ''}">Joonista</button></div>`;
+    const modes = `<div class="seg"><span style="font-size:12px;color:var(--mut)">Režiim:</span><button data-m="vaata" class="${S.mode === 'vaata' ? 'on' : ''}">Vaata</button><button data-m="vali" class="${S.mode === 'vali' ? 'on' : ''}">Vali tänav</button><button data-m="joonista" class="${S.mode === 'joonista' ? 'on' : ''}">Joonista</button></div>`;
     let box = '';
     if (S.mode === 'vali') {
       box = !S.teed ? '<div class="box">Laen tänavaid…</div>' : `${foundHtml()}<div class="box brush"><b>Pintsel</b> <small>– klõpsa tänaval, see värvub kohe</small>
@@ -534,7 +542,8 @@
   function bindSide() {
     if (el('t_sf')) el('t_sf').onsubmit = placeSearch;
     el('t_t').onchange = e => { S.toolaad = e.target.value; refreshMap(); side(); };
-    document.querySelectorAll('#t_work_area [data-v]').forEach(b => b.onclick = () => { S.varvi = b.dataset.v; refreshMap(); side(); });
+    if (el('t_vm')) el('t_vm').onchange = e => { S.varvi = e.target.value; refreshMap(); side(); };
+    document.querySelectorAll('[data-mg]').forEach(b => b.onclick = () => ({ th: () => techDialog(), car: carsDialog, tl: typesDialog })[b.dataset.mg]());
     el('t_loc').onclick = () => map.locate({ setView: true, maxZoom: 17 });
     document.querySelectorAll('#t_work_area [data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
     document.querySelectorAll('#t_work_area [data-br]').forEach(b => b.onclick = () => { S.brush = b.dataset.br; el('t_pan').innerHTML = editorHtml(); bindSide(); });
