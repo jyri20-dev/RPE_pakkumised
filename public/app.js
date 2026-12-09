@@ -71,6 +71,12 @@ const SECTIONS = {
 };
 const SECTION_OF = { haldus: 'set', '': 'pak', list: 'pak', p: 'pak', uus: 'pak', hange: 'pak', hinnakiri: 'pak', pseaded: 'pak', kliendid: 'pak', statistika: 'pak', margid: 'mar', mall: 'mar', tooajad: 'too', portaal: 'por', toojaotus: 'toop', kasutajad: 'set', seaded: 'set', logi: 'set' };
 const visTabs = k => SECTIONS[k].tabs.filter(t => t[2]());
+// „Aita mõista“: selgitavad tekstid (klass .aita ja .hint) on nähtavad, kui lüliti on sees. Vaikimisi sees; salvestub selles brauseris.
+const aitaOn = () => { try { return localStorage.getItem('rpe_aita') !== '0'; } catch (e) { return true; } };
+const applyAita = () => { document.body.classList.toggle('aita-off', !aitaOn()); document.querySelectorAll('.aita-cb').forEach(c => { c.checked = aitaOn(); }); };
+const setAita = on => { try { localStorage.setItem('rpe_aita', on ? '1' : '0'); } catch (e) { /* privaatrežiim */ } applyAita(); };
+document.addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('aita-cb')) setAita(e.target.checked); });
+applyAita();
 // Isiklik menüü: osi (nt Pakkumised, Portaal) saab oma menüüst peita – õigused ei muutu, Seaded jäävad alati nähtavale. Salvestub selles brauseris.
 const menuHidden = () => { try { const a = JSON.parse(localStorage.getItem('rpe_menu_peidus') || '[]'); return Array.isArray(a) ? a.filter(k => k !== 'set') : []; } catch (e) { return []; } };
 const setMenuHidden = a => { try { localStorage.setItem('rpe_menu_peidus', JSON.stringify(a)); } catch (e) { /* privaatrežiim */ } };
@@ -733,6 +739,7 @@ async function accountView() {
 function helpView(open) {
   const sec = (id, title, body, show = true) => show ? `<details class="card" id="abi_${id}"${open === id ? ' open' : ''}><summary><h2>${title}</h2></summary><div class="abi">${body}</div></details>` : '';
   app.innerHTML = `<div class="wrap"><div class="phead"><h1>Abi</h1></div><p class="hint lead">Lühijuhendid programmi osade kohta. Klõpsa pealkirjal, et juhend avada.</p>
+  <label class="aita-sw keep"><input type="checkbox" class="aita-cb"><span class="sw"></span><span><b>Aita mõista</b><small>Näitab programmis selgitavaid väikeseid tekste. Kui lüliti on väljas, on need peidus.</small></span></label>
   ${sec('pakkumine', 'Pakkumise koostamine päringust', `<ol>
     <li>Ava <b>Pakkumised → + Uus päringust → Võta Outlookist</b> ja vali kiri. Rakendus alustab analüüsi kohe. Võid ka kleepida kirja teksti või lohistada salvestatud .eml-faili ja vajutada <b>Analüüsi päringut</b>.</li>
     <li>Kontrolli kliendi tähtaega, kululoendit ja tööde kestust. Kui lingitud failid on laaditud, saad analüüsi nendega korrata. Jaotises <b>Mis failidest leiti</b> on loetud andmed koos failinimedega.</li>

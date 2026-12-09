@@ -64,7 +64,7 @@
     <button type="button" class="pri stg-tl-save" hidden${dis}>Salvesta</button>
     <button type="button" class="stg-dang stg-tl-del" aria-label="Kustuta tööliik ${E(t.nimi)}"${locked || !editable ? ' disabled' : ''}${locked ? ' title="Kustuta või liiguta lõigud enne"' : ''}>Kustuta</button>
   </div>
-  ${locked ? '<div class="stg-note stg-tl-hint">Kustuta või liiguta lõigud enne.</div>' : ''}
+  ${locked ? '<div class="stg-note keep stg-tl-hint">Kustuta või liiguta lõigud enne.</div>' : ''}
 </div>`;
       };
 

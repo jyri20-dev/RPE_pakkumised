@@ -1305,3 +1305,15 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 .hgw { color: #a35200; }
 .hgres h4 { margin: 12px 0 2px; font-size: .95rem; }
 @media (max-width: 700px) { .hgkv th { width: 110px; } .hgob td.hgs { display: none; } }
+
+/* „Aita mõista“ lüliti: väljas → selgitavad tekstid peidus */
+body.aita-off .aita,body.aita-off .hint:not(.keep),body.aita-off .stg-note:not(.keep),body.aita-off .stg-kk-lead,body.aita-off .stg-kk-sh p{display:none!important}
+.aita-sw{display:flex;gap:12px;align-items:center;margin:0 0 14px;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);max-width:560px}
+.aita-sw input{position:absolute;opacity:0;pointer-events:none}
+.aita-sw small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.aita-sw .sw{flex:none}
+.aita-sw input:checked+.sw{background:var(--or,#f59e0b)}
+.aita-sw input:focus-visible+.sw{outline:3px solid rgb(250 162 28/.6);outline-offset:2px}
+.aita-mn{display:flex;gap:8px;align-items:center;padding:6px 12px;cursor:pointer;font-size:14px}
+.aita-mn input{width:auto;margin:0}
+.aita-sw input:checked+.sw::after{transform:translateX(16px)}

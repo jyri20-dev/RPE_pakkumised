@@ -29,7 +29,7 @@
   function show(id) {
     const ctx = ctxG, s = REG[id]; if (!host || !s) return; cur = id;
     const main = host.querySelector('#stg_main'); main.setAttribute('aria-labelledby', 'stg_t');
-    main.innerHTML = `<header class="stg-sh"><h2 id="stg_t">${esc(s.title)}</h2>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}</header><div class="stg-body" id="stg_body"></div>`;
+    main.innerHTML = `<header class="stg-sh"><h2 id="stg_t">${esc(s.title)}</h2>${s.desc ? `<p class="aita">${esc(s.desc)}</p>` : ''}</header><div class="stg-body" id="stg_body"></div>`;
     const body = main.querySelector('#stg_body');
     const sec = Object.assign({}, ctx, { rerender: () => { if (host && cur === id) { const st = main.scrollTop; renderBody(); main.scrollTop = st; host.querySelector('.stg-nav').innerHTML = navHtml(ctx); bindNav(); } }, go: show, close });
     const renderBody = () => { try { const r = s.render(body, sec); if (r && r.catch) r.catch(e => { body.innerHTML = `<p class="stg-empty">${esc(e && e.message || e)}</p>`; }); } catch (e) { body.innerHTML = `<p class="stg-empty">${esc(e && e.message || e)}</p>`; } };

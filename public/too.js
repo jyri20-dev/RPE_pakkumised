@@ -514,7 +514,7 @@
       </section>
     </details>
     <details class="map-work" id="t_tech"${el('t_tech') && !el('t_tech').open ? '' : ' open'}><summary><span class="mt-ic" aria-hidden="true">🎨</span><span class="mt-t">Tehnika</span><small class="mt-n">${D.tehnika.length}</small></summary>
-      <div class="map-th-head"><small>Klõpsa värvil = näita kaardil ainult seda${ed ? ' · 🖌 = pintsel' : ''}</small></div>
+      <div class="map-th-head aita"><small>Klõpsa värvil = näita kaardil ainult seda${ed ? ' · 🖌 = pintsel' : ''}</small></div>
       ${D.tehnika.map(t => `<div class="lgr${S.thFilter === t.id ? ' on' : ''}"><button type="button" class="lgb${S.thFilter === t.id ? ' on' : ''}" data-th="${t.id}" aria-pressed="${S.thFilter === t.id}" title="${E(S.thFilter === t.id ? 'Klõpsa, et näidata kõiki tehnikaid' : 'Klõpsa, et näidata kaardil ainult seda')}${t.kirjeldus ? ' – ' + E(t.kirjeldus) : ''}"><span class="cw" style="background:${E(t.varv)}"></span><b>${E(t.nimi)}</b><span>${cnt(t)}</span>${thWho(t) ? `<small class="lgw">${thWho(t)}</small>` : ''}</button><span class="lgr-a"><button type="button" class="lgr-i" data-thi="${t.id}" title="Andmed ja lõigud" aria-label="Andmed: ${E(t.nimi)}">ⓘ</button>${ed ? `<button type="button" class="lgr-b${S.brush === t.id ? ' on' : ''}" data-thb="${t.id}" aria-pressed="${S.brush === t.id}" title="Kasuta pintslina (värvi tänavaid selle tehnikaga)" aria-label="Pintsel: ${E(t.nimi)}">🖌</button>` : ''}</span></div>`).join('')}
       ${noTh ? `<div class="lgb" style="cursor:default"><span class="cw" style="background:#9ca3af"></span>Tehnika määramata<span>${noTh}</span></div>` : ''}
       ${S.thFilter ? '<button id="t_thall">Näita kõiki tehnikaid</button>' : ''}
@@ -566,19 +566,19 @@
     const hint = S.mode === 'vali' ? 'Klõpsa kaardil tänava lähedal – tänav värvub kohe.' : S.mode === 'joonista' ? 'Klõpsa kaardil punktid mööda tänavat ja vajuta „Salvesta joon“.' : 'Tänavate lisamiseks vali „Vali tänav“ või „Joonista“.';
     const modes = D.tehnika.length ? `<div class="pt"><div class="pt-s"><span class="pt-n">1</span>Vali värv</div>
       <div class="pt-pal" role="group" aria-label="Värv">${D.tehnika.map(t => `<button type="button" data-br="${t.id}" class="pt-c${S.brush === t.id ? ' on' : ''}" aria-pressed="${S.brush === t.id}"><i style="background:${E(t.varv)}"></i><span>${E(t.nimi)}</span></button>`).join('')}<button type="button" data-br="auto" class="pt-c pt-auto${S.brush === 'auto' ? ' on' : ''}" aria-pressed="${S.brush === 'auto'}" title="Tänav värvitakse nimekirja objekti värviga; uus joon jääb halliks"><i>✨</i><span>Automaatselt</span></button></div>
-      <small class="pt-note">Iga värv tähendab kindlat tööd. Värve muudad menüüs Seaded → Tehnika.</small>
+      <small class="pt-note aita">Iga värv tähendab kindlat tööd. Värve muudad menüüs Seaded → Tehnika.</small>
       <div class="pt-s"><span class="pt-n">2</span>Kuhu lisada</div>
       <select id="t_tg" aria-label="Kuhu lisada"><option value="">➕ Uus lõik</option>${nog.length ? `<optgroup label="Nimekirjas, kaardil määramata">${nog.map(lopt).join('')}</optgroup>` : ''}${og.length ? `<optgroup label="Lisa olemasolevale lõigule">${og.map(lopt).join('')}</optgroup>` : ''}</select>
       ${tgt ? `<div class="pt-tg">Lisatakse lõiku <b>${E(tgt.nimi)}</b>${tgt.geom.length ? ' (praegu ' + fmtM(tgt.pikkus || 0) + ')' : ''}</div>` : ''}
       <div class="pt-s"><span class="pt-n">3</span>Kuidas</div>
       <div class="pt-ms" role="group" aria-label="Režiim">${modeB('vali', '👆', 'Vali tänav', '')}${modeB('joonista', '✏️', 'Joonista', '')}${modeB('vaata', '👁', 'Vaata', '')}</div>
-      <div class="pt-hint">${hint}</div></div>` : `<div class="box">Värve (tehnikat) pole veel – <button type="button" id="t_gotech" class="link">lisa need siin</button>, siis saad tänavaid värvida.</div>`;
+      <div class="pt-hint aita">${hint}</div></div>` : `<div class="box">Värve (tehnikat) pole veel – <button type="button" id="t_gotech" class="link">lisa need siin</button>, siis saad tänavaid värvida.</div>`;
     let box = '';
     if (S.mode === 'vali') {
       box = !S.teed ? '<div class="box">Laen tänavaid…</div>' : `${foundHtml()}<div class="box brush">
         <label style="font-weight:400;display:flex;gap:6px;align-items:center"><input type="checkbox" id="t_sw" ${S.sidewalks ? 'checked' : ''} style="width:auto"> Kõnniteed ja kergliiklusteed tänavaga kaasa</label>
-        <small class="muted">Shift + klõps: lisa / eemalda üksik teelõik ja täida vorm käsitsi. Klõps tänava lähedal värvib lähima tänava.</small>
-        <small class="muted">Tänavat ei leia? Vali ülal „Joonista“.</small>
+        <small class="muted aita">Shift + klõps: lisa / eemalda üksik teelõik ja täida vorm käsitsi. Klõps tänava lähedal värvib lähima tänava.</small>
+        <small class="muted aita">Tänavat ei leia? Vali ülal „Joonista“.</small>
         <div class="seg brush-save"><span class="sv" role="status">✔ ${S.savedN ? `Salvestatud (${S.savedN} värvimist)` : 'Muudatused salvestuvad kohe'}</span></div>
         <div class="seg">${S.undo ? `<button id="t_undo">↶ Võta tagasi: ${E(S.undo.nimi)}</button>` : ''}<button id="t_fin" class="pri">Salvesta ja lõpeta</button></div></div>`;
     }
@@ -1227,7 +1227,7 @@
     const head = `<div class="mkh"><img src="${MK_URL(m.nr)}" alt=""><div><b>nr ${E(m.nr)}</b><br>${E(i.nimi)}</div></div>`;
     if (!ed) return `<div class="pk mkp">${head}${m.vaartus ? `<div>Väärtus: ${E(m.vaartus)}${unit ? ' ' + unit : ''}</div>` : ''}${m.markus ? `<div>${E(m.markus)}</div>` : ''}<div>Kogus: ${m.kogus || 1}</div></div>`;
     return `<div class="pk mkp">${head}<label>Väärtus${unit ? ' (' + unit + ')' : ''}<input id="mk_v" value="${E(m.vaartus)}" maxlength="12"></label><label>Märkus<input id="mk_m" value="${E(m.markus)}" maxlength="200" placeholder="nt paigalduskoht, kinnitus"></label><label>Kogus<input id="mk_k" type="number" min="1" max="999" value="${m.kogus || 1}"></label>
-      <div class="seg" style="margin-top:6px"><button type="button" data-mk="save">Salvesta</button><button type="button" data-mk="del" class="dang">Kustuta</button></div><small class="muted">Märki saab lohistada.</small></div>`;
+      <div class="seg" style="margin-top:6px"><button type="button" data-mk="save">Salvesta</button><button type="button" data-mk="del" class="dang">Kustuta</button></div><small class="muted aita">Märki saab lohistada.</small></div>`;
   }
   function bindSignPopup(popup, m, mk) {
     const box = popup.getElement(); if (!box) return;
@@ -1254,7 +1254,7 @@
     if (!S.piirkond) { X.toast('Vali kõigepealt piirkond'); return; }
     const st = { k: '__pop', q: '', pick: null };
     const m = modal(`<style>#t_modal .mkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:10px 0}#t_modal .mkt{display:grid;gap:4px;justify-items:center;padding:6px;border:2px solid #e3e6ea;border-radius:6px;background:#fff;cursor:pointer;font-size:12px;text-align:center}#t_modal .mkt img{width:64px;height:64px;object-fit:contain}#t_modal .mkt[aria-pressed=true]{border-color:#f59e0b;background:#fff7e6}#t_modal .mkt b{font-size:12px}#t_modal .mkt span{color:#5b6573;line-height:1.2}#t_modal .mkc{display:flex;flex-wrap:wrap;gap:6px}#t_modal .mkc button[aria-pressed=true]{background:#1f2937;color:#fff}</style>
-      <h3 style="margin:0 0 6px">Lisa liiklusmärk kaardile</h3><p class="muted" style="margin:0 0 8px">Märgid on rpe.ee märgikoostaja kataloogist (${cat.margid.length} märki). Vali märk, siis klõpsa kaardil.</p>
+      <h3 style="margin:0 0 6px">Lisa liiklusmärk kaardile</h3><p class="muted aita" style="margin:0 0 8px">Märgid on rpe.ee märgikoostaja kataloogist (${cat.margid.length} märki). Vali märk, siis klõpsa kaardil.</p>
       <input type="search" id="mk_q" placeholder="Otsi nime või numbri järgi, nt 351 või parkimine" aria-label="Otsi märki" style="width:100%">
       <div class="mkc" id="mk_c" style="margin-top:8px"></div><div class="mkg" id="mk_g" role="listbox" aria-label="Märgid"></div>
       <div id="mk_f" style="position:sticky;bottom:0;background:#fff;padding-top:8px;border-top:1px solid #e3e6ea;display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>`);
@@ -1410,7 +1410,7 @@
   }
   function chooser(nm, list, allowNew) {
     return new Promise(res => {
-      const m = modal(`<h2>Mis objektile „${E(nm)}“ vastab?</h2><p class="muted">Nimekirjas on mitu sobivat objekti. Vali õige.</p>${list.map(l => `<div class="li" data-id="${l.id}"><span class="cw" style="background:${E((thOf(l) || { varv: '#9ca3af' }).varv)}"></span><span style="flex:1"><b>${l.nr ? E(l.nr) + '. ' : ''}${E(l.nimi)}</b>${l.geom.length ? ' (juba kaardil)' : ''}<small>${E(l.markus)} · ${l.laius ? String(l.laius).replace('.', ',') + ' m' : ''}</small></span></div>`).join('')}${allowNew ? '<div class="seg"><button id="ch_new">Loo uus lõik selle tänava nimega</button></div>' : ''}`);
+      const m = modal(`<h2>Mis objektile „${E(nm)}“ vastab?</h2><p class="muted aita">Nimekirjas on mitu sobivat objekti. Vali õige.</p>${list.map(l => `<div class="li" data-id="${l.id}"><span class="cw" style="background:${E((thOf(l) || { varv: '#9ca3af' }).varv)}"></span><span style="flex:1"><b>${l.nr ? E(l.nr) + '. ' : ''}${E(l.nimi)}</b>${l.geom.length ? ' (juba kaardil)' : ''}<small>${E(l.markus)} · ${l.laius ? String(l.laius).replace('.', ',') + ' m' : ''}</small></span></div>`).join('')}${allowNew ? '<div class="seg"><button id="ch_new">Loo uus lõik selle tänava nimega</button></div>' : ''}`);
       let done = false; const fin = v => { if (!done) { done = true; m.remove(); res(v); } };
       m.querySelectorAll('[data-id]').forEach(r => r.onclick = () => fin(list.find(x => x.id === r.dataset.id)));
       if (el('ch_new')) el('ch_new').onclick = () => fin('uus');
