@@ -1239,25 +1239,22 @@
     el('a_cur').onclick = () => { if (!el('a_n').value.trim()) return X.toast('Sisesta piirkonna nimi'); const b = map.getBounds(); save(el('a_n').value, [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]); };
     el('a_q').focus();
   }
-  async function importDialog() {
-    let varvid = {};
-    const m = modal(`<h2>Impordi objektide nimekiri</h2><p class="muted">Vali fail (Excel, CSV või PDF-tabel veergudega <b>Nr, Nimi, Tehnika, Laius</b>). Failist võetakse ainult numbrid, nimed, tehnika (värv) ja laius – muud tekstid jäetakse välja. Tehnika, mida veel pole, luuakse automaatselt (Džiip roheline, Hako / Avant punane, segatöö / täpsustada kollane). Tänavad tulevad nimekirja märgiga ⚠ – klõpsa objektil ja seejärel kaardil tänaval, et see sinna paigutada.</p>
-      <div class="seg" style="flex-wrap:wrap"><input type="file" id="i_f" accept=".xlsx,.xlsm,.csv,.txt,.tsv,.pdf" aria-label="Nimekirja fail"><button type="button" id="i_rd" class="pri">Loe fail</button></div>
-      <label for="i_t">Nimekiri (nr; nimi; tehnika; laius) – saad enne importi muuta</label><textarea id="i_t" style="min-height:200px;width:100%;box-sizing:border-box;font-family:monospace;font-size:.8em" placeholder="1; Haapsalu mnt; Džiip; 2,5"></textarea>
-      <label for="i_l">Tööliik</label><select id="i_l">${D.toolaadid.map(t => `<option value="${t.id}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select><div class="seg"><button class="pri" id="i_go">Impordi piirkonda „${E(curArea().nimi)}“</button></div>`);
-    el('i_rd').onclick = async () => {
-      const f = el('i_f').files[0]; if (!f) return X.toast('Vali kõigepealt fail');
+  function importDialog() {
+    const m = modal(`<h2>Impordi tänavad failist</h2>
+      <p style="margin:0 0 10px"><a href="/api/too/impordi-naidis" download>⬇ Lae alla näidisfail (Excel)</a></p>
+      <input type="file" id="i_f" accept=".xlsx,.xlsm,.csv,.txt,.pdf" aria-label="Fail" style="width:100%">
+      <label for="i_l">Tööliik</label><select id="i_l">${D.toolaadid.map(t => `<option value="${t.id}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>
+      <div class="seg"><button class="pri" id="i_go">Impordi piirkonda „${E(curArea().nimi)}“</button></div>`);
+    el('i_go').onclick = async () => {
+      const f = el('i_f').files[0]; if (!f) return X.toast('Vali fail');
       if (f.size > 25e6) return X.toast('Fail on liiga suur (max 25 MB)');
-      el('i_rd').disabled = true;
+      el('i_go').disabled = true;
       try {
         const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
-        const r = await J('impordi-fail', { name: f.name, data }); varvid = r.varvid || {};
-        el('i_t').value = r.read.map(x => x.join('; ')).join('\n'); X.toast(`Failist leiti ${r.read.length} objekti`);
-      } catch (er) { X.toast(er.message); } finally { el('i_rd').disabled = false; }
-    };
-    el('i_go').onclick = async () => {
-      const read = el('i_t').value.split('\n').map(x => x.trim()).filter(Boolean).map(x => x.split(';').map(y => y.trim()));
-      try { const r = await J('impordi', { piirkondId: S.piirkond, toolaadId: el('i_l').value, read, varvid }); X.toast(`Imporditud ${r.lisatud}, vahele jäetud ${r.vahele}${r.tehnika.length ? '; lisati tehnika: ' + r.tehnika.join(', ') : ''}`); m.remove(); await reload(); } catch (er) { X.toast(er.message); }
+        const p = await J('impordi-fail', { name: f.name, data });
+        const r = await J('impordi', { piirkondId: S.piirkond, toolaadId: el('i_l').value, read: p.read, varvid: p.varvid });
+        X.toast(`Imporditud ${r.lisatud}${r.vahele ? ', vahele jäetud ' + r.vahele : ''}${r.tehnika.length ? '; lisati tehnika: ' + r.tehnika.join(', ') : ''}`); m.remove(); await reload();
+      } catch (er) { X.toast(er.message); el('i_go') && (el('i_go').disabled = false); }
     };
   }
   function descDialog() {
