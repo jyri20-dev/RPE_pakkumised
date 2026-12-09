@@ -6,7 +6,7 @@ const http = require('http');
 const { startApp, t, done } = require('./_w4abi');
 
 (async () => {
-  let hits = 0, providerState = 'normal', busyLeft = 0, etakState = 'ok';
+  let hits = 0, providerState = 'normal', busyLeft = 0, etakState = 'ok', margiHits = 0, margiDown = false;
   const way = (id, name, h, pts) => ({ type: 'way', id, tags: Object.assign({ highway: h }, name ? { name } : {}), geometry: pts.map(([lat, lon]) => ({ lat, lon })) });
   const fake = http.createServer((req, res) => {
     let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
@@ -26,6 +26,7 @@ const { startApp, t, done } = require('./_w4abi');
       if (req.url.startsWith('/overpass')) { hits++; res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ elements: [
         way(1, 'Haapsalu mnt', 'primary', [[59.3040, 24.4100], [59.3045, 24.4150]]), way(2, 'Haapsalu mnt', 'primary', [[59.3045, 24.4150], [59.3050, 24.4200]]),
         way(3, 'Piiri', 'residential', [[59.3030, 24.4120], [59.3035, 24.4130]]), way(4, '', 'footway', [[59.3041, 24.4101], [59.3046, 24.4151]]) ] })); }
+      if (req.url.startsWith('/margipilt/')) { margiHits++; if (margiDown) { res.statusCode = 503; return res.end('down'); } res.setHeader('Content-Type', 'image/svg+xml'); return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="red"/></svg>'); }
       if (req.url.startsWith('/etak')) {
         res.setHeader('Content-Type', 'application/json');
         if (etakState === 'down') { res.statusCode = 503; return res.end('<html>maintenance</html>'); }
@@ -39,7 +40,7 @@ const { startApp, t, done } = require('./_w4abi');
     });
   });
   await new Promise(r => fake.listen(0, '127.0.0.1', r)); const fp = fake.address().port;
-  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_OV_RETRY_MS: '20', RPE_ETAK: '0' } });
+  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_OV_RETRY_MS: '20', RPE_ETAK: '0', RPE_MARGID_URL: `http://127.0.0.1:${fp}/margipilt/%s` } });
   const as = (ck) => (p, m = 'GET', b) => app.call('too/' + p, m, b, ck);
   const P = as(app.cookie);
   const mkUser = async (nimi, email, oigused) => { const u = await app.call('kasutajad', 'POST', { nimi, email, password: 'parool12345', roll: 'kasutaja', oigused }); assert.strictEqual(u.status, 201, JSON.stringify(u.data)); return { id: u.data.kasutaja.id, call: as(await app.login(email, 'parool12345')) }; };
@@ -239,6 +240,25 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('piirkond/' + a2.id, 'DELETE')).status, 409);
     assert.strictEqual((await P('piirkond/' + a2.id + '?koos=1', 'DELETE')).status, 200);
     const d = (await P('andmed')).data; assert.ok(!d.piirkonnad.some(x => x.id === a2.id) && !d.loigud.some(l => l.piirkondId === a2.id));
+  });
+  await t('liiklusmärgid: kataloog, pildi vahemälu, märgi lisamine/muutmine/kustutamine ja õigused', async () => {
+    const ma = (await P('piirkond', 'POST', { nimi: 'Märkide ala', bbox: [59.30, 24.40, 59.31, 24.41] })).data.piirkond;
+    const kat = (await P('margid')).data; assert.strictEqual(kat.margid.length, 274); assert.ok(kat.margid.some(m => m.nr === '575a' && m.nimi === 'Parkla') && kat.pop.includes('331') && kat.kat.keeld);
+    const raw = async (u, ck) => app.raw('too/' + u, 'GET', undefined, ck === undefined ? app.cookie : ck);
+    const r1 = await raw('margipilt/331'); assert.strictEqual(r1.status, 200); assert.match(r1.headers.get('content-type'), /image\/svg\+xml/); assert.match(r1.headers.get('content-security-policy'), /sandbox/);
+    const h1 = margiHits; const r2 = await raw('margipilt/331.svg'); assert.strictEqual(r2.status, 200); assert.strictEqual(margiHits, h1, 'teine päring tuleb vahemälust');
+    assert.strictEqual((await raw('margipilt/999')).status, 404); assert.strictEqual((await raw('margipilt/..%2Fandmed')).status, 404);
+    margiDown = true; const r3 = await raw('margipilt/362'); assert.strictEqual(r3.status, 200); assert.match(await r3.text(), /362/, 'tõrke korral asendusmärk'); assert.strictEqual(r3.headers.get('cache-control'), 'no-store'); margiDown = false;
+    const mr = await P('mark', 'POST', { piirkondId: ma.id, nr: '351', lat: 59.3, lng: 24.4, vaartus: '30', markus: 'Töö alguses' }); if (mr.status !== 200) throw new Error('mark: ' + JSON.stringify(mr.data)); const m = mr.data.mark; assert.ok(m.id && m.nr === '351' && m.vaartus === '30');
+    assert.strictEqual((await P('mark', 'POST', { piirkondId: ma.id, nr: 'xx', lat: 59.3, lng: 24.4 })).status, 400);
+    assert.strictEqual((await P('mark', 'POST', { piirkondId: ma.id, nr: '351', lat: 999, lng: 24.4 })).status, 400);
+    assert.strictEqual((await P('mark', 'POST', { piirkondId: 'aaaaaaaaaa', nr: '351', lat: 59.3, lng: 24.4 })).status, 400);
+    const mv = (await P('mark', 'POST', { id: m.id, nr: '999', lat: 59.31, lng: 24.41, vaartus: '40' })).data.mark; assert.strictEqual(mv.nr, '351', 'märgi liiki ei muudeta'); assert.strictEqual(mv.lat, 59.31); assert.strictEqual(mv.vaartus, '40');
+    assert.ok((await P('andmed')).data.margid.some(x => x.id === m.id));
+    const V = viewer.call, D2 = driver.call;
+    assert.ok((await V('andmed')).data.margid.some(x => x.id === m.id), 'vaataja näeb märke'); assert.strictEqual((await V('mark', 'POST', { piirkondId: ma.id, nr: '351', lat: 59.3, lng: 24.4 })).status, 403); assert.strictEqual((await V('mark/' + m.id, 'DELETE')).status, 403); assert.strictEqual((await D2('mark/' + m.id, 'DELETE')).status, 403);
+    assert.strictEqual((await P('piirkond/' + ma.id, 'DELETE')).status, 409, 'märkidega piirkonda ei kustutata kogemata');
+    assert.strictEqual((await P('mark/' + m.id, 'DELETE')).status, 200); assert.ok(!(await P('andmed')).data.margid.some(x => x.id === m.id)); assert.strictEqual((await P('mark/' + m.id, 'DELETE')).status, 404); assert.strictEqual((await P('piirkond/' + ma.id, 'DELETE')).status, 200);
   });
   await t('ETAK on teede esmane allikas, kõnniteed tulevad OSM-ist, tõrke korral varuallikas ja hoiatus', async () => {
     const app2 = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_ETAK_URL: `http://127.0.0.1:${fp}/etak`, RPE_OV_RETRY_MS: '20' } });

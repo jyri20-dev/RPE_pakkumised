@@ -1,0 +1,274 @@
+111|Tõkkepuuga raudteeülesõidukoht|hoiatus|0|
+112|Tõkkepuuta raudteeülesõidukoht|hoiatus|0|
+121|Üherööpmeline raudtee|hoiatus|0|
+122|Mitmerööpmeline raudtee|hoiatus|0|
+128|Ees on raudteeülesõidukoht|hoiatus|0|
+131|Lõikumine trammiteega|hoiatus|0|
+132|Samaliigiliste teede ristmik|hoiatus|0|
+136|Ringristmik|hoiatus|0|
+137|Foor|hoiatus|0|
+138|Kaldapealne|hoiatus|0|
+141|Ohtlik kurv paremale|hoiatus|0|
+142|Ohtlik kurv vasakule|hoiatus|0|
+144|Ohtlikud kurvid|hoiatus|0|
+145|Järsk lang|hoiatus|0|
+146|Järsk tõus|hoiatus|0|
+151|Libe tee|hoiatus|0|
+154|Ebatasane tee|hoiatus|0|
+155|Lahtine killustik|hoiatus|0|
+156|Pikiroopad|hoiatus|0|
+157b|Ohtlik teepeenar|hoiatus|0|
+158|Teetööd|hoiatus|0|
+159|Ees on katteta tee|hoiatus|0|
+163|Teekitsend|hoiatus|0|
+164|Kahesuunaline liiklus|hoiatus|0|
+165|Lõikuv kahesuunaline liiklus|hoiatus|0|
+166|Ees on künnis|hoiatus|0|
+171|Ees on reguleerimata ülekäigurada|hoiatus|0|
+172|Jalakäijad|hoiatus|0|
+173a|Lapsed|hoiatus|0|
+173b|Vanurid|hoiatus|0|
+174|Lõikumine jalgrattateega|hoiatus|0|
+175|Suusatajad|hoiatus|0|
+176|Ratsanikud|hoiatus|0|
+181|Varinguoht|hoiatus|0|
+182|Külgtuul|hoiatus|0|
+183|Lennukid|hoiatus|0|
+184|Liiklusummik|hoiatus|0|
+185|Jäätumisoht|hoiatus|0|
+186|Muud ohud|hoiatus|0|
+187|Liiklusõnnetus|hoiatus|0|
+211|Peatee|eesoigus|0|
+212|Peatee lõpp|eesoigus|0|
+221|Anna teed|eesoigus|0|
+222|Peatu ja anna teed|eesoigus|0|
+231|Vastassuuna eesõigus|eesoigus|0|
+232|Pärisuuna eesõigus|eesoigus|0|
+311a|Sõidukeeld|keeld|0|
+311d|Erateel sõidu keeld|keeld|0|
+312|Mootorsõiduki sõidu keeld|keeld|0|
+313a|Veoauto sõidu keeld|keeld|0|
+313b|Bussi sõidu keeld|keeld|0|
+314a|Mootorratta sõidu keeld|keeld|0|
+314b|Mootorsaani sõidu keeld|keeld|0|
+315|Kaks keeldu|keeld|0|
+316|Traktori sõidu keeld|keeld|0|
+317|Autorongi ja masinrongi sõidu keeld|keeld|0|
+318|Loomveoki sõidu keeld|keeld|0|
+319|Ohtliku veosega sõidu keeld|keeld|0|
+321|Jalgratta sõidu keeld|keeld|0|
+322|Mopeedi sõidu keeld|keeld|0|
+323|Ratsutamiskeeld|keeld|0|
+324|Käigukeeld|keeld|0|
+331|Sissesõidu keeld|keeld|0|
+332|Parempöörde keeld|keeld|0|
+333|Vasakpöörde keeld|keeld|0|
+334|Tagasipöörde keeld|keeld|0|
+335|Tollikontroll|keeld|0|
+336a|Politseikontroll|keeld|0|
+336b|Kontroll|keeld|0|
+341|Massipiirang|keeld|0|t
+342a|Teljekoormuse piirang|keeld|0|t
+342b|Telikukoormuse piirang|keeld|0|t
+343|Kõrguspiirang|keeld|0|m
+344|Laiuspiirang|keeld|0|m
+345|Pikkuspiirang|keeld|0|m
+351|Suurim kiirus|keeld|1|
+352|Möödasõidu keeld|keeld|0|
+353|Veoauto möödasõidu keeld|keeld|0|
+354|Vähim pikivahe|keeld|0|m
+355|Helisignaali keeld|keeld|0|
+361|Peatumiskeeld|keeld|0|
+362|Parkimiskeeld|keeld|0|
+363|Parkimiskeeld paaritul kuupäeval|keeld|0|
+364|Parkimiskeeld paariskuupäeval|keeld|0|
+372|Möödasõidu keelu lõpp|keeld|0|
+373|Veoauto möödasõidu keelu lõpp|keeld|0|
+376|Piirangute lõpp|keeld|0|
+381|Üks mõjuala|keeld|0|
+388|Kaks mõjuala|keeld|0|
+389|Mõjuala ja mõjuala lõpp|keeld|0|
+391|Ühe mõjuala lõpp|keeld|0|
+398|Kahe mõjuala lõpp|keeld|0|
+411|Kohustuslik sõidusuund otse|kohustus|0|
+413|Kohustuslik sõidusuund paremale|kohustus|0|
+415|Kohustuslik sõidusuund vasakule|kohustus|0|
+416|Kohustuslik sõidusuund otse või paremale|kohustus|0|
+417|Kohustuslik sõidusuund otse või vasakule|kohustus|0|
+418|Kohustuslik sõidusuund paremale või vasakule|kohustus|0|
+423|Ümberpõike suund|kohustus|0|
+424|Ringliiklus|kohustus|0|
+431|Jalgrattatee|kohustus|0|
+432|Jalgtee|kohustus|0|
+434|Jalgratta- ja jalgtee|kohustus|0|
+435|Jalgratta- ja jalgtee|kohustus|0|
+436|Ratsatee|kohustus|0|
+437|Mootorsaanitee|kohustus|0|
+438|Lumeketid|kohustus|0|
+441|Jalgrattatee lõpp|kohustus|0|
+442|Jalgtee lõpp|kohustus|0|
+445|Jalgratta- ja jalgtee lõpp|kohustus|0|
+446|Ratsatee lõpp|kohustus|0|
+447|Mootorsaanitee lõpp|kohustus|0|
+448|Lumekettide kohustuse lõpp|kohustus|0|
+451|Vähim kiirus|kohustus|1|
+452|Vähima kiiruse lõpp|kohustus|1|
+511|Kiirtee|osutus|0|
+512|Kiirtee lõpp|osutus|0|
+521|Ühesuunaline tee|osutus|0|
+522|Ühesuunalise tee lõpp|osutus|0|
+524|Sõit ühesuunalisele teele|osutus|0|
+525a|Ühissõidukirada|osutus|0|
+525b|Ühissõiduki- ja jalgrattarada|osutus|0|
+526a|Ühissõidukiraja lõpp|osutus|0|
+526b|Ühissõiduki- ja jalgrattaraja lõpp|osutus|0|
+527a|Ühissõidukirajaga tee|osutus|0|
+527b|Ühissõiduki- ja jalgrattarajaga tee|osutus|0|
+528a|Ühissõidukirajaga tee lõpp|osutus|0|
+528b|Ühissõiduki- ja jalgrattarajaga tee lõpp|osutus|0|
+529c|Sõit ühissõidukirajaga teele|osutus|0|
+529d|Sõit ühissõiduki- ja jalgrattarajaga teele|osutus|0|
+538|Sõidurada avatud|osutus|0|
+539|Sõidurada suletud|osutus|0|
+541a|Bussi- või trollipeatus|osutus|0|
+541b|Trammipeatus|osutus|0|
+542|Taksopeatus|osutus|0|
+544|Ülekäigurada|osutus|0|
+549|Ülekäik|osutus|0|
+551|Tagasipöörde koht|osutus|0|
+554b|Umbtee|osutus|0|
+555|Ootekoht|osutus|0|
+556|Sobiv kiirus|osutus|1|
+557|Lõikuv jalgrattatee|osutus|0|
+558|Hädapeatuskoht|osutus|0|
+559b|Automaatkontroll|osutus|0|
+559d|Videovalve|osutus|0|
+561|Muutsuunaliiklus|osutus|0|
+562|Muutsuunaliikluse lõpp|osutus|0|
+563|Sõit muutsuunaliiklusega teele|osutus|0|
+571|Asula|osutus|0|
+572|Asula lõpp|osutus|0|
+573|Õueala|osutus|0|
+574|Õueala lõpp|osutus|0|
+575a|Parkla|osutus|0|
+575b|Parkla|osutus|0|
+575c|Teeninduskoha parkla|osutus|0|
+575d|Puudega inimese sõiduki parkimiskoht|osutus|0|
+575e|Elektrisõiduki parkimiskoht|osutus|0|
+575g|Sõiduki parkimiskoht|osutus|0|
+578a|Tasuline parkimine|osutus|0|
+578b|Tasulise parkimise lõpp|osutus|0|
+579|Sõiduki sundteisaldus|osutus|0|
+581|Tunnel|osutus|0|
+582|Tunneli lõpp|osutus|0|
+583|Tööstuspiirkond|osutus|0|
+584a|Prügimägi|osutus|0|
+584b|Ohtlike ainete hoidla|osutus|0|
+585a|Parvlaevasadam|osutus|0|
+585b|Kaubasadam|osutus|0|
+585c|Jahisadam|osutus|0|
+586a|Lennujaam|osutus|0|
+586b|Bussijaam|osutus|0|
+586c|Raudteejaam|osutus|0|
+591|Stoppjoonemärk|osutus|0|
+592b|Liikluskord|osutus|0|
+592d|Piirivöönd|osutus|0|
+592e|Piirivööndi lõpp|osutus|0|
+593|Tee haldamisega seotud tähis|osutus|0|
+594|Liikluskorralduse muudatus|osutus|0|
+595a|Ajutise liikluskorralduse teave|osutus|0|
+595b|Ajutise liikluskorralduse teostajate teave|osutus|0|
+595c|Tööliigi teave|osutus|0|
+597|Parkimisautomaat|osutus|0|
+598|Sõiduradade liitumiskoht|osutus|0|
+611|Sõiduskeem|juhatus|0|
+642|Turismiobjekti tähis|juhatus|0|
+643b|Eravalduse lõpp|juhatus|0|
+643c|Eraparkla|juhatus|0|
+643d|Eraparkla lõpp|juhatus|0|
+644|Tee nimi|juhatus|0|
+645|Kaugusviit|juhatus|0|
+651|Kilomeetritähis|juhatus|0|
+658|Jalgrattamarsruudi number|juhatus|0|
+673|Ümbersõidu skeem|juhatus|0|
+678|Reguleerija|juhatus|0|
+682|Kurvisuund|juhatus|0|
+683|Teede hargnemine|juhatus|0|
+684|Hoiatustara|juhatus|0|
+685b|Hargnemiskoht|juhatus|0|
+687|Märgiposti tähis|juhatus|0|
+711|Esmaabi|teenindus|0|
+712|Politsei|teenindus|0|
+713|Info|teenindus|0|
+714|Telefon|teenindus|0|
+715|Post|teenindus|0|
+716a|Internetipunkt|teenindus|0|
+716b|Wifi|teenindus|0|
+717|Raadiojaam|teenindus|0|
+718|Vaatamisväärsus|teenindus|0|
+719|Toll|teenindus|0|
+721a|Tankla|teenindus|0|
+721b|Tankla|teenindus|0|
+721c|Tankla|teenindus|0|
+721d|Tankla|teenindus|0|
+721e|Elektrisõidukite laadimispunkt|teenindus|0|
+722|Autohooldus|teenindus|0|
+723a|Autopesula|teenindus|0|
+723b|Pesemisvõimalus|teenindus|0|
+724|Parkimismaja|teenindus|0|
+725|Restoran|teenindus|0|
+726|Kohvik|teenindus|0|
+727|Hotell või motell|teenindus|0|
+728a|Tualett|teenindus|0|
+728b|Käimla|teenindus|0|
+729a|Riigiasutuse teenindusbüroo|teenindus|0|
+729b|Tehnoülevaatus|teenindus|0|
+731|Puhkemaja|teenindus|0|
+732|Kämping|teenindus|0|
+733|Majutuskoht|teenindus|0|
+734|Sõidukelamulaager|teenindus|0|
+741|Puhkekoht|teenindus|0|
+742a|Matkaraja algus|teenindus|0|
+742b|Jalgrattamatkaraja algus|teenindus|0|
+742c|Suusaraja algus|teenindus|0|
+743|Ujumiskoht|teenindus|0|
+744|Vaatekoht|teenindus|0|
+745|Kalastamiskoht|teenindus|0|
+751|Spordiväljak|teenindus|0|
+752|Spordihoone|teenindus|0|
+753|Golfiväljak|teenindus|0|
+754|Ratsabaas|teenindus|0|
+761|Maaettevõtlus|teenindus|0|
+762|Kauplus|teenindus|0|
+771|Kaks teenust|teenindus|0|
+772|Kolm teenust|teenindus|0|
+773|Teenus ja liikluskorraldus|teenindus|0|
+811|Kaugus objektini|lisa|0|
+815|Kaugus objektini|lisa|0|
+816|Kaugus objektini|lisa|0|
+817c|Kaugus objektini|lisa|0|
+821|Mõjupiirkond|lisa|0|
+823|Mõjupiirkond|lisa|0|
+824|Mõjupiirkond|lisa|0|
+825|Mõjupiirkond|lisa|0|
+833|Mõjusuund|lisa|0|
+834|Sõidueesõigusega liiklemise või peatee suund|lisa|0|
+836|Jalgratturite vastassuunaliiklus ühesuunalisel teel|lisa|0|
+837|Jalgratturite kahesuunaline liiklus|lisa|0|
+871|Parkimine ainult seisatud mootoriga|lisa|0|
+872a|Tasulised teenused|lisa|0|
+872b|Tasuline parkimine|lisa|0|
+874|Puudega inimese sõiduk|lisa|0|
+875|Autovaatluskoht|lisa|0|
+881|Registrimassi piirang|lisa|0|t
+882|Kehtivusrada|lisa|0|
+883|Pimedad|lisa|0|
+884|Märg tee|lisa|0|
+885|Jäätumine|lisa|0|
+886|Ohutu kõrgus elektriliini all|lisa|0|m
+887|Vaba laius|lisa|0|m
+888|Õnnetusoht|lisa|0|
+889|Ooteaeg|lisa|0|
+891b|Välja arvatud|lisa|0|
+892|Busside või trollide liininumbrid|lisa|0|
+893|Tekstiline teave|lisa|0|
