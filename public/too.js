@@ -751,7 +751,7 @@
       if (S.hoverW !== w) { S.hoverW = w; clearPreview(); preview(w); }
     });
     map.on('mouseout', () => { S.hoverW = null; clearPreview(); });
-    map.on('click', e => { if (S.place && canEdit()) { addSign(e.latlng); return; } if (S.mode === 'vali' && canEdit() && S.teed) { const w = nearestWay(e.containerPoint); if (w) { clearPreview(); onWayClick(w, e.originalEvent.shiftKey || e.originalEvent.ctrlKey || e.originalEvent.metaKey); } else X.toast('Siin ei ole tänavat. Klõpsa tänava lähedal või vali „Joonista“ ja märgi joon ise.'); return; } if (S.mode === 'joonista' && canEdit()) { S.draw.push([e.latlng.lat, e.latlng.lng]); drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide(); } });
+    map.on('click', e => { if (S.place && canEdit()) { addSign(e.latlng); return; } if (S.mode === 'vali' && canEdit() && S.teed) { const pk = (e.originalEvent.shiftKey || e.originalEvent.ctrlKey || e.originalEvent.metaKey) ? null : parkAt(e.latlng, e.containerPoint); if (pk) { clearPreview(); parkPaint(pk); return; } const w = nearestWay(e.containerPoint); if (w) { clearPreview(); onWayClick(w, e.originalEvent.shiftKey || e.originalEvent.ctrlKey || e.originalEvent.metaKey); } else X.toast('Siin ei ole tänavat. Klõpsa tänava lähedal, lülita parkla märkimiseks sisse kiht „Linna parklad“ / „Era parklad“ või vali „Joonista“.'); return; } if (S.mode === 'joonista' && canEdit()) { S.draw.push([e.latlng.lat, e.latlng.lng]); drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide(); } });
     map.on('locationerror', () => X.toast('Asukohta ei saa määrata'));
     mkCatalog().then(() => { if (map) { drawSigns(); side(); } }).catch(() => {});
     if (!window.__mkEsc) { window.__mkEsc = true; document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.place) endPlace(); }); }
@@ -1132,6 +1132,38 @@
   // Teelõigud, mis juba kuuluvad mõnda piirkonna lõiku (tööliigi filtrist sõltumata)
   const ownedKeys = () => { const k = new Set(); for (const l of D.loigud) if (l.piirkondId === S.piirkond) for (const gg of l.geom) if (gg.length > 1) k.add(wk(gg)); return k; };
   const ownerOfWay = w => { const k = wk(w.g); return D.loigud.find(l => l.piirkondId === S.piirkond && l.geom.some(gg => gg.length > 1 && wk(gg) === k)); };
+  // ---------- parklad ----------
+  // Parkla märkimine: klõps nähtava parkla (kihid „Linna parklad“ / „Era parklad“) sees värvib selle ääriku lõiguks, nagu tänava
+  const inRing = (pt, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[0] > pt[0]) !== (b[0] > pt[0]) && pt[1] < (b[1] - a[1]) * (pt[0] - a[0]) / (b[0] - a[0]) + a[1]) ins = !ins; } return ins; };
+  function parkAt(ll, cp) {
+    if (!S.kihid || (!S.lay.pk_linn && !S.lay.pk_era) || (map && map.getZoom() < 15)) return null;
+    let best = null, bd = 1e9;
+    for (const f of S.kihid.items) {
+      if (f.t !== 'pk' || !S.lay[f.a === 'era' ? 'pk_era' : 'pk_linn']) continue;
+      if (f.g) { if (inRing([ll.lat, ll.lng], f.g)) { const c = polyCenter(f.g), d = Math.hypot(c[0] - ll.lat, c[1] - ll.lng); if (d < bd) { bd = d; best = f; } } }
+      else if (f.p) { const d = map.latLngToContainerPoint(f.p).distanceTo(cp); if (d < 20 && d < bd) { bd = d; best = f; } }
+    }
+    return best;
+  }
+  function parkRing(f) {
+    if (f.g) { const g = f.g.map(p => [p[0], p[1]]), a = g[0], b = g[g.length - 1]; if (a[0] !== b[0] || a[1] !== b[1]) g.push([a[0], a[1]]); return g; }
+    const [la, lo] = f.p, dy = 7 / 111320, dx = 7 / (111320 * Math.cos(la * Math.PI / 180));      // ainult punktina teada parkla: ~14 m ruut
+    return [[la - dy, lo - dx], [la - dy, lo + dx], [la + dy, lo + dx], [la + dy, lo - dx], [la - dy, lo - dx]];
+  }
+  async function parkPaint(f) {
+    tehnikaView();
+    const ring = parkRing(f), w = { g: ring }, th = S.brush === 'auto' ? null : S.brush;
+    const base = f.n || 'Parkla', used = new Set(D.loigud.filter(l => l.piirkondId === S.piirkond).map(l => l.nimi));
+    let nm = base, n = 2; const own = ownerOfWay(w);
+    if (!own) while (used.has(nm)) nm = `${base} ${n++}`;
+    const g = { nimi: nm, ways: [w], m: Math.round(lenM(ring)) };
+    if (S.edit && !S.edit.geom.length) return attach(S.edit, g, th);
+    const tg = S.target && D.loigud.find(l => l.id === S.target);
+    if (own) return extend(own, [], th);
+    if (tg) return extend(tg, [ring], th);
+    if (!th) { X.toast('Parkla märkimiseks vali ülal värv (mitte „Automaatselt“).'); return; }
+    return create(g, nm, th);
+  }
   async function paint(w) {
     tehnikaView();
     const g0 = collect(w), nm = g0.nimi || nimetu(), th = S.brush === 'auto' ? null : S.brush;
