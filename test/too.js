@@ -98,6 +98,7 @@ const { startApp, t, done } = require('./_w4abi');
     L2 = (await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, autoId: car2.id, nimi: 'Piiri (käsitsi)', markus: 'kitsas' })).data.loik; assert.strictEqual(L2.autoId, car2.id); assert.strictEqual(L2.geom.length, 1, 'geomeetria jäi');
     assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 409, 'piirkonnas on lõike');
   });
+  await t('kaardi logi: brauser saadab rea serveri logisse', async () => { assert.strictEqual((await P('logi', 'POST', { ok: false, t: 'proov' })).status, 200); });
   await t('tehnika: vaikimisi Džiip / Hako-Avant / segatöö, lõigule ja autole seotav, kustutamisel vabaneb', async () => {
     const d = (await P('andmed')).data; assert.deepStrictEqual(d.tehnika.map(x => x.nimi), ['Džiip', 'Hako / Avant', 'Segatöö / täpsustada']);
     const hako = d.tehnika[1].id;
@@ -105,6 +106,8 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual((await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, tehnikaId: 'olematu000', nimi: L2.nimi })).data.loik.tehnikaId, '', 'tundmatu tehnika → tühi');
     const nt = (await P('tehnika', 'POST', { nimi: 'Labidas', varv: '#123456' })).data.tehnika; assert.strictEqual(nt.varv, '#123456');
     const c = (await P('auto', 'POST', { id: car1.id, nimi: car1.nimi, number: car1.number, tehnikaId: nt.id })).data.auto; assert.strictEqual(c.tehnikaId, nt.id);
+    assert.strictEqual((await P('tehnika', 'POST', { nimi: ' labidas ', varv: '#000000' })).status, 409, 'topeltnimi keelatud');
+    assert.strictEqual((await P('tehnika', 'POST', { id: nt.id, nimi: 'Labidas', kirjeldus: 'Käsitsi lumelükkamine', varv: '#123456' })).data.tehnika.kirjeldus, 'Käsitsi lumelükkamine'); assert.strictEqual((await P('andmed')).data.tehnika.find(x => x.id === nt.id).kirjeldus, 'Käsitsi lumelükkamine');
     assert.strictEqual((await P('tehnika/' + nt.id, 'DELETE')).status, 200); assert.strictEqual((await P('andmed')).data.autod.find(x => x.id === car1.id).tehnikaId, '');
     assert.strictEqual((await P('tehnika', 'POST', { nimi: '' })).status, 400);
     await P('maara', 'POST', { ids: [L2.id], tehnikaId: hako });

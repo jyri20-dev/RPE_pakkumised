@@ -191,3 +191,18 @@
 .map-bar #dd_p{position:absolute;top:calc(100% + 6px);left:0;z-index:1300;width:min(380px,92vw);max-height:min(70vh,640px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:8px 10px}
 .map-bar #dd_p[hidden]{display:none}
 @media (max-width:800px){.map-bar{flex-basis:100%;margin-left:0}.map-bar .map-base-tools{flex-wrap:wrap}}
+
+/* Tehnika haldus */
+.map-th-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.map-th-head h3{margin:0}
+.map-th-head button{white-space:nowrap}
+.th_row{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:8px 10px;display:grid;gap:6px}
+.th_row .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.th_top{display:flex;gap:8px;align-items:center}
+.th_top .th_n{flex:1;min-width:0}
+.th_c{width:46px;height:38px;padding:2px;flex:none;cursor:pointer}
+.th_sw{display:flex;gap:5px;flex-wrap:wrap}
+.th_p{width:22px;height:22px;min-height:22px;padding:0;border-radius:6px;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.th_p:hover,.th_p:focus-visible{box-shadow:0 0 0 2px var(--head)}
+.th_x{color:#b91c1c}
+button.lnk{background:none;border:0;padding:0;min-height:0;color:var(--head);text-decoration:underline;font-size:12px}
