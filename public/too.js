@@ -123,11 +123,11 @@
       <header class="map-toolbar">
         <h1>Kaart<span id="t_area"></span></h1>
         <p id="t_tot" role="status"></p>
+        <section id="t_bar" class="map-bar" aria-label="Kaardikihid ja taust"></section>
         <button type="button" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
       </header>
       <aside class="map-tools" id="t_tools" aria-label="Kaardi tööriistad">
         <div id="tside"></div>
-        <section id="t_bar" aria-label="Kaardikihid ja taust"></section>
         <div id="t_work_area"></div>
       </aside>
       <div class="map-stage">
@@ -181,8 +181,8 @@
     const host = el('t_bar'); if (!host) return;
     if (!el('t_bg')) {
       host.innerHTML = `<section class="map-layer-tools">
-        <h2><button type="button" id="dd_b" aria-controls="dd_p" aria-expanded="true">Kaardikihid <span class="ddn" id="dd_n"></span></button></h2>
-        <div id="dd_p">
+        <h2><button type="button" id="dd_b" aria-controls="dd_p" aria-expanded="false" aria-haspopup="true">Kaardikihid <span class="ddn" id="dd_n"></span></button></h2>
+        <div id="dd_p" hidden>
           <div class="map-layer-list">${LAYERS.map(l => `<label class="ddr">
             <input type="checkbox" data-ly="${l.k}"><span class="map-layer-symbol">${layerSymbol(l)}</span>
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
@@ -212,6 +212,8 @@
         panel.hidden = hidden;
         el('dd_b').setAttribute('aria-expanded', String(!hidden));
       };
+      // Rippmenüü sulgub väljaklõpsul ja Esc-klahvil
+      if (!window.__ddClose) { window.__ddClose = true; document.addEventListener('click', e => { const t = el('t_bar'); if (t && !t.contains(e.target)) { const p = el('dd_p'); if (p && !p.hidden) { p.hidden = true; el('dd_b').setAttribute('aria-expanded', 'false'); } } }); document.addEventListener('keydown', e => { if (e.key === 'Escape') { const p = el('dd_p'); if (p && !p.hidden) { p.hidden = true; el('dd_b').setAttribute('aria-expanded', 'false'); el('dd_b').focus(); } } }); }
       host.querySelectorAll('[data-ly]').forEach(c => c.onchange = () => {
         S.lay[c.dataset.ly] = c.checked;
         bar();
