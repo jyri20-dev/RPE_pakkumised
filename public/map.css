@@ -276,3 +276,50 @@ button.lnk,.map-th-head button,.li_c,.li_x{min-height:0}
 .vchips{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0 2px}
 .vchip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--head)}
 .vchip i{width:14px;height:14px;border-radius:3px;border:1px solid #0002;flex:none}
+
+/* Mitme lõigu valik */
+.bulk{background:#eef6ff;border:1px solid #b8d6f5;border-radius:4px;padding:8px;margin:6px 0;display:grid;gap:6px}
+.bulk_h{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.bulk_a{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bulk_a label{font-size:12px;color:var(--mut);margin:0;display:grid;gap:2px}
+.bulk_a select{min-height:34px}
+.bulk_a .seg{grid-column:1/-1}
+#t_pm.on{background:var(--soft);border-color:var(--or)}
+.li_p{width:18px;height:18px;min-height:18px;flex:none;margin:0}
+.map-tools .li.sel{background:#e0f0ff}
+.dang{color:#9b1c1c}
+
+/* Väljatöötaja kaart kaardi all */
+#t_my{position:absolute;left:10px;right:10px;bottom:34px;z-index:1150;max-width:460px;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px -10px #0008;padding:10px 12px;display:grid;gap:8px}
+#t_my[hidden]{display:none}
+.my_h{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.my_nav{display:inline-flex;align-items:center;gap:8px}
+.my_nav button{min-width:40px;min-height:36px;font-size:20px;line-height:1;padding:0}
+.my_b{display:flex;gap:10px;align-items:flex-start}
+.my_b b{font-size:16px}
+.my_b small{display:block;color:var(--mut)}
+.my_b .cw{width:16px;height:16px;margin-top:3px}
+.my_a{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.my_a button{min-height:52px;font-size:17px;font-weight:700}
+.my_u{font-size:13px;color:#166534;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.my_u button{min-height:30px;padding:2px 10px;font-size:13px}
+@media (pointer:coarse){.leaflet-popup-content .pk button{min-height:44px;padding:6px 14px;font-size:15px}.li_c,.li_x{min-height:36px;min-width:36px}}
+
+/* Mobiilne päis: kolm rida (pealkiri + tööriistad / edenemine / kihid + taust) */
+@media (max-width:800px){
+  .map-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .map-toolbar h1{order:0;flex:1;min-width:0}
+  #t_fold{order:1;min-height:34px;padding:3px 10px;font-size:13px}
+  #t_tot{order:2;flex-basis:100%}
+  .map-bar{order:3;flex-basis:100%;flex-wrap:nowrap;gap:6px;margin-left:0}
+  .map-bar .map-layer-tools{flex:none}
+  .map-bar .map-base-tools{flex:1;min-width:0;flex-wrap:nowrap}
+  .map-bar .map-base-tools label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .map-bar .map-base-tools select{flex:1;min-width:0;max-width:none}
+  .map-bar .map-base-tools .ddf{display:none}
+  #t_my{left:6px;right:6px;bottom:30px;max-width:none}
+}
+
+#t_list.pm .li_x,#t_list.pm .t_done{display:none}
+#t_list.pm .li_c{pointer-events:none}
+@media (max-width:800px){.map-stage{min-height:62dvh}.tw #tmap{height:62dvh}}
