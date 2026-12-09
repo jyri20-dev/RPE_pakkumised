@@ -430,3 +430,46 @@ body.stg-open{overflow:hidden}
 }
 
 .map-bar .ddb.nocaret::after{display:none}
+
+/* ---- Kaardi vasak külgriba: kaardid, ikoonid, selged nupud ---- */
+.map-tools{background:var(--soft2);gap:12px;padding:14px 12px 24px}
+.map-tools > #tside,.map-tools > #t_work_area > .map-work,.map-tools > .map-work{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px;margin:0;box-shadow:0 1px 2px #0000000d}
+.map-tools #t_work_area{display:flex;flex-direction:column;gap:12px}
+.map-tools #tside > h2,.map-tools .map-work > summary{display:flex;align-items:center;gap:9px;margin:0 0 10px;font-size:15px;font-weight:700;color:var(--head);letter-spacing:.1px}
+.map-tools .map-work > summary{list-style:none;cursor:pointer;padding:0;margin:0;min-height:30px;user-select:none}
+.map-tools .map-work[open] > summary{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.map-tools .map-work > summary::-webkit-details-marker{display:none}
+.map-tools .map-work > summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg) translateY(-2px);transition:transform .15s;flex:none}
+.map-tools .map-work[open] > summary::after{transform:rotate(-135deg) translateY(-2px)}
+.map-tools .map-work > summary:hover .mt-t{text-decoration:underline;text-decoration-color:var(--or);text-underline-offset:3px}
+.map-tools .map-work > summary:focus-visible{outline:2px solid var(--or);outline-offset:3px;border-radius:6px}
+.mt-ic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--soft);font-size:16px;flex:none}
+.mt-n{margin-left:2px;min-width:22px;text-align:center;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--head);font-size:12px;font-weight:700}
+.map-tools #t_sf{gap:8px}
+.map-tools #t_sf input{border-radius:10px}
+.map-tools #t_sf button{border-radius:10px;min-width:64px}
+.map-tools #t_chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.map-tools #t_chips button{border-radius:99px;padding:5px 13px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.map-tools #t_chips button:hover{border-color:var(--or)}
+.map-tools #t_chips button[aria-pressed=true]{background:var(--or);border-color:var(--or2);color:#2b1b0d;box-shadow:0 1px 3px #e48d0555}
+.map-tools #t_chips button.mt-loc{border-style:dashed;color:var(--mut);font-weight:500}
+.map-tools .stsearch{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.map-tools .stsearch label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+.map-tools .stsearch input{border-radius:10px;width:100%;box-sizing:border-box}
+.map-tools .map-no-area{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px;line-height:1.45}
+.map-tools .map-work label{display:block;margin:10px 0 4px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+.map-tools .map-work select,.map-tools .map-work input:not([type=checkbox]){border-radius:10px;width:100%;box-sizing:border-box}
+.map-tools .vrow{display:block;margin:0}
+.map-tools .map-work .map-th-head{margin-top:14px}
+.map-tools .map-work .map-th-head h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin:0}
+.map-tools .map-work .map-th-head small{color:var(--mut);font-size:12.5px}
+.map-tools .lgb{border-radius:10px;padding:9px 11px;margin:6px 0;border:1px solid var(--line);background:var(--card);transition:border-color .12s,background .12s}
+.map-tools .lgb:hover{border-color:var(--or);background:var(--soft2)}
+.map-tools .lgb.on{background:var(--soft);border-color:var(--or);box-shadow:inset 3px 0 0 var(--or)}
+.map-tools .lgb .cw{width:16px;height:16px;border-radius:5px}
+.map-tools .lgb > span:nth-of-type(2){min-width:24px;text-align:center;padding:1px 7px;border-radius:99px;background:var(--soft2);border:1px solid var(--line);font-size:12px;font-weight:700}
+.map-tools .seg button,.map-tools .wchip{border-radius:8px}
+.map-tools .li{border-bottom:0;border-radius:9px;padding:8px 8px;margin:2px 0}
+.map-tools #t_ap{border-radius:10px;min-height:40px}
+@media(max-width:800px){.map-tools{padding:10px 10px 18px}}
