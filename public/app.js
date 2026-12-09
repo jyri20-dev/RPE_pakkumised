@@ -56,7 +56,8 @@ function labelCells() {
 let SET = {}, PRICES = [], ME = null, PRICES_LIVE = null;
 const isAdmin = () => !!(ME && ME.roll === 'admin');
 // Osad, kuhu kasutaja ligi pääseb (admin määrab)
-const MODS = [['pakkumised', 'Pakkumised'], ['margid', 'Märgiloendaja'], ['tooajad', 'Tööajad'], ['hinnakiri', 'Hinnakiri'], ['logi', 'Analüüsi logi'], ['portaal', 'Kliendiportaal'], ['toojaotus', 'Tööjaotus: planeerija'], ['tookaart', 'Tööjaotus: vaataja'], ['toojuht', 'Tööjaotus: juht']];
+const MODS = [['pakkumised', 'Pakkumised'], ['margid', 'Märgiloendaja'], ['tooajad', 'Tööajad'], ['hinnakiri', 'Hinnakiri'], ['logi', 'Analüüsi logi'], ['portaal', 'Kliendiportaal'], ['toojaotus', 'Kaart: planeerija'], ['tookaart', 'Kaart: vaataja'], ['toojuht', 'Kaart: juht']];
+const MAP_MODS = ['toojaotus', 'tookaart', 'toojuht']; // kaardi tasemed: kasutaja saab neist ühe
 const can = m => !!(ME && (ME.roll === 'admin' || (ME.oigused || []).includes(m)));
 const extCtx = () => ({ api, toast, esc, $, app, me: ME, smtpOk: !!SET.smtpOk }); // ext.js vaadetele
 // Ülemine menüü = osad; iga osa all oma alamvahekaardid
@@ -1148,7 +1149,7 @@ async function workTelegram() {
   const tb = $('tg_t'); if (tb) tb.onclick = async e => { const b = e.target.closest('[data-tgs]'); if (!b) return; const inp = tb.querySelector(`[data-tgc="${CSS.escape(b.dataset.tgs)}"]`); await api('tooajad/telegram/grupp', { method: 'PUT', body: { id: b.dataset.tgs, nimi: inp.value } }); toast('Objekti nimi salvestatud.'); };
 }
 // ---------- kasutajad (admin) ----------
-const MOD_INFO = { pakkumised: 'Päringud, pakkumised, kaaskirjad', margid: 'Skeemidelt märkide lugemine ja märkide hinnapakkumine', tooajad: 'WhatsAppi ja Telegrami tööaegade arvestus ja Excel', hinnakiri: 'Vahendite hindade vaatamine', logi: 'Päringute analüüside logi', portaal: 'Klientide portaal: tellimused, kliendikontod, dokumendid', toojaotus: 'Tööjaotus kaardil: määrab tänavad, tööliigid ja autod, muudab ajalugu', tookaart: 'Tööjaotuse kaart: näeb kõike, ei muuda', toojuht: 'Juht: näeb ainult oma auto lõike ja märgib need tehtuks (seo konto autoga: Tööjaotus → Autod)' };
+const MOD_INFO = { pakkumised: 'Päringud, pakkumised, kaaskirjad', margid: 'Skeemidelt märkide lugemine ja märkide hinnapakkumine', tooajad: 'WhatsAppi ja Telegrami tööaegade arvestus ja Excel', hinnakiri: 'Vahendite hindade vaatamine', logi: 'Päringute analüüside logi', portaal: 'Klientide portaal: tellimused, kliendikontod, dokumendid', toojaotus: 'Haldab kaarti: värvib tänavad, muudab tööliike, autosid, tehnikat ja piirkondi, näeb ajalugu', tookaart: 'Näeb kogu kaarti ja tööjaotust, ei muuda midagi', toojuht: 'Väljatöötaja: näeb ainult oma auto lõike ja märgib need tehtuks (seo konto autoga: Kaart → Import ja eksport → Halda autosid)' };
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase() || '?';
 const ago = d => { if (!d) return 'pole veel sisse loginud'; const m = (Date.now() - new Date(d)) / 60000; if (m < 2) return 'just praegu'; if (m < 60) return Math.round(m) + ' min tagasi'; if (m < 1440) return Math.round(m / 60) + ' h tagasi'; if (m < 2880) return 'eile'; return fmtDate(d); };
 async function usersView() {
@@ -1194,7 +1195,9 @@ async function usersView() {
       <div class="dbody">
         <div class="g2"><label>Nimi<input name="nimi" required value="${esc(u ? u.nimi : '')}"></label><label>E-post<input name="email" type="email" required value="${esc(u ? u.email : '')}"></label></div>
         <div class="dsec"><b>Roll</b><div class="seg" role="radiogroup" aria-label="Roll">${[['kasutaja', 'Kasutaja', 'Näeb ainult valitud osi'], ['admin', 'Admin', 'Kõik osad, kasutajad ja seaded']].map(([v, t, h]) => `<label class="segopt"><input type="radio" name="roll" value="${v}"${(u ? u.roll : 'kasutaja') === v ? ' checked' : ''}${self ? ' disabled' : ''}><span><b>${t}</b><small>${h}</small></span></label>`).join('')}</div></div>
-        <div class="dsec" id="u_rights"><b>Ligipääs</b><div class="mods">${MODS.map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div></div>
+        <div class="dsec" id="u_rights"><b>Ligipääs</b><div class="mods">${MODS.filter(([m]) => !MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div>
+          <b style="display:block;margin:14px 0 2px">Kaart</b><small style="display:block;color:var(--mut);margin-bottom:6px">Kaardi ja tööjaotuse õigus. Vali üks tase: planeerija haldab kõike, vaataja ainult vaatab, juht märgib oma auto lõigud tehtuks.</small>
+          <div class="mods" id="u_map">${MODS.filter(([m]) => MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div></div>
         ${isNew ? `<div class="dsec"><b>Parool</b><div class="seg" role="radiogroup" aria-label="Parool">
           <label class="segopt"><input type="radio" name="pw_mode" value="kutse"${smtp ? ' checked' : ' disabled'}><span><b>Saada kutse e-postiga</b><small>${smtp ? 'Kasutaja määrab ise parooli' : 'E-post on seadistamata'}</small></span></label>
           <label class="segopt"><input type="radio" name="pw_mode" value="pw"${smtp ? '' : ' checked'}><span><b>Määra parool ise</b><small>Ütle parool kasutajale ise</small></span></label></div>
@@ -1208,7 +1211,7 @@ async function usersView() {
     const f = $('uform');
     const syncRole = () => { const adm = f.roll.value === 'admin'; $('u_rights').classList.toggle('dis', adm); $('u_rights').querySelectorAll('input').forEach(i => { i.disabled = adm; }); };
     const syncPw = () => { if (isNew) f.password.hidden = f.pw_mode.value !== 'pw'; };
-    f.addEventListener('change', e => { if (e.target.name === 'roll') syncRole(); if (e.target.name === 'pw_mode') { syncPw(); if (!f.password.hidden) f.password.focus(); } });
+    f.addEventListener('change', e => { if (e.target.checked && e.target.name && e.target.name.startsWith('oig_') && MAP_MODS.includes(e.target.name.slice(4))) MAP_MODS.forEach(m => { if ('oig_' + m !== e.target.name && f['oig_' + m]) f['oig_' + m].checked = false; }); if (e.target.name === 'roll') syncRole(); if (e.target.name === 'pw_mode') { syncPw(); if (!f.password.hidden) f.password.focus(); } });
     syncRole(); syncPw();
     const close = () => d.close();
     d.querySelector('.dclose').onclick = close; d.querySelector('.dclose2').onclick = close;
