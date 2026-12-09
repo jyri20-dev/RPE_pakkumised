@@ -844,13 +844,17 @@
   }
   // Värvimisel peab kaart näitama tehnika värve; muu „Värvi järgi“ (nt Töötaja) jätaks värvitud tänava halliks
   function tehnikaView() {
-    if (S.varvi === 'tehnika') return false;
-    S.varvi = 'tehnika'; const v = el('t_vm'); if (v) v.value = 'tehnika';
-    X.toast('Kaart näitab nüüd värve tehnika järgi, et värvitud tänav oleks nähtav'); return true;
+    let ch = false;
+    if (S.varvi !== 'tehnika') { S.varvi = 'tehnika'; const v = el('t_vm'); if (v) v.value = 'tehnika'; ch = true; }
+    // kaart näitab ainult ühe tehnika värvi, aga värvime teisega: tulemus jääks nähtamatuks
+    if (S.thFilter && S.brush !== 'auto' && S.thFilter !== S.brush) { S.thFilter = ''; ch = true; }
+    if (ch) X.toast('Kaart näitab nüüd kõiki tehnika värve, et värvitud tänav oleks nähtav');
+    return ch;
   }
   async function setMode(m) {
     if (m === 'vali' || m === 'joonista') tehnikaView();
     if (m === 'vali' && S.mode !== 'vali') S.savedN = 0;
+    if (m === 'vaata') S.target = '';
     S.mode = m; S.found = null; S.sel = null; S.edit = null; S.draw = []; selLayer.clearLayers(); drawLayer.clearLayers(); roadsLayer.clearLayers(); S.layers = new Map();
     refreshMap(); side();
     await applyLayers();
@@ -999,12 +1003,14 @@
     const own = ownerOfWay(w);
     if (S.edit && !S.edit.geom.length) return attach(S.edit, g.ways.length ? g : g0, th);
     const tg = S.target && D.loigud.find(l => l.id === S.target);
-    if (tg) {
-      if (own && own.id !== tg.id) { X.toast(`See tänav kuulub juba lõiku „${own.nimi}“. Vali „Kuhu lisada“ all see lõik või „Uus lõik“.`); return; }
-      return extend(tg, g.ways.map(x => x.g), th);
+    if (own && tg && own.id === tg.id) return extend(tg, g.ways.map(x => x.g), th);
+    // klõpsatud teelõik kuulub juba lõiku: värv on lõigu omadus, seega värvime selle lõigu ümber (ei blokeeri kunagi)
+    if (own) {
+      const same = norm(own.nimi) === norm(nm);
+      await extend(own, same ? g.ways.map(x => x.g) : [], th);
+      if (same || !g.ways.length) return;     // muidu jätkame: tänava veel värvimata osad saavad oma lõigu
     }
-    // klõpsatud tänav on juba lõigus: uus klõps vahetab värvi ja lisab lõiku selle sama tänava veel värvimata osad
-    if (own) return extend(own, norm(own.nimi) === norm(nm) ? g.ways.map(x => x.g) : [], th);
+    if (tg) return extend(tg, g.ways.map(x => x.g), th);
     // nimeta teelõigud ei kuulu ühegi nimekirja objekti alla – igaüks on eraldi lõik
     const c = g.nimi ? candidates(nm) : { ex: [], pre: [] }, list = c.ex.length ? c.ex : c.pre;
     if (c.ex.length === 1) return attach(c.ex[0], g, th);
@@ -1023,7 +1029,7 @@
     try {
       await J('loik', { id: l.id, piirkondId: l.piirkondId, toolaadId: l.toolaadId, autoId: l.autoId, tehnikaId: th || l.tehnikaId || '', nimi: l.nimi, laius: l.laius, markus: l.markus, geom: g.ways.map(x => x.g) });
       S.undo = { kind: 'attach', id: l.id, nimi: l.nimi, prev, l }; S.edit = null; S.savedN = (S.savedN || 0) + 1; await reload();
-      const t = D.tehnika.find(x => x.id === (th || l.tehnikaId)); X.toast(`${l.nr ? l.nr + '. ' : ''}${l.nimi} → ${t ? t.nimi : 'tehnikata'} (${fmtM(g.m)})`);
+      const t = D.tehnika.find(x => x.id === (th || l.tehnikaId)); X.toast(`${l.nr ? l.nr + '. ' : ''}${l.nimi} → ${t ? t.nimi : 'tehnikata'}${g.m ? ' (+' + fmtM(g.m) + ')' : ''}`);
     } catch (e) { X.toast(e.message); }
   }
   async function create(g, nm, th) {
@@ -1362,5 +1368,5 @@
   function descDialog() {
     const a = curArea(); const m = modal(`<h2>Töö kirjeldus – ${E(a.nimi)}</h2><textarea id="k_t" style="min-height:200px;width:100%;box-sizing:border-box" maxlength="1500">${E(a.kirjeldus || '')}</textarea><div class="seg"><button class="pri" id="k_s">Salvesta</button></div>`);
     el('k_s').onclick = async () => { try { await J('piirkond', { id: a.id, nimi: a.nimi, kirjeldus: el('k_t').value }); m.remove(); await reload(); } catch (er) { X.toast(er.message); } };
-  }  root.RPETOO = { view, destroy };
+  }  root.RPETOO = { view, destroy, _dbg: () => ({ map, S, D }) };
 })(window);
