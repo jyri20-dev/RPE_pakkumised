@@ -782,7 +782,7 @@
     const a = curArea(); if (a && fit) map.fitBounds([[a.bbox[0], a.bbox[1]], [a.bbox[2], a.bbox[3]]]);
     totals(); segLayer.clearLayers(); S.segPl = new Map(); const vali = S.mode === 'vali', w0 = segW();
     // „Tööjaotus“ kiht (päise rippmenüüs): värvitud lõigud; tänava valimisel on need alati nähtaval
-    const list = (S.lay.tood || vali) ? visible().filter(x => x.geom.length) : [], wOf = l => l.staatus === 'tehtud' ? Math.max(2.5, w0 * .6) : w0;
+    const list = (S.lay.tood || vali) ? (vali ? D.loigud.filter(x => x.piirkondId === S.piirkond && x.geom.length && (!S.thFilter || (thOf(x) || {}).id === S.thFilter)) : visible().filter(x => x.geom.length)) : [], wOf = l => l.staatus === 'tehtud' ? Math.max(2.5, w0 * .6) : w0;
     for (const l of list) { const sel = S.pick.has(l.id); L.polyline(l.geom, { color: sel ? '#0ea5e9' : '#fff', weight: wOf(l) + (sel ? 7 : 3), opacity: sel ? .9 : .85, lineCap: 'round', interactive: false }).addTo(segLayer); }
     for (const l of list) {
       const done = l.staatus === 'tehtud', w = wOf(l), o = done ? 0.6 : 0.95;
@@ -986,24 +986,25 @@
   }
   // Teelõigu võti (otspunktid + punktide arv): leiab, kas tänav on juba mõne lõigu osa
   const wk = g => g.length + ':' + g[0].map(v => v.toFixed(5)).join(',') + ':' + g[g.length - 1].map(v => v.toFixed(5)).join(',');
-  const ownerOf = g => { const ks = new Set(g.ways.map(x => wk(x.g))); return D.loigud.find(l => l.piirkondId === S.piirkond && l.geom.some(gg => gg.length > 1 && ks.has(wk(gg)))); };
   const nimetu = () => { const base = 'Nimetu teelõik', used = new Set(D.loigud.filter(l => l.piirkondId === S.piirkond).map(l => l.nimi)); if (!used.has(base)) return base; let n = 2; while (used.has(`${base} ${n}`)) n++; return `${base} ${n}`; };
+  // Teelõigud, mis juba kuuluvad mõnda piirkonna lõiku (tööliigi filtrist sõltumata)
+  const ownedKeys = () => { const k = new Set(); for (const l of D.loigud) if (l.piirkondId === S.piirkond) for (const gg of l.geom) if (gg.length > 1) k.add(wk(gg)); return k; };
+  const ownerOfWay = w => { const k = wk(w.g); return D.loigud.find(l => l.piirkondId === S.piirkond && l.geom.some(gg => gg.length > 1 && wk(gg) === k)); };
   async function paint(w) {
     tehnikaView();
-    const g = collect(w), nm = g.nimi || nimetu(), th = S.brush === 'auto' ? null : S.brush;
-    if (S.edit && !S.edit.geom.length) return attach(S.edit, g, th);
+    const g0 = collect(w), nm = g0.nimi || nimetu(), th = S.brush === 'auto' ? null : S.brush;
+    // värvime ainult need teelõigud, mis veel ühegi lõigu osa pole (klõpsatud tänav ise loeb, mitte selle lähedal olev kõnnitee)
+    const owned = ownedKeys(), freeWays = g0.ways.filter(x => !owned.has(wk(x.g)));
+    const g = { nimi: g0.nimi, ways: freeWays, m: Math.round(freeWays.reduce((m, x) => m + lenM(x.g), 0)) };
+    const own = ownerOfWay(w);
+    if (S.edit && !S.edit.geom.length) return attach(S.edit, g.ways.length ? g : g0, th);
     const tg = S.target && D.loigud.find(l => l.id === S.target);
     if (tg) {
-      const own0 = ownerOf(g);
-      if (own0 && own0.id !== tg.id) { X.toast(`See tänav kuulub juba lõiku „${own0.nimi}“`); return; }
+      if (own && own.id !== tg.id) { X.toast(`See tänav kuulub juba lõiku „${own.nimi}“. Vali „Kuhu lisada“ all see lõik või „Uus lõik“.`); return; }
       return extend(tg, g.ways.map(x => x.g), th);
     }
-    // tänav on juba värvitud: uus klõps vahetab ainult värvi, joont ei muuda ega kirjuta teist lõiku üle
-    const own = ownerOf(g);
-    if (own) {
-      if (!th || own.tehnikaId === th) { X.toast(`${own.nimi} on juba kaardil${th ? ' selle värviga' : ''}`); return; }
-      return attach(own, { ways: own.geom.map(gg => ({ g: gg })), m: own.pikkus || 0 }, th);
-    }
+    // klõpsatud tänav on juba lõigus: uus klõps vahetab värvi ja lisab lõiku selle sama tänava veel värvimata osad
+    if (own) return extend(own, norm(own.nimi) === norm(nm) ? g.ways.map(x => x.g) : [], th);
     // nimeta teelõigud ei kuulu ühegi nimekirja objekti alla – igaüks on eraldi lõik
     const c = g.nimi ? candidates(nm) : { ex: [], pre: [] }, list = c.ex.length ? c.ex : c.pre;
     if (c.ex.length === 1) return attach(c.ex[0], g, th);
@@ -1014,7 +1015,7 @@
   // Lisa tänavad / joon olemasolevale lõigule (joon säilib, uus lisatakse juurde)
   async function extend(l, geoms, th) {
     const have = new Set(l.geom.filter(gg => gg.length > 1).map(wk)), add = geoms.filter(gg => gg.length > 1 && !have.has(wk(gg)));
-    if (!add.length) { X.toast(`„${l.nimi}“ sisaldab seda juba${th && th !== l.tehnikaId ? ' – värv muudetud' : ''}`); if (!th || th === l.tehnikaId) return; }
+    if (!add.length) { X.toast(`„${l.nimi}“ on juba kaardil${th && th !== l.tehnikaId ? ' – värv muudetud' : th ? ' selle värviga' : ''}`); if (!th || th === l.tehnikaId) return; }
     return attach(l, { ways: [...l.geom.map(gg => ({ g: gg })), ...add.map(gg => ({ g: gg }))], m: Math.round(add.reduce((m, gg) => m + lenM(gg), 0)) }, th);
   }
   async function attach(l, g, th) {
