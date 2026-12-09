@@ -53,10 +53,21 @@
     catch (e) { if (generation === viewGeneration) X.app.innerHTML = '<p class="pad" role="alert">Kaardiraamatukogu laadimine ebaõnnestus. Värskenda lehte.</p>'; return; }
     if (generation !== viewGeneration) return;
     drawShell(); initMap(); refreshMap(true);
-    applyLayers();
+    applyLayers(); mountHeaderBtn();
   }
+  // „Seaded“ nupp rakenduse päises (konto menüü kõrval), ainult kaardivaates ja muutmisõigusega
+  function mountHeaderBtn() {
+    unmountHeaderBtn();
+    const me = document.querySelector('.app-header .me'); if (!me || !canEdit()) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'st_b'; b.className = 'hdr-set';
+    b.setAttribute('aria-haspopup', 'dialog'); b.title = 'Kaardi seaded ja haldus: tööliigid, tehnika, autod, piirkonnad';
+    b.innerHTML = '<span aria-hidden="true">⚙</span><span class="hdr-set-t">Kaardi seaded</span>';
+    b.onclick = () => openSettings();
+    me.insertBefore(b, me.firstChild);
+  }
+  function unmountHeaderBtn() { const b = document.getElementById('st_b'); if (b) b.remove(); }
   function destroy() {
-    viewGeneration++;
+    viewGeneration++; unmountHeaderBtn();
     if (map) map.remove();
     map = segLbl = featLayer = roadsLayer = nameLayer = zebraLayer = mkLayer = segLayer = selLayer = drawLayer = katLayer = null;
     S.kihid = S.teed = S.sel = S.edit = S.undo = null;
@@ -219,8 +230,7 @@
           </div>`)
         + menu('bg', 'Taustakaart <span class="ddn" id="bg_n"></span>', `<div class="map-layer-list" id="t_bg">${bgOpts}</div>`)
         + menu('ax', 'Import ja eksport', '', 'ax')
-        + (canEdit() ? `<section class="map-layer-tools map-dd"><h2><button type="button" id="st_b" class="ddb nocaret" aria-haspopup="dialog">Seaded</button></h2></section>` : '');
-      if (el('st_b')) el('st_b').onclick = () => openSettings();
+       ;
       el('t_bg').onchange = e => { if (e.target.name === 't_bg') switchBase(e.target.value); };
       const MENUS = ['dd', 'bg', 'ax'];
       const shut = (except) => { for (const k of MENUS) { const p = el(k + '_p'); if (k !== except && p && !p.hidden) { p.hidden = true; el(k + '_b').setAttribute('aria-expanded', 'false'); } } };

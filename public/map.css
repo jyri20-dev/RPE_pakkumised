@@ -473,3 +473,11 @@ body.stg-open{overflow:hidden}
 .map-tools .li{border-bottom:0;border-radius:9px;padding:8px 8px;margin:2px 0}
 .map-tools #t_ap{border-radius:10px;min-height:40px}
 @media(max-width:800px){.map-tools{padding:10px 10px 18px}}
+
+/* „Kaardi seaded“ nupp rakenduse päises */
+.app-header .me:has(#st_b){display:flex;align-items:center;gap:8px}
+.app-header #st_b.hdr-set{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:5px 13px;border:1px solid var(--or);border-radius:8px;background:#faa21c1f;color:#fff3de;font:inherit;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap}
+.app-header #st_b.hdr-set:hover{background:var(--or);color:#2b1b0d}
+.app-header #st_b.hdr-set:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.app-header #st_b.hdr-set > span:first-child{font-size:16px;line-height:1}
+@media(max-width:800px){.app-header #st_b.hdr-set .hdr-set-t{display:none}.app-header #st_b.hdr-set{padding:5px 11px}}
