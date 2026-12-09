@@ -1211,6 +1211,7 @@
     const ed = canEdit(), a = curArea(), all = inArea(), kaik = ed || D.roll.kaik;
     const row = (id, t, d, tag = 'button', extra = '') => `<${tag} ${tag === 'a' ? `class="axr" href="${extra}"` : 'type="button" class="axr"'} id="${id}"><b>${t}</b><small>${d}</small></${tag}>`;
     box.innerHTML = `
+      ${!a ? '<div class="axs"><h4>Import ja eksport</h4><p class="keep" style="font-size:.9em;margin:2px 0 4px">Piirkond on valimata. Otsi vasakult linn või vald ja vajuta „Vali piirkonnaks“ (või lisa piirkond Kaardi seaded → Piirkonnad). Siis saab nimekirja importida ja eksportida.</p></div>' : ''}
       ${a && a.kirjeldus ? `<div class="axs"><h4>Töö kirjeldus</h4><p style="white-space:pre-wrap;font-size:.85em;margin:2px 0 4px">${E(a.kirjeldus)}</p></div>` : ''}
       ${ed && a ? `<div class="axs"><h4>Import</h4>${row('t_imp', 'Impordi nimekiri…', 'Tänavad failist (Excel, CSV või PDF) – nimed ja värvid')}${row('t_desc', 'Muuda töö kirjeldust', 'Märkus, mida näevad ka teised')}</div>` : ''}
       ${a && kaik ? `<div class="axs"><h4>Eksport</h4>${row('t_xlsx', 'Excel (värvidega)', 'Nimekiri, mida saab uuesti importida', 'a', `/api/too/excel?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${row('t_pdf', 'PDF väljavõte', 'Prinditav ülevaade piirkonna lõikudest', 'a', `/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${all.length ? row('t_csv2', 'CSV (Excel)', 'Kõik lõigud tabelina') : ''}</div>` : ''}`;
