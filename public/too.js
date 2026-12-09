@@ -196,9 +196,12 @@
   function bar() {
     const host = el('t_bar'); if (!host) return;
     if (!el('t_bg')) {
-      host.innerHTML = `<section class="map-layer-tools">
-        <h2><button type="button" id="dd_b" aria-controls="dd_p" aria-expanded="false" aria-haspopup="true">Kaardikihid <span class="ddn" id="dd_n"></span></button></h2>
-        <div id="dd_p" hidden>
+      const bgOpts = ['tasuta', 'voti'].map(g => {
+        const options = D.taustad.filter(x => x.valmis && (g === 'voti' ? x.g === 'voti' : x.g !== 'voti'));
+        return options.length ? `<h4>${g === 'voti' ? 'API võtmega' : 'Võtmeta'}</h4>${options.map(x => `<label class="ddr"><input type="radio" name="t_bg" value="${E(x.id)}"><span class="ddt">${E(x.nimi)}</span></label>`).join('')}` : '';
+      }).join('');
+      const menu = (k, label, body, cls = '') => `<section class="map-layer-tools map-dd ${cls}"><h2><button type="button" id="${k}_b" class="ddb" aria-controls="${k}_p" aria-expanded="false" aria-haspopup="true">${label}</button></h2><div id="${k}_p" class="ddpanel" hidden>${body}</div></section>`;
+      host.innerHTML = menu('dd', 'Kaardikihid <span class="ddn" id="dd_n"></span>', `
           <div class="map-layer-list">${LAYERS.map(l => `<label class="ddr">
             <input type="checkbox" data-ly="${l.k}"><span class="map-layer-symbol">${layerSymbol(l)}</span>
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
@@ -208,39 +211,25 @@
             <button type="button" id="dd_off">Peida kõik</button>
             <button type="button" id="dd_leg" aria-controls="t_leg" aria-expanded="false">Legend</button>
             <button type="button" id="dd_ref">Värskenda kihte</button>
-          </div>
-        </div>
-      </section>
-      <section class="map-layer-tools map-ax" aria-label="Import, eksport ja autod">
-        <h2><button type="button" id="ax_b" aria-controls="ax_p" aria-expanded="false" aria-haspopup="true">Import ja eksport</button></h2>
-        <div id="ax_p" class="ddpanel" hidden></div>
-      </section>
-      <section class="map-base-tools">
-        <label for="t_bg">Taustakaart</label>
-        <select id="t_bg">${['tasuta', 'voti'].map(g => {
-          const options = D.taustad.filter(x => x.valmis && (g === 'voti' ? x.g === 'voti' : x.g !== 'voti'));
-          return options.length ? `<optgroup label="${g === 'voti' ? 'API võtmega' : 'Võtmeta'}">${options.map(x => `<option value="${E(x.id)}">${E(x.nimi)}</option>`).join('')}</optgroup>` : '';
-        }).join('')}</select>
-        <div class="ddf">
-          ${canEdit() ? '<button type="button" id="t_ks">Kaardi seaded</button><button type="button" id="dd_dg">Diagnostika</button>' : ''}
-        </div>
-      </section>`;
+          </div>`)
+        + menu('bg', 'Taustakaart <span class="ddn" id="bg_n"></span>', `<div class="map-layer-list" id="t_bg">${bgOpts}</div>`)
+        + menu('ax', 'Import ja eksport', '', 'ax')
+        + (canEdit() ? menu('st', 'Seaded', `<div class="axs"><button type="button" class="axr" id="t_ks"><b>Kaardi seaded</b><small>Taustakaardi võtmed, kihtide eelistused</small></button><button type="button" class="axr" id="dd_dg"><b>Diagnostika</b><small>Kaardi ja andmete kontroll, logid</small></button></div>`, 'ax') : '');
       if (el('t_ks')) el('t_ks').onclick = mapDialog;
-      el('t_bg').onchange = e => switchBase(e.target.value);
-      const shut = (pid, bid) => { const p = el(pid); if (p && !p.hidden) { p.hidden = true; el(bid).setAttribute('aria-expanded', 'false'); } };
-      el('dd_b').onclick = () => {
-        const panel = el('dd_p'), hidden = !panel.hidden;
-        shut('ax_p', 'ax_b'); panel.hidden = hidden;
-        el('dd_b').setAttribute('aria-expanded', String(!hidden));
-      };
-      el('ax_b').onclick = () => {
-        const panel = el('ax_p'), hidden = !panel.hidden;
-        shut('dd_p', 'dd_b'); if (!hidden) exportMenu(); panel.hidden = hidden;
-        el('ax_b').setAttribute('aria-expanded', String(!hidden));
-      };
-      el('ax_p').addEventListener('click', e => { if (e.target.closest('button, a.btn')) shut('ax_p', 'ax_b'); });
-      // Rippmenüü sulgub väljaklõpsul ja Esc-klahvil
-      if (!window.__ddClose) { window.__ddClose = true; document.addEventListener('click', e => { const t = el('t_bar'); if (t && !t.contains(e.target)) { for (const [pid, bid] of [['dd_p', 'dd_b'], ['ax_p', 'ax_b']]) { const p = el(pid); if (p && !p.hidden) { p.hidden = true; el(bid).setAttribute('aria-expanded', 'false'); } } } }); document.addEventListener('keydown', e => { if (e.key === 'Escape') { for (const [pid, bid] of [['dd_p', 'dd_b'], ['ax_p', 'ax_b']]) { const p = el(pid); if (p && !p.hidden) { p.hidden = true; el(bid).setAttribute('aria-expanded', 'false'); el(bid).focus(); } } } }); }
+      el('t_bg').onchange = e => { if (e.target.name === 't_bg') switchBase(e.target.value); };
+      const MENUS = ['dd', 'bg', 'ax', 'st'];
+      const shut = (except) => { for (const k of MENUS) { const p = el(k + '_p'); if (k !== except && p && !p.hidden) { p.hidden = true; el(k + '_b').setAttribute('aria-expanded', 'false'); } } };
+      for (const k of MENUS) if (el(k + '_b')) {
+        el(k + '_b').onclick = () => {
+          const panel = el(k + '_p'), open = panel.hidden; shut(k);
+          if (open && k === 'ax') exportMenu();
+          panel.hidden = !open; el(k + '_b').setAttribute('aria-expanded', String(open));
+        };
+        el(k + '_p').addEventListener('click', e => { if (e.target.closest('button, a.btn') && !e.target.closest('.ddf, .map-layer-list')) shut(); });
+      }
+      if (!window.__ddClose) { window.__ddClose = true;
+        document.addEventListener('click', e => { const t = el('t_bar'); if (t && !t.contains(e.target)) shut(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { const open = MENUS.find(k => el(k + '_p') && !el(k + '_p').hidden); if (open) { shut(); el(open + '_b').focus(); } } }); }
       host.querySelectorAll('[data-ly]').forEach(c => c.onchange = () => {
         S.lay[c.dataset.ly] = c.checked;
         if (c.dataset.ly === 'tood') refreshMap();
@@ -259,7 +248,7 @@
     }
     const n = Object.values(S.lay).filter(Boolean).length;
     el('dd_n').textContent = n === 1 ? '1 kiht' : n + ' kihti';
-    el('t_bg').value = curTaust().id;
+    { const ct = curTaust(); host.querySelectorAll('input[name=t_bg]').forEach(r => { r.checked = r.value === ct.id; }); if (el('bg_n')) el('bg_n').textContent = ct.nimi.replace(/\s*\(.*\)\s*$/, ''); }
     host.querySelectorAll('[data-ly]').forEach(c => {
       c.checked = S.lay[c.dataset.ly];
       c.closest('label').querySelector('.ddc').textContent = cnt(c.dataset.ly);
@@ -652,7 +641,7 @@
   function switchBase(id) {
     try { localStorage.setItem('rpe_taust', id); } catch (e) { /* */ }
     if (map.hasLayer(baseLayers.main)) map.removeLayer(baseLayers.main); if (map.hasLayer(baseLayers.backup)) map.removeLayer(baseLayers.backup);
-    baseLayers = mkBase(); setBase(); baseLayers.main.eachLayer(l => l.bringToBack());
+    baseLayers = mkBase(); setBase(); baseLayers.main.eachLayer(l => l.bringToBack()); bar();
   }
   function mapDialog() {
     const cur = D.kaart || { taust: 'maaamet' }, bases = D.taustad;
