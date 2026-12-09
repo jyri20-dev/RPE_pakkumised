@@ -659,3 +659,8 @@ body.stg-open{overflow:hidden}
 .map-tools .tj-fold span{display:inline-block;transition:transform .15s}
 .map-tools .tj-sec.fold .tj-fold span{transform:rotate(-90deg)}
 .map-tools .tj-fold:focus-visible{outline:2px solid var(--or,#f59e0b);outline-offset:2px;border-radius:6px}
+/* lõigu asukoha leidmise aken */
+.pf .seg,.pf .pf_o .seg{display:flex;gap:4px;flex-wrap:wrap}
+.pf .pf_o{margin-top:4px}
+.pf button{min-height:30px;padding:3px 9px;font-size:13px}
+.pf [data-x=ok]{background:#16a34a;color:#fff;border-color:#15803d;font-weight:700}

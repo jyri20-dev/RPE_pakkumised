@@ -760,7 +760,7 @@
     const th = thOf(l), c = carOf(l.autoId);
     return `<div class="pk"><b>${l.nr ? E(l.nr) : l.jrk}. ${E(l.nimi)}</b>${th ? `<span class="cw" style="background:${E(th.varv)};display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px"></span>${E(th.nimi)}<br>` : ''}
       ${l.markus ? E(l.markus) + '<br>' : ''}Laius: ${l.laius ? String(l.laius).replace('.', ',') + ' m' : '–'} · Pikkus: ${l.pikkus ? l.pikkus + ' m' : '–'}<br>Auto: ${E(carName(c))}${c && c.liik ? ' (' + E(c.liik) + ')' : ''}<br>${th && thWho(th) ? thWho(th) + '<br>' : ''}${c && c.kasutajad && c.kasutajad.length ? 'Töötaja: ' + c.kasutajad.map(id => { const u = (D.kasutajad || []).find(x => x.id === id); return E(u ? u.nimi : '') }).filter(Boolean).join(', ') + '<br>' : ''}Staatus: ${l.staatus === 'tehtud' ? 'tehtud' + (l.tehtud ? ' (' + E(l.tehtud.kes) + ', ' + fmtT(l.tehtud.t) + ')' : '') : 'ootel'}
-      <div style="margin-top:6px;display:flex;gap:6px">${(canEdit() || D.roll.juht) ? `<button data-pa="done">${l.staatus === 'tehtud' ? 'Eemalda tehtud' : 'Märgi tehtuks ✓'}</button>` : ''}${canEdit() ? '<button data-pa="add" title="Lisa sellele lõigule tänav või joon">＋ Lisa tänav</button><button data-pa="edit">Muuda</button><button data-pa="del" class="dang" title="Kustuta lõik">Kustuta</button>' : ''}</div>${canEdit() ? `<div class="pk_th" aria-label="Muuda värvi">${D.tehnika.map(t => `<button type="button" data-pt="${t.id}" title="${E(t.nimi)}" style="background:${E(t.varv)}"${t.id === l.tehnikaId ? ' class="on"' : ''}></button>`).join('')}</div>` : ''}</div>`;
+      <div style="margin-top:6px;display:flex;gap:6px">${(canEdit() || D.roll.juht) ? `<button data-pa="done">${l.staatus === 'tehtud' ? 'Eemalda tehtud' : 'Märgi tehtuks ✓'}</button>` : ''}${canEdit() ? '<button data-pa="add" title="Lisa sellele lõigule tänav või joon">＋ Lisa tänav</button><button data-pa="move" title="Leia tänav uuesti või vali teine asukoht">↻ Asukoht</button><button data-pa="edit">Muuda</button><button data-pa="del" class="dang" title="Kustuta lõik">Kustuta</button>' : ''}</div>${canEdit() ? `<div class="pk_th" aria-label="Muuda värvi">${D.tehnika.map(t => `<button type="button" data-pt="${t.id}" title="${E(t.nimi)}" style="background:${E(t.varv)}"${t.id === l.tehnikaId ? ' class="on"' : ''}></button>`).join('')}</div>` : ''}</div>`;
   }
   function openPopup(l, latlng) {
     const p = L.popup({ maxWidth: 330 }).setLatLng(latlng).setContent(popupHtml(l)).openOn(map);
@@ -768,6 +768,7 @@
     root2.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { map.closePopup(); if (b.dataset.pt !== (l.tehnikaId || '')) setTh(l, b.dataset.pt); });
     root2.querySelectorAll('[data-pa]').forEach(b => b.onclick = async () => {
       if (b.dataset.pa === 'add') { map.closePopup(); S.target = l.id; await setMode('vali'); X.toast(`Klõpsa tänaval – see lisatakse lõiku „${l.nimi}“`); return; }
+      if (b.dataset.pa === 'move') { map.closePopup(); placeFlow(l); return; }
       if (b.dataset.pa === 'edit') { map.closePopup(); S.edit = l; S.sel = null; side(); return; }
       if (b.dataset.pa === 'del') { delLoik(l); return; }
       try { await J('tehtud/' + l.id, { tehtud: l.staatus !== 'tehtud' }); map.closePopup(); await reload(); } catch (er) { X.toast(er.message); }
@@ -853,17 +854,51 @@
     drawSegLabels(); drawNames(); selLayer.eachLayer(x => x.bringToFront && x.bringToFront());
     const lb = el('t_leg'); if (lb && !lb.hidden) legend(true, true);
   }
+  // Lõigu asukoha leidmine ja parandamine: tänav leitakse nime järgi, kaart suumib sinna ja küsib kinnitust.
+  // Sobimatu tulemuse korral saab valida teise pakutud tänava, otsida ise või valida tänava kaardilt.
+  function streetsMatching(q, limit = 6) {
+    const k = norm(q), toks = k.split(' ').filter(x => x.length > 2); if (!k || !S.teed) return [];
+    return [...S.teed.byName.keys()].map(n => { const nk = norm(n); return { n, s: nk === k ? 0 : nk.startsWith(k) || k.startsWith(nk) ? 1 : nk.includes(k) ? 2 : toks.length && toks.every(t => nk.includes(t)) ? 3 : toks.some(t => nk.includes(t)) ? 4 : 9 }; })
+      .filter(x => x.s < 9).sort((a, b) => a.s - b.s || a.n.length - b.n.length || a.n.localeCompare(b.n, 'et')).slice(0, limit).map(x => x.n);
+  }
+  const waysOfName = n => { const ways = S.teed.byName.get(n).slice(); for (const e of nearFoot(ways)) if (!ways.includes(e)) ways.push(e); return ways; };
+  let placeHl = [];
+  const clearPlaceHl = () => { placeHl.forEach(x => { if (selLayer) selLayer.removeLayer(x); }); placeHl = []; };
+  async function placeFlow(l, q) {
+    if (!canEdit() || !map) return; const viewMap = map;
+    if (!S.teed) { X.toast('Laen tänavaid…'); try { await loadTeed(); } catch (e) { X.toast(e.message); return; } }
+    if (map !== viewMap) return;
+    if (!S.teed) { X.toast('Tänavaid ei saanud laadida – proovi hiljem uuesti'); return; }
+    const best = q === undefined ? streetFinder()(l.nimi) : null;
+    const cand = [...new Set([...(best ? [best] : []), ...streetsMatching(q === undefined ? l.nimi : q)])].slice(0, 6);
+    const show = (name, others, query) => {
+      if (map !== viewMap) return; clearPlaceHl(); map.closePopup();
+      let ways = null, m = 0, center = map.getCenter();
+      if (name) {
+        ways = waysOfName(name); m = Math.round(ways.reduce((t, x) => t + lenM(x.g), 0)); const bounds = L.latLngBounds(ways.flatMap(x => x.g)); center = bounds.getCenter();
+        for (const x of ways) placeHl.push(L.polyline(x.g, { color: '#0ea5e9', weight: 14, opacity: .45, lineCap: 'round', interactive: false }).addTo(selLayer));
+        map.fitBounds(bounds, { maxZoom: 18, padding: [70, 70] });
+      }
+      const d = document.createElement('div'); d.className = 'pk pf';
+      d.innerHTML = `<b>${l.nr ? E(l.nr) + '. ' : ''}${E(l.nimi)}</b><br>`
+        + (name ? `<small>${l.geom.length ? 'Uus asukoht (praegune asendatakse):' : 'Kaardil asukohta polnud. Leitud tänav:'}</small><br><b>${E(name)}</b> <small>${fmtM(m)}</small><div class="seg" style="margin:6px 0"><button type="button" data-x="ok">✔ Kasuta seda</button><button type="button" data-x="map" title="Klõpsa kaardil tänaval, mis lõiku lisatakse">Vali kaardilt</button></div>`
+          : `<small>Sobivat tänavat nime järgi ei leitud.</small><div class="seg" style="margin:6px 0"><button type="button" data-x="map">Vali kaardilt</button></div>`)
+        + (others.length ? `<div class="pf_o"><small>Teised sarnased:</small><div class="seg">${others.map((n, i) => `<button type="button" data-o="${i}">${E(n)}</button>`).join('')}</div></div>` : '')
+        + `<form class="pf_f" style="display:flex;gap:4px;margin-top:6px"><input name="q" placeholder="Otsi tänavat nime järgi…" value="${E(query || '')}" autocomplete="off" style="flex:1;min-width:0"><button type="submit">Otsi</button></form>`;
+      const pop = L.popup({ maxWidth: 340, minWidth: 250, closeOnClick: false }).setLatLng(center).setContent(d).openOn(map);
+      pop.on('remove', clearPlaceHl);
+      const ok = d.querySelector('[data-x="ok"]'), mp = d.querySelector('[data-x="map"]');
+      if (ok) ok.onclick = async () => { map.closePopup(); await attach(l, { ways, m }, ''); if (map) refreshMap(); const nl = D.loigud.find(x => x.id === l.id); if (nl && nl.geom.length) focusLoik(nl.id); };
+      if (mp) mp.onclick = async () => { map.closePopup(); S.target = l.id; await setMode('vali'); X.toast(`Klõpsa tänaval – see lisatakse lõiku „${l.nimi}“`); };
+      d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const i = +b.dataset.o, rest = [name, ...others.filter((_, j) => j !== i)].filter(Boolean); show(others[i], rest, query); });
+      d.querySelector('.pf_f').onsubmit = e => { e.preventDefault(); const v = d.querySelector('[name=q]').value.trim(); if (v.length < 2) return; const r = streetsMatching(v); if (!r.length) { X.toast('Tänavat ei leitud'); return; } show(r[0], r.slice(1), v); };
+    };
+    show(cand[0], cand.slice(1), q === undefined ? '' : q);
+  }
   async function focusLoik(id) {
     const l = D.loigud.find(x => x.id === id), viewMap = map;
     if (!l || !viewMap) return;
-    if (!l.geom.length) {
-      if (!canEdit()) return;
-      await setMode('vali');
-      if (map !== viewMap || S.piirkond !== l.piirkondId || S.mode !== 'vali') return;
-      S.edit = l; el('t_pan').innerHTML = editorHtml(); bindSide();
-      if (S.teed?.teed.length) X.toast('Klõpsa kaardil tänaval, mis sellele objektile vastab');
-      return;
-    }
+    if (!l.geom.length) { if (!canEdit()) return; return placeFlow(l); }
     const bounds = L.polyline(l.geom).getBounds();
     viewMap.fitBounds(bounds.pad(.4));
     setTimeout(() => { if (map === viewMap && S.piirkond === l.piirkondId) openPopup(l, bounds.getCenter()); }, 250);
