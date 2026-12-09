@@ -652,3 +652,10 @@ body.stg-open{overflow:hidden}
 .rn.lk{color:#111827;background:rgba(255,255,255,.82);padding:0 5px;border-radius:4px;text-shadow:none;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 
 .map-tools .tj-chk{display:block;width:100%;margin:6px 0 8px;padding:9px 10px;border-radius:10px;text-align:left;font-weight:600}
+
+/* Lõikude nimekirja peitmine */
+.map-tools .tj-sec.fold>:not(.map-th-head){display:none}
+.map-tools .tj-fold{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;min-height:30px}
+.map-tools .tj-fold span{display:inline-block;transition:transform .15s}
+.map-tools .tj-sec.fold .tj-fold span{transform:rotate(-90deg)}
+.map-tools .tj-fold:focus-visible{outline:2px solid var(--or,#f59e0b);outline-offset:2px;border-radius:6px}

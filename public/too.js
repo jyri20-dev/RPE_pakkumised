@@ -469,6 +469,8 @@
       w.innerHTML = `<b>● ${E(a.nimi)}</b><div class="wx"><span>Õhutemp.<b>${j.temperature_2m} °C</b></span><span>Tuul<b>${j.wind_speed_10m} km/h</b></span><span>Sadu<b>${j.precipitation} mm</b></span><span>Lumi<b>${j.snowfall} cm</b></span></div><small>Open-Meteo, ${E(String(j.time).replace('T', ' '))}</small>${foot}`; bindH(); placeLegend();
     } catch (e) { /* ilma jääb ära, legend jääb */ }
   }
+  // Lõikude nimekirja saab peita (jääb meelde selles brauseris)
+  const lstFold = () => { try { return localStorage.getItem('rpe_kaart_lst_peidus') === '1'; } catch (e) { return false; } };
   function side() {
     const ed = canEdit(), a = curArea(), ls = visible(), all = inArea();
     const cnt = t => all.filter(l => (thOf(l) || {}).id === t.id).length, noTh = all.filter(l => !thOf(l)).length;
@@ -496,8 +498,8 @@
       <div class="vchips" role="list" aria-label="Kaardil kasutatavad värvid">${dimItems(true).sort((x, y) => (y.k - x.k) || x.nimi.localeCompare(y.nimi, 'et')).map(e => `<span class="vchip" role="listitem" title="${E(e.nimi)}${e.k ? ': ' + e.k + ' lõiku, ' + fmtM(e.m) : ''}"><i style="background:${E(e.c)}"></i><span>${E(e.nimi)}</span></span>`).join('') || '<small class="muted">Kaardil värvitud lõike veel pole</small>'}</div>
       
       ${apBtn}${chkBtn}
-      <section class="tj-sec" aria-label="Lõigud">
-        <div class="map-th-head"><h3>Lõigud<span class="tj-n">${lsl.length}${S.warn ? ' / ' + ls.length : ''}</span></h3>${ls.length ? `<span class="tj-act">${ed ? `<button type="button" id="t_pm" class="tj-ib${S.pickMode ? ' on' : ''}" aria-pressed="${S.pickMode}" title="Vali mitu lõiku ja muuda neid korraga">${S.pickMode ? '✔ Valmis' : 'Vali mitu'}</button>` : ''}<button type="button" id="t_csv" class="tj-ib" title="Laadi lõigud alla CSV-failina (Excel)" aria-label="Laadi lõigud alla CSV-failina">CSV</button></span>` : ''}</div>
+      <section class="tj-sec${lstFold() ? ' fold' : ''}" id="t_lsec" aria-label="Lõigud">
+        <div class="map-th-head"><h3><button type="button" id="t_lfold" class="tj-fold" aria-expanded="${!lstFold()}" aria-controls="t_list" title="Peida või näita lõikude nimekirja"><span aria-hidden="true">▾</span> Lõigud</button><span class="tj-n">${lsl.length}${S.warn ? ' / ' + ls.length : ''}</span></h3>${ls.length ? `<span class="tj-act">${ed ? `<button type="button" id="t_pm" class="tj-ib${S.pickMode ? ' on' : ''}" aria-pressed="${S.pickMode}" title="Vali mitu lõiku ja muuda neid korraga">${S.pickMode ? '✔ Valmis' : 'Vali mitu'}</button>` : ''}<button type="button" id="t_csv" class="tj-ib" title="Laadi lõigud alla CSV-failina (Excel)" aria-label="Laadi lõigud alla CSV-failina">CSV</button></span>` : ''}</div>
         ${ls.length > 6 ? `<div class="tj-bar"><input type="search" id="t_q" placeholder="Otsi lõiku…" aria-label="Otsi lõiku" autocomplete="off" value="${E(S.tq || '')}"></div>` : ''}
         ${lsl.length ? `<div class="tj-sum" role="img" aria-label="${doneN} / ${lsl.length} tehtud"><span><b>${doneN}</b> / ${lsl.length} tehtud</span><span class="tj-pbar" aria-hidden="true"><i style="width:${donePct}%"></i></span><span class="tj-pct">${donePct}%</span></div>` : ''}
         ${chips}
@@ -601,6 +603,10 @@
     el('t_loc').onclick = () => map.locate({ setView: true, maxZoom: 17 });
     document.querySelectorAll('#t_work_area [data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
     document.querySelectorAll('#t_work_area [data-br]').forEach(b => b.onclick = () => { S.brush = b.dataset.br; S.brushSet = true; el('t_pan').innerHTML = editorHtml(); bindSide(); });
+    if (el('t_lfold')) el('t_lfold').onclick = () => {
+      const sec = el('t_lsec'), f = !sec.classList.contains('fold'); sec.classList.toggle('fold', f); el('t_lfold').setAttribute('aria-expanded', String(!f));
+      try { localStorage.setItem('rpe_kaart_lst_peidus', f ? '1' : '0'); } catch (e) { /* privaatrežiim */ }
+    };
     if (el('t_ap')) el('t_ap').onclick = () => autoPlace();
     if (el('t_chk')) el('t_chk').onclick = checkMap;
     if (el('t_sw')) el('t_sw').onchange = e => { S.sidewalks = e.target.checked; wayCache.clear(); };
