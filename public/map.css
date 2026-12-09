@@ -381,3 +381,52 @@ button.lnk,.map-th-head button,.li_c,.li_x{min-height:0}
 .map-stage #tmap.placing,.map-stage #tmap.placing .leaflet-interactive{cursor:crosshair}
 #t_pl{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1150;background:var(--card);border:2px solid #f59e0b;border-radius:6px;box-shadow:0 8px 24px -10px #0008;padding:8px 10px;display:flex;gap:10px;align-items:center;max-width:calc(100% - 20px)}
 #t_pl[hidden]{display:none}#t_pl img{width:40px;height:40px;object-fit:contain}#t_pl span{display:grid;font-size:14px}#t_pl small{color:var(--mut)}
+
+/* ===== Seaded-paneel (too-settings.js) – ühised klassid kõigile jaotistele ===== */
+body.stg-open{overflow:hidden}
+.stg-ov{position:fixed;inset:0;z-index:2100;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.stg-win{background:var(--card,#fff);color:var(--head,#1b1d20);border-radius:12px;box-shadow:0 24px 60px -20px #000a;width:min(1040px,100%);height:min(780px,100%);display:grid;grid-template-columns:250px 1fr;overflow:hidden}
+.stg-side{background:#f6f7f9;border-right:1px solid var(--line,#e3e6ea);display:flex;flex-direction:column;min-height:0}
+.stg-top{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 8px}
+.stg-top h1{font-size:20px;margin:0}
+.stg-x{min-height:34px;width:34px;padding:0;border-radius:8px}
+.stg-nav{overflow:auto;padding:4px 10px 14px}
+.stg-nh{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut,#5b6573);padding:12px 8px 4px}
+.stg-ni{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;margin:2px 0;border:1px solid transparent;border-radius:8px;background:transparent;font-size:15px;font-weight:600;min-height:40px}
+.stg-ni:hover{background:#eceef2}
+.stg-ni[aria-selected=true]{background:#fff;border-color:var(--or,#f59e0b);box-shadow:0 1px 3px #0001}
+.stg-ic{width:22px;text-align:center;font-size:16px;flex:none}
+.stg-nt{flex:1;min-width:0}
+.stg-cn{font-size:12px;font-weight:700;color:var(--mut,#5b6573);background:#e8eaee;border-radius:10px;padding:1px 8px}
+.stg-main{overflow:auto;padding:22px 28px 30px;min-height:0;outline:0}
+.stg-sh{margin-bottom:16px}
+.stg-sh h2{font-size:22px;margin:0 0 4px}
+.stg-sh p{margin:0;color:var(--mut,#5b6573);font-size:14px;max-width:62ch}
+/* jaotiste ühised ehituskivid */
+.stg-card{border:1px solid var(--line,#e3e6ea);border-radius:10px;background:#fff;padding:12px 14px;margin:0 0 10px}
+.stg-card.add{background:#fafbfc;border-style:dashed}
+.stg-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.stg-grow{flex:1;min-width:0}
+.stg-field{display:grid;gap:4px;min-width:0}
+.stg-field>span,.stg-lbl{font-size:12px;font-weight:600;color:var(--mut,#5b6573)}
+.stg-field input,.stg-field select,.stg-field textarea{width:100%;box-sizing:border-box}
+.stg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stg-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stg-actions .dang,.stg-dang{color:#b42318;border-color:#f3b8b3}
+.stg-h{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut,#5b6573);margin:20px 0 8px}
+.stg-empty{padding:26px 16px;text-align:center;color:var(--mut,#5b6573);border:1px dashed var(--line,#e3e6ea);border-radius:10px;background:#fafbfc}
+.stg-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:#eef0f3;padding:2px 10px;font-size:12px;font-weight:600}
+.stg-sw{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none;border:1px solid #0002}
+.stg-note{font-size:13px;color:var(--mut,#5b6573)}
+@media (max-width:760px){
+  .stg-ov{padding:0}
+  .stg-win{grid-template-columns:1fr;grid-template-rows:auto 1fr;border-radius:0;height:100%}
+  .stg-side{border-right:0;border-bottom:1px solid var(--line,#e3e6ea)}
+  .stg-top{padding:10px 12px 4px}
+  .stg-nav{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overflow-y:hidden;padding:4px 10px 10px;-webkit-overflow-scrolling:touch}
+  .stg-ng{display:contents}.stg-nh{display:none}
+  .stg-ni{width:auto;flex:none;white-space:nowrap;padding:6px 12px;min-height:38px;border:1px solid var(--line,#e3e6ea);background:#fff}
+  .stg-main{padding:16px 14px 24px}
+}
+
+.map-bar .ddb.nocaret::after{display:none}
