@@ -362,8 +362,7 @@ body:has(.app-header) .offer-cover .offer-create {
   --map-control-ink: #eaf3fb;
   --map-control-icon: #a7c7e4;
   position: relative;
-  min-height: 60px;
-  padding: 7px clamp(8px, 1.2vw, 16px);
+  padding: 0 clamp(8px, 1.2vw, 16px);
   margin: 6px 0;
   border: 1px solid #3b5064;
   border-radius: 4px;
@@ -424,7 +423,7 @@ body:has(.app-header) .offer-cover .offer-create {
 }
 .tw #t_wx .wx-strong small { display: block; color: inherit; font-size: 10px; }
 
-.tw.compact .map-cover { min-height: 46px; gap: 5px 12px; padding-block: 5px; margin-block: 4px; }
+.tw.compact .map-cover { gap: 5px 12px; margin-block: 4px; }
 .tw.compact .map-status { min-height: 28px; }
 .tw.compact #t_wx, .tw.compact #t_cam { padding: 6px 8px; }
 .tw.compact #t_cam .cm-t .im { aspect-ratio: 16 / 9; }
