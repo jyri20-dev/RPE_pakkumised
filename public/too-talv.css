@@ -36,21 +36,17 @@
 .winter-meta > span { flex: 1 1 180px; }
 .winter-note, .winter-empty { font-size: 13px; color: var(--subtle); margin: 8px 0; overflow-wrap: anywhere; }
 .winter-empty { display: block; padding: 10px; background: var(--toolbar); border: 1px solid var(--stroke); border-radius: 4px; }
-.winter-grid, .winter-cameras, .winter-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 7px; margin: 8px 0; }
-.winter-cameras { grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr)); }
-.winter-metric, .winter-cameras article, .winter-result-card {
+.winter-grid, .winter-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 7px; margin: 8px 0; }
+.winter-metric, .winter-result-card {
   padding: 10px;
   border: 1px solid var(--stroke);
   background: var(--surface);
   border-radius: 5px;
 }
 .winter-metric, .winter-days button { display: grid; gap: 3px; justify-items: start; text-align: left; }
-.winter-metric > span, .winter-metric small, .winter-days small, .winter-cameras small { color: var(--subtle); font-size: 12px; }
+.winter-metric > span, .winter-metric small, .winter-days small { color: var(--subtle); font-size: 12px; }
 .winter-metric strong { font-size: clamp(16px, 2vw, 23px); font-weight: 680; }
-.winter-cameras img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--toolbar); border-radius: 4px; }
-.winter-cameras h4, .winter-cameras p, .winter-result-card h3 { margin: 0 0 5px; }
-.winter-cameras :is(p, small) { overflow-wrap: anywhere; }
-.winter-cameras p { margin-top: 5px; font-size: 13px; }
+.winter-result-card h3 { margin: 0 0 5px; }
 .winter-result-card { margin: 10px 0; }
 .winter-risk {
   display: flex;
@@ -95,12 +91,18 @@
 .map-report-actions details b { display: block; margin-top: 6px; }
 .map-report-actions details ul { list-style: none; padding: 0; margin: 4px 0; }
 .map-report-actions details li { display: flex; align-items: center; gap: 6px; margin-block: 3px; }
-.tw #t_wx .wxf { display: flex; gap: 6px; justify-content: flex-end; }
-.wx-risk { padding: 3px 5px; border-radius: 3px; font-size: 11px; font-weight: 650; }
-.tw #t_wx .wx-risk { grid-column: 1/-1; }
+.tw #t_wx:not(:empty) { display: grid; width: min(320px, calc(100% - 58px)); box-sizing: border-box; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.tw #t_wx .wx-area { font-size: 13px; }
+.tw #t_wx .wx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.tw #t_wx .wx > span { min-width: 0; }
+.tw #t_wx .wx > span b { padding: 2px 3px; white-space: normal; }
+.tw #t_wx .wxf { display: flex; gap: 6px; justify-content: space-between; border-top: 1px solid var(--stroke); margin-top: 2px; padding-top: 2px; }
+.wx-risk { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 5px; padding: 4px 6px; border-radius: 3px; font-size: 11px; font-weight: 650; }
+.tw #t_wx .wx-risk small { color: inherit; }
+.tw #t_wx #wx_alerts:not([hidden]) { display: grid; gap: 3px; }
 @media (max-width: 800px) {
-  .tw #t_wx > small { grid-column: 1/-1; }
-  .tw #t_wx .wxf { grid-column: 1/-1; justify-content: space-between; }
+  .tw #t_wx:not(:empty) { row-gap: 4px; }
+  .tw #t_wx .wxf button { min-height: 34px; }
   .tw .map-report-actions button { min-height: 40px; }
 }
 @media (max-width: 600px) {

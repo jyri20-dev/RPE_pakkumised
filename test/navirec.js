@@ -88,6 +88,8 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   assert.strictEqual(t.o.autosid, 2);
   assert.strictEqual(t.o.autod.find(x => x.vid === V1).autoId, 'c1');
   assert.strictEqual(t.o.autod.find(x => x.vid === V2).autoId, '', 'võõras auto jääb sidumata');
+  await assert.rejects(() => call('POST', ['gps', 'seaded'], { token: 'vale', kontrolliToken: true }), /ei võtnud tokenit vastu/);
+  assert.strictEqual((await call('POST', ['gps', 'test'])).o.autosid, 2, 'vigane uus token ei kirjuta toimivat üle');
   // käsitsi seos ja selle eemaldamine
   await call('POST', ['gps', 'seo'], { vid: V2, autoId: 'c2' }); assert.strictEqual((await call('POST', ['gps', 'test'])).o.autod.find(x => x.vid === V2).autoId, 'c2');
   await call('POST', ['gps', 'seo'], { vid: V2, autoId: '' }); assert.strictEqual((await call('POST', ['gps', 'test'])).o.autod.find(x => x.vid === V2).autoId, '');

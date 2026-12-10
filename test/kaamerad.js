@@ -9,11 +9,13 @@ const rj = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } ca
 const AREA = { id: 'a1a1a1a1a1', nimi: 'Keila', bbox: [59.29, 24.37, 59.33, 24.46] };
 const sent = []; let meteo = { current: { temperature_2m: -1, precipitation: 0, snowfall: 0, weather_code: 3, wind_speed_10m: 3, wind_gusts_10m: 6, time: 't' }, hourly: { snowfall: [0, 0, 0, 0] } };
 let tt = { objectid: 389, site_name: 'Ääsmäe', image_path: '17/17_1.jpg', road_status: 'DRY', road_temp: -2.9, air_temp: -2.8 }; let imgHits = 0, ai = null, aiOut = { tee: 'kuiv', lumi_sajab: false, nahtavus: 'hea', kommentaar: '' };
+let station = { objectid: 17, site_name: 'Ääsmäe mõõtejaam', precipitation_type: 'SNOW', precipitation_intensity: 0 };
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
 const fakeFetch = async (url, o = {}) => {
   url = String(url); const J = v => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => v });
   if (url.includes('open-meteo') || url.includes('/meteo')) return J(meteo);
   if (url.includes('road_cameras/MapServer/0/query')) { const u = new URL(url); if (u.searchParams.get('returnGeometry') === 'true') return J({ features: [{ attributes: { objectid: 389, site_name: 'Ääsmäe' }, geometry: { x: 24.40, y: 59.30 } }, { attributes: { objectid: 400, site_name: 'Kanama' }, geometry: { x: 24.41, y: 59.31 } }, { attributes: { objectid: 5, site_name: 'Mujal' }, geometry: { x: 5, y: 5 } }] }); return J({ features: [{ attributes: tt }] }); }
+  if (url.includes('road_weather_stations/MapServer/0/query')) return J({ features: [{ attributes: station }] });
   if (url.includes('/images/')) { imgHits++; return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => JPG }; }
   if (url.includes('cam.example/foto.jpg')) { imgHits++; return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => JPG }; }
   if (url.includes('cam.example/html')) return { ok: true, status: 200, headers: { get: () => 'text/html' }, arrayBuffer: async () => Buffer.from('<html>') };
@@ -62,6 +64,23 @@ const call = async (method, parts, body, rights = { muuda: true }) => { let out;
   const aas = (await call('GET', ['kaamerad'])).b.kaamerad.find(x => x.nimi === 'Ääsmäe'); assert.ok(aas && aas.pilt && aas.allikas === 'tarktee');
   r = await get(aas.id); assert.strictEqual(r.code, 200);
   const inf = (await call('GET', ['kaamerad', aas.id, 'info'])).b.info; assert.strictEqual(inf.tee, 'kuiv'); assert.strictEqual(inf.teeTemp, -2.9);
+  tick(2);
+  tt = { ...tt, road_status: 'SNOWY', weather_station_id: 17, weather_time: T };
+  station = { ...station, measurement_time: T };
+  const lyingSnow = (await call('GET', ['kaamerad', aas.id, 'info'])).b.info;
+  assert.strictEqual(lyingSnow.teeHoiatus, 'Lumine tee');
+  assert.strictEqual(lyingSnow.lumeAeg, null, 'lumine tee ilma sademeta');
+  tick(2);
+  tt.road_status = 'ICE'; station.precipitation_intensity = 0.1;
+  const fallingSnow = (await call('GET', ['kaamerad', aas.id, 'info'])).b.info;
+  assert.strictEqual(fallingSnow.teeHoiatus, 'Libe tee');
+  assert.strictEqual(fallingSnow.lumeAeg, station.measurement_time);
+  tick(61);
+  const old = (await call('GET', ['kaamerad', aas.id, 'info'])).b.info;
+  assert.strictEqual(old.teeHoiatus, '');
+  assert.strictEqual(old.lumeAeg, null);
+  tt = { ...tt, road_status: 'DRY', weather_time: T };
+  tick(2);
 
   // hoiatused: välja lülitatud → kirja ei saadeta, aga ajalugu
   await call('POST', ['kaamerad', 'seaded'], { on: false, saajad: 'jyri@rpe.ee, bad@x.ee' });

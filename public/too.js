@@ -646,59 +646,81 @@
       }
     });
   }
-  let latestRoad;
-  function showRoadReading() {
-    const node = el('wx_road');
-    if (!node || latestRoad?.area !== curArea()?.id) return;
-    const { info, ms } = latestRoad;
-    node.textContent = `Tee ${wxFormat.format(info.teeTemp)} °C · ${info.jaam || 'TarkTee'} · ${root.RPETOO_TALV_UI.time(ms)}`;
-    node.hidden = false;
+  const roadReadings = new Map();
+  let wxReading = null, wxArea = '';
+  const wxTime = v => typeof v === 'number' ? v : Date.parse(v);
+  const wxFresh = v => { const age = Date.now() - wxTime(v); return age >= -5 * 60e3 && age <= 60 * 60e3; };
+  function showWeatherCard() {
+    const metrics = el('wx_metrics'), alerts = el('wx_alerts'), road = el('wx_road'), source = el('wx_source');
+    if (!metrics || !alerts || !road || !source) return;
+    const j = wxReading?.current || {}, current = wxReading && !wxReading.stale;
+    const rows = [...roadReadings.values()];
+    const latest = rows.filter(r => Number.isFinite(r.teeTemp) && Number.isFinite(wxTime(r.ilmaAeg)))
+      .sort((a, b) => wxTime(b.ilmaAeg) - wxTime(a.ilmaAeg))[0];
+    const slippery = rows.find(r => r.teeHoiatus === 'Libe tee' && wxFresh(r.ilmaAeg));
+    const snowy = rows.find(r => r.teeHoiatus === 'Lumine tee' && wxFresh(r.ilmaAeg));
+    const observedSnow = rows.find(r => wxFresh(r.lumeAeg));
+    const messages = [];
+    if (observedSnow || (current && j.lumesadu)) {
+      const start = current && wxReading.snowSince;
+      const title = start ? 'Lumesadu algas ' + start.slice(11, 16) : observedSnow ? 'Lumesadu tuvastatud' : 'Sajab lund';
+      messages.push([title, observedSnow && !start ? `TarkTee · ${observedSnow.jaam || observedSnow.nimi}` : 'Open-Meteo']);
+    }
+    if (slippery || snowy) {
+      const r = slippery || snowy;
+      messages.push([r.teeHoiatus, `TarkTee · ${r.jaam || r.nimi}`]);
+    } else if (current && j.jaide) messages.push(['Jäätuv sadu · libedusoht', 'Open-Meteo']);
+    const html = messages.map(([label, detail]) => `<div class="wx-risk risk-2"><b>${E(label)}</b><small>${E(detail)}</small></div>`).join('');
+    if (alerts.innerHTML !== html) alerts.innerHTML = html;
+    alerts.hidden = !messages.length;
+    const stationAir = !Number.isFinite(j.temp) && latest && wxFresh(latest.ilmaAeg) && Number.isFinite(latest.ohuTemp) ? latest.ohuTemp : null;
+    metrics.innerHTML = wxMetric('Õhutemp.', j.temp ?? stationAir, '°C') + wxMetric('Tuul', Number.isFinite(j.tuul) ? Math.round(j.tuul * 36) / 10 : null, 'km/h') +
+      wxMetric('Sadu', j.sadu, 'mm', current && j.tugevSadu ? 'Tugev' : '') +
+      wxMetric('Lumi', j.lumi, 'cm', current && j.tugevLumesadu ? 'Tugev' : (observedSnow || (current && j.lumesadu)) ? 'Sajab' : '');
+    road.hidden = !latest;
+    road.textContent = latest ? `Tee ${wxFormat.format(latest.teeTemp)} °C · ${latest.jaam || 'TarkTee'} · ${root.RPETOO_TALV_UI.time(wxTime(latest.ilmaAeg))}` : '';
+    source.textContent = j.aeg ? `${wxReading.stale ? 'Viimane näit · ' : ''}Open-Meteo · ${String(j.aeg).replace('T', ' ')}`
+      : stationAir !== null ? 'Õhutemperatuur · TarkTee' : wxReading?.error ? 'Ilma hetkenäidud pole saadaval' : 'Laen ilma hetkenäite…';
+    source.title = j.intervall ? `Saju ja lume kogus ${wxFormat.format(j.intervall / 60)} minuti jooksul` : '';
     placeLegend();
   }
-  function updateRoadReading(area, info) {
-    const ms = typeof info.ilmaAeg === 'number' ? info.ilmaAeg : Date.parse(info.ilmaAeg);
-    if (!Number.isFinite(info.teeTemp) || !Number.isFinite(ms) || (latestRoad?.area === area && latestRoad.ms > ms)) return;
-    latestRoad = { area, info, ms };
-    showRoadReading();
+  function updateRoadReading(area, camera, info) {
+    if (area !== curArea()?.id || wxArea !== `${area}|${areaKey()}`) return;
+    if (info) roadReadings.set(camera.id, { ...info, nimi: camera.nimi });
+    else roadReadings.delete(camera.id);
+    showWeatherCard();
   }
   const kamApi = () => ({ map: () => map, area: curArea, J, E, canEdit, toast: m => X.toast(m), place: () => placeLegend(), road: updateRoadReading });
   const wxFormat = new Intl.NumberFormat('et-EE', { maximumFractionDigits: 2 });
-  function wxMetric(label, value, unit, strong = false) {
+  function wxMetric(label, value, unit, warning = '') {
     const text = Number.isFinite(value) ? `${wxFormat.format(value)} ${unit}` : '—';
-    return `<span${strong ? ' class="wx-strong"' : ''}>${label}<b>${text}${strong ? '<small>Tugev</small>' : ''}</b></span>`;
+    return `<span${warning ? ' class="wx-strong"' : ''}>${label}<b>${text}${warning ? `<small>${warning}</small>` : ''}</b></span>`;
   }
   async function weather(refresh = false) {
-    if (!refresh && root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
     const request = ++weatherRequest, a = curArea(), w = el('t_wx');
     if (!w) return;
     if (!a) { w.innerHTML = ''; return; }
     const bounds = areaKey();
-    const foot = '<small id="wx_road" hidden></small><div class="wxf"><button type="button" id="wx_more" aria-haspopup="dialog">Ilm ja teeolud</button><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
+    const key = `${a.id}|${bounds}`;
+    if (!refresh || !el('wx_metrics')) {
+      if (wxArea !== key) { wxArea = key; wxReading = null; roadReadings.clear(); }
+      w.innerHTML = `<b class="wx-area">${E(a.nimi)}</b><div class="wx" id="wx_metrics"></div><small id="wx_road" hidden></small><div id="wx_alerts" role="status" hidden></div><small id="wx_source"></small>
+        <div class="wxf"><button type="button" id="wx_more" aria-haspopup="dialog">Ilm ja teeolud</button><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>`;
       const button = el('wx_help');
-      if (button) { button.setAttribute('aria-expanded', String(!el('t_leg').hidden)); button.onclick = () => legend(undefined, false, button); }
-      const more = el('wx_more');
-      if (more) more.onclick = () => root.RPETOO_ILM.open({ area: a, E, J, modal, openCameras: canEdit() ? () => openSettings('kaamerad') : null });
-      showRoadReading();
-    };
-    if (!refresh) {
-      w.innerHTML = `<b>● ${E(a.nimi)}</b>${foot}`; bindH(); placeLegend();
+      button.setAttribute('aria-expanded', String(!el('t_leg').hidden)); button.onclick = () => legend(undefined, false, button);
+      el('wx_more').onclick = () => root.RPETOO_ILM.open({ area: a, E, J, modal });
+      showWeatherCard();
+      root.RPETOO_KAM?.sync(kamApi());
     }
     try {
-      const forecast = await X.api('too/ilm?mode=live&piirkond=' + encodeURIComponent(a.id));
-      const j = forecast.current, next = forecast.next;
-      if (!j || request !== weatherRequest || !w.isConnected || S.piirkond !== a.id || areaKey() !== bounds) return;
-      const interval = j.intervall || 900;
-      // Open-Meteo näitab ajavahemiku kogust. Tugeva saju piirid on tunni kohta.
-      const strongPrecipitation = Number.isFinite(j.sadu) && j.sadu * 3600 / interval >= 4;
-      const strongSnow = Number.isFinite(j.lumi) && j.lumi * 3600 / interval >= 1;
-      const restoreFocus = w.contains(document.activeElement) ? document.activeElement.id : '';
-      w.innerHTML = `<b>● ${E(a.nimi)}</b><div class="wx">${wxMetric('Õhutemp.', j.temp, '°C')}${wxMetric('Tuul', Number.isFinite(j.tuul) ? j.tuul * 3.6 : null, 'km/h')}${wxMetric('Sadu', j.sadu, 'mm', strongPrecipitation)}${wxMetric('Lumi', j.lumi, 'cm', strongSnow)}</div>
-        ${next?.jaaAlgus || next?.lumeAlgus ? `<div class="wx-risk risk-${next.tase}">${next.jaaAlgus ? 'Jäiteoht ' + E(root.RPETOO_TALV_UI.localHour(next.jaaAlgus)) : 'Lumesadu ' + E(root.RPETOO_TALV_UI.localHour(next.lumeAlgus))}</div>` : ''}
-        ${Number.isFinite(next?.sadu) && Number.isFinite(next?.lumi) ? `<small>24 h prognoos · sadu ${wxFormat.format(next.sadu)} mm · lumi ${wxFormat.format(next.lumi)} cm</small>` : ''}
-        <small title="Saju ja lume kogus viimase ${wxFormat.format(interval / 60)} minuti jooksul">Open-Meteo, ${E(String(j.aeg || '').replace('T', ' '))}</small>${foot}`;
-      bindH(); placeLegend();
-      if (restoreFocus) el(restoreFocus)?.focus();
-    } catch (e) { /* ilma jääb ära, legend jääb */ }
+      const result = await X.api('too/ilm?mode=now&piirkond=' + encodeURIComponent(a.id));
+      if (request !== weatherRequest || !w.isConnected || wxArea !== key) return;
+      wxReading = result;
+    } catch (e) {
+      if (request !== weatherRequest || !w.isConnected || wxArea !== key) return;
+      wxReading = { ...wxReading, error: true, stale: true };
+    }
+    showWeatherCard();
   }
   // Lõikude nimekirja saab peita (jääb meelde selles brauseris)
   const lstFold = () => { try { return localStorage.getItem('rpe_kaart_lst_peidus') === '1'; } catch (e) { return false; } };

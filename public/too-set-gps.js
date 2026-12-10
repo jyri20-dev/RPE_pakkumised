@@ -25,16 +25,16 @@
     box.innerHTML = '<p class="stg-note">Laen…</p>';
     let r; try { r = await ctx.J('gps'); } catch (e) { box.innerHTML = `<p class="stg-empty">${E(e && e.message || String(e))}</p>`; return; }
     const S = r.seaded || {}, o = r.olek || {};
-    const status = !S.on ? '<b>Väljas</b>' : !S.tokenSet ? '<b class="bad">Token puudub</b>' : r.ühendatud ? '<b class="ok">Ühendatud</b>' : `<b class="bad">Ühendus puudub</b>${o.viga ? ' – ' + E(o.viga) : ' (proovin ühendada…)'}`;
+    const status = !S.tokenSet ? '<b class="bad">API token puudub</b>' : !S.on ? '<b>Token salvestatud · jälgimine väljas</b>' : r.ühendatud ? '<b class="ok">Ühendatud</b>' : `<b class="bad">Ühendus puudub</b>${o.viga ? ' – ' + E(o.viga) : ' (proovin ühendada…)'}`;
     box.innerHTML = `
 <section class="stg-card" aria-label="Navireci ühendus">
   <h3 class="stg-h">Navireci ühendus</h3>
-  <p class="stg-note">Navirec saadab autode asukohad serverisse reaalajas. Token jääb ainult serverisse. Selle teed Navireci veebirakenduses: <b>Profiil → Konto seaded → API ligipääs</b>.</p>
-  <label class="stg-field"><span>API token ${S.tokenSet ? `<small>(salvestatud ${E(S.tokenLõpp || '')} – jäta tühjaks, et see jääks samaks)</small>` : ''}</span><input id="gp_tok" type="password" autocomplete="off" spellcheck="false" placeholder="${S.tokenSet ? '••••••••' : 'navirec_…'}"${dis}></label>
+  <p class="stg-note">Loo oma Navireci kontol API token ja sisesta see siia. RPE Haldus kontrollib uut tokenit enne salvestamist. Token jääb serverisse.</p>
+  <label class="stg-field"><span>API token ${S.tokenSet ? `<small>(salvestatud ${E(S.tokenLõpp || '')} – jäta tühjaks, et see jääks samaks)</small>` : ''}</span><input id="gp_tok" type="password" autocomplete="off" spellcheck="false" placeholder="${S.tokenSet ? '••••••••' : 'Sinu Navireci API token'}"${dis}></label>
   <label class="stg-field" style="margin-top:6px"><span>Konto ID <small>(tavaliselt pole vaja – leitakse ise)</small></span><input id="gp_acc" maxlength="60" autocomplete="off" value="${E(S.account || '')}"${dis}></label>
   <label class="stg-gp-on"><input type="checkbox" id="gp_on"${S.on ? ' checked' : ''}${dis}><span><b>Jälgi autosid Navirecist</b><br><small>Server hoiab ühenduse lahti ka siis, kui keegi ei ole programmis.</small></span></label>
   <div class="stg-gp-st" id="gp_st">Seis: ${status}${r.viimane ? ' · viimane signaal ' + E(fmt(r.viimane)) : ''}${o.autosid != null && o.autosid ? ' · Navireci autosid ' + o.autosid + ', jälgitavaid ' + (o.seotud || 0) : ''}</div>
-  <div class="stg-gp-act"><button type="button" class="pri" id="gp_save"${dis}>Salvesta</button><button type="button" id="gp_test"${dis}>Testi ühendust</button>${S.tokenSet ? `<button type="button" class="stg-dang" id="gp_del"${dis}>Eemalda token</button>` : ''}</div>
+  <div class="stg-gp-act"><button type="button" class="pri" id="gp_save"${dis}>Salvesta</button><button type="button" id="gp_test"${dis}>Salvesta ja testi ühendust</button>${S.tokenSet ? `<button type="button" class="stg-dang" id="gp_del"${dis}>Eemalda token</button>` : ''}</div>
   <div class="stg-note" id="gp_res" role="status" hidden></div>
 </section>
 <section class="stg-card" aria-label="Automaatne tehtud märge">
@@ -62,7 +62,7 @@
     const $ = s => box.querySelector(s), res = $('#gp_res');
     const say = (t, bad) => { res.hidden = false; res.textContent = t; res.style.color = bad ? '#b45309' : ''; };
     const cfg = () => ({ on: $('#gp_on').checked, token: $('#gp_tok').value, account: $('#gp_acc').value, autoOn: $('#gp_auto').checked, share: $('#gp_share').value, radius: $('#gp_rad').value, minSpeed: $('#gp_spd').value, maxSpeed: $('#gp_max').value, dayStart: $('#gp_ds').value, winOn: $('#gp_win').checked, winFrom: $('#gp_wf').value, winTo: $('#gp_wt').value, resetDaily: $('#gp_reset').checked });
-    const save = async () => { await ctx.J('gps/seaded', cfg()); };
+    const save = async () => { await ctx.J('gps/seaded', { ...cfg(), kontrolliToken: true }); };
     const OPS = [['on', 'on sees (tõene / ≠ 0)'], ['off', 'on väljas (0)'], ['gt', 'on suurem kui'], ['lt', 'on väiksem kui']];
     const load = async () => { const t = await ctx.J('gps/test', {}); cars(t.autod); return t; };
     const act = async (path, body, after) => { try { await ctx.J(path, body); if (after) await after(); await load(); } catch (e) { ctx.toast(e && e.message || String(e)); } };

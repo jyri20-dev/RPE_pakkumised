@@ -16,8 +16,8 @@
 #t_cam .cm-t .im{aspect-ratio:4/3;width:100%;border-radius:6px;overflow:hidden;background:#1d2733;display:grid;place-items:center;color:#9aa7b5;font-size:11px;text-align:center}
 #t_cam .cm-t img{width:100%;height:100%;object-fit:cover;display:block}
 #t_cam .cm-t span.nm{font-size:11px;line-height:1.2;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#t_cam .cm-t span.st{font-size:10.5px;line-height:1.25;color:var(--mut);min-height:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#t_cam .cm-t span.st.w{color:#b45309;font-weight:700}
+#t_cam .cm-t .st{font-size:10.5px;line-height:1.25;color:var(--mut);min-height:13px;display:grid;gap:2px;overflow-wrap:anywhere}
+#t_cam .cm-t .st .w{color:light-dark(#a02628,#ffb9b8);font-weight:700}
 #t_cam .cm-pl{margin-top:6px;max-height:190px;overflow:auto;border-top:1px solid var(--line);padding-top:4px}
 #t_cam .cm-pl label{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px;cursor:pointer}
 #t_cam .cm-pl small{color:var(--mut)}
@@ -144,26 +144,30 @@ ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">$
     });
     paintSt(sel); drawMarkers(cams); api.place && api.place();
   }
-  // Väike olekurida pildi all: hoiatus / tehisaru tähelepanek / teeilmajaama teeseis / „jälgitakse“
-  const stParts = (c, road) => {
-    const o = c.olek || {}, ai = o.ai, p = []; let warn = false;
-    if (o.hoiatus && o.hoiatus.length) { p.push('⚠ ' + o.hoiatus.join(', ')); warn = true; }
-    else if (ai && ai.lumi) { p.push('❄ lumi sajab'); }
-    if (ai && ai.tee && !warn) p.push('tee ' + ai.tee); else if (road && !warn) p.push(road);
-    if (!p.length && data && data.seire && data.seire.posti) p.push('🔔 jälgitakse');
-    return { text: p.join(' · '), warn };
-  };
-  const roadTxt = i => i && i.tee ? `tee ${i.tee}${i.teeTemp != null ? ' ' + String(i.teeTemp).replace('.', ',') + '°' : ''}` : '';
-  function fillSt(c, node, road) { if (!node) return; const r = stParts(c, road); node.textContent = r.text; node.title = r.text + (c.olek && c.olek.ai && c.olek.ai.kommentaar ? ' – ' + c.olek.ai.kommentaar : ''); node.classList.toggle('w', r.warn); }
+  function fillSt(c, node, info) {
+    if (!node) return;
+    const raw = c.olek?.ai, age = Date.now() - Date.parse(raw?.aeg);
+    const ai = age >= -5 * 60e3 && age <= 45 * 60e3 ? raw : null;
+    const rows = [];
+    if (info?.teeHoiatus) rows.push([info.teeHoiatus, true, 'TarkTee']);
+    else if (info?.tee && info.tee !== 'teadmata') rows.push([`Tee ${info.tee}${info.teeTemp != null ? ' · ' + String(info.teeTemp).replace('.', ',') + ' °C' : ''}`, false, `TarkTee · ${fmtAeg(info.ilmaAeg)}`]);
+    else if (ai?.tee) rows.push([`Tee ${ai.tee}`, /jäine|lumine|lörts/.test(ai.tee), 'Pildianalüüs']);
+    if (info?.lumeAeg || ai?.lumi) rows.push(['Lumesadu tuvastatud', true, info?.lumeAeg ? `TarkTee · ${info.jaam || ''}` : 'Pildianalüüs']);
+    if (ai?.nahtavus === 'halb') rows.push(['Halb nähtavus', true, 'Pildianalüüs']);
+    node.innerHTML = rows.map(([text, alert, title]) => `<span${alert ? ' class="w"' : ''} title="${E(title)}">${E(text)}</span>`).join('');
+    node.title = rows.map(([text, , title]) => text + ' · ' + title).join('\n');
+  }
   function paintSt(cams) {
     const area = api.area()?.id;
     cams.forEach(c => {
       const selector = `#t_cam [data-st="${CSS_ESC(c.id)}"]`;
-      fillSt(c, document.querySelector(selector), '');
+      const el = document.querySelector(selector);
+      if (el && !el.firstChild) fillSt(c, el, null);
       if (c.pilt) api.J('kaamerad/' + encodeURIComponent(c.id) + '/info').then(r => {
-        if (!r.info || api?.area()?.id !== area) return;
-        fillSt(c, document.querySelector(selector), roadTxt(r.info));
-        api.road?.(area, r.info);
+        if (api?.area()?.id !== area) return;
+        fillSt(c, document.querySelector(selector), r.info);
+        api.road?.(area, c, r.info);
+        api.place?.();
       }).catch(() => {});
     });
   }

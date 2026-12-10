@@ -320,7 +320,7 @@ async function api(req, res, parts) {
         const options = Object.fromEntries(new URL(req.url, 'http://x').searchParams);
         const area = too.load().piirkonnad.find(a => a.id === options.piirkond);
         if (!area) return send(res, 404, { error: 'Vali tööpiirkond' });
-        return send(res, 200, await talveilm.period(area, options));
+        return send(res, 200, options.mode === 'now' ? await talveilm.current(area) : await talveilm.period(area, options));
       }
       if (parts[1] === 'telefoni-gps') return await phoneGps.route({ req, res, parts: parts.slice(2), method, me, token: tok, send, readBody });
       if (parts[1] === 'gps') {
