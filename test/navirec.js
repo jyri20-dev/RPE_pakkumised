@@ -31,19 +31,26 @@ const fake = http.createServer((req, res) => {
     return res.end(JSON.stringify(u.searchParams.get('vehicle') === V1 ? histPts.map(p => ({ time: new Date(p[0]).toISOString(), location: { type: 'Point', coordinates: [p[2], p[1]] }, speed: p[3] })) : [])); }
   res.statusCode = 404; res.end('{}');
 });
-const push = (id, ms, lat, lon, speed = 25) => { const line = JSON.stringify({ id: 'e' + ms, event: 'vehicle_state', data: { id: 'e' + ms, vehicle: url(id), time: new Date(ms).toISOString(), location: { type: 'Point', coordinates: [lon, lat] }, speed, heading: 90 } }) + '\n'; for (const c of clients) c.write(line); };
+const push = (id, ms, lat, lon, speed = 25, extra = { digital_input_3: true }) => { const line = JSON.stringify({ id: 'e' + ms, event: 'vehicle_state', data: { id: 'e' + ms, vehicle: url(id), time: new Date(ms).toISOString(), location: { type: 'Point', coordinates: [lon, lat] }, speed, heading: 90, ...extra } }) + '\n'; for (const c of clients) c.write(line); };
 
 // ---------- andmed ----------
 const data = {
-  autod: [{ id: 'c1', nimi: 'Džiip 1', number: '123abc' }, { id: 'c2', nimi: 'Teine', number: '555 XYZ' }], ajalugu: [],
+  tehnika: [{ id: 't1', nimi: 'Lumi' }, { id: 't2', nimi: 'Muu' }],
+  autod: [{ id: 'c1', nimi: 'Džiip 1', number: '123abc', tehnikaId: 't1' }, { id: 'c2', nimi: 'Teine', number: '555 XYZ', tehnikaId: 't2' }], ajalugu: [],
   loigud: [
-    { id: 'L1', nimi: 'Jõe tänav', staatus: 'ootel', geom: [[[59.3000, 24.4000], [59.3000, 24.4060]]] },           // sõidetakse läbi
-    { id: 'L2', nimi: 'Kaugel', staatus: 'ootel', geom: [[[59.3100, 24.4000], [59.3100, 24.4060]]] },            // jääb katmata
-    { id: 'L3', nimi: 'Pooleldi', staatus: 'ootel', geom: [[[59.3050, 24.4000], [59.3050, 24.4060]]] },          // ainult esimene pool
-    { id: 'L4', nimi: 'Võõra auto tee', staatus: 'ootel', geom: [[[59.3150, 24.4000], [59.3150, 24.4060]]] },    // läbib Navireci auto, mida RPE Halduses pole
-    { id: 'L5', nimi: 'Roomamine', staatus: 'ootel', geom: [[[59.3200, 24.4000], [59.3200, 24.4060]]] },         // sõidetakse liiga aeglaselt (seismine/tühikäik)
-    { id: 'L6', nimi: 'Ajaloost', staatus: 'ootel', geom: [[[59.3250, 24.4000], [59.3250, 24.4060]]] },         // jälg tuleb Navireci ajaloost (taaskäivituse järel)
-    { id: 'L7', nimi: 'Teise auto lõik', staatus: 'ootel', autoId: 'c2', geom: [[[59.3300, 24.4000], [59.3300, 24.4060]]] } // määratud teisele autole: Džiip ei loe
+    { id: 'L1', tehnikaId: 't1', nimi: 'Jõe tänav', staatus: 'ootel', geom: [[[59.3000, 24.4000], [59.3000, 24.4060]]] },           // sõidetakse läbi
+    { id: 'L2', tehnikaId: 't1', nimi: 'Kaugel', staatus: 'ootel', geom: [[[59.3100, 24.4000], [59.3100, 24.4060]]] },            // jääb katmata
+    { id: 'L3', tehnikaId: 't1', nimi: 'Pooleldi', staatus: 'ootel', geom: [[[59.3050, 24.4000], [59.3050, 24.4060]]] },          // ainult esimene pool
+    { id: 'L4', tehnikaId: 't1', nimi: 'Võõra auto tee', staatus: 'ootel', geom: [[[59.3150, 24.4000], [59.3150, 24.4060]]] },    // läbib Navireci auto, mida RPE Halduses pole
+    { id: 'L5', tehnikaId: 't1', nimi: 'Roomamine', staatus: 'ootel', geom: [[[59.3200, 24.4000], [59.3200, 24.4060]]] },         // sõidetakse liiga aeglaselt (seismine/tühikäik)
+    { id: 'L6', tehnikaId: 't1', nimi: 'Ajaloost', staatus: 'ootel', geom: [[[59.3250, 24.4000], [59.3250, 24.4060]]] },         // jälg tuleb Navireci ajaloost (taaskäivituse järel)
+    { id: 'L7', nimi: 'Teise auto lõik', staatus: 'ootel', autoId: 'c2', geom: [[[59.3300, 24.4000], [59.3300, 24.4060]]] }, // määratud teisele autole: Džiip ei loe
+    { id: 'L8', nimi: 'Ilma autota ja värvita', staatus: 'ootel', geom: [[[59.3350, 24.4000], [59.3350, 24.4060]]] },     // GPS ei märgi
+    { id: 'L9', nimi: 'Teise värvi lõik', staatus: 'ootel', tehnikaId: 't2', geom: [[[59.3400, 24.4000], [59.3400, 24.4060]]] }, // värv t2 = Teine auto, Džiip ei loe
+    { id: 'L10', nimi: 'Määratud Džiibile', staatus: 'ootel', autoId: 'c1', geom: [[[59.3450, 24.4000], [59.3450, 24.4060]]] }, // oma auto, värvi pole vaja
+    { id: 'L11', tehnikaId: 't1', nimi: 'Liiga kiire', staatus: 'ootel', geom: [[[59.3500, 24.4000], [59.3500, 24.4060]]] },     // 70 km/h > suurim
+    { id: 'L12', tehnikaId: 't1', nimi: 'Sahk üleval', staatus: 'ootel', geom: [[[59.3550, 24.4000], [59.3550, 24.4060]]] },    // signaal väljas
+    { id: 'L13', tehnikaId: 't1', nimi: 'Sahk all', staatus: 'ootel', geom: [[[59.3600, 24.4000], [59.3600, 24.4060]]] }        // signaal sees
   ]
 };
 const too = { load: () => data, update: fn => !!fn(data, (me, tegevus, info) => data.ajalugu.push({ kes: me.nimi, tegevus, info })) };
@@ -56,6 +63,10 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   assert.strictEqual(cleanCfg({ token: 'Token abc123' }, DEF).token, 'abc123');
   assert.strictEqual(cleanCfg({ radius: 999, share: 5, minSpeed: -4 }, DEF).radius, 60);
   assert.strictEqual(cleanCfg({ share: 5 }, DEF).share, 40);
+  assert.strictEqual(DEF.dayStart, 5, 'tööpäev algab 05:00');
+  assert.throws(() => cleanCfg({ winFrom: '25:00' }, DEF), /HH:MM/);
+  assert.throws(() => cleanCfg({ minSpeed: 30, maxSpeed: 20 }, DEF), /Suurim kiirus/);
+  assert.strictEqual(cleanCfg({ maxSpeed: 0 }, DEF).maxSpeed, 0);
   assert.throws(() => cleanCfg({ account: 'ei sobi!' }, DEF), /Konto ID/);
   assert.strictEqual(cleanCfg({ token: '   ' }, Object.assign({}, DEF, { token: 'vana' })).token, 'vana', 'tühi token ei kustuta vana');
   assert.strictEqual(cleanCfg({ eemaldaToken: true }, Object.assign({}, DEF, { token: 'vana' })).token, '');
@@ -89,8 +100,18 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   assert.strictEqual(s.o.seaded.tokenSet, true); assert.strictEqual(s.o.seaded.tokenLõpp, '…k123');
   assert.ok(await until(() => clients.length === 1), 'voog ühendus tekkis'); assert.ok(hits.stream >= 1);
 
+  // jälgimine on vaikimisi väljas: auto ei ilmu kaardile ega salvesta jälge, kuni „Jälgi“ pole sees
+  await call('POST', ['gps', 'test']);
+  push(V1, T, 59.3000, 24.3995, 20); await sleep(150);
+  assert.strictEqual((await call('GET', ['gps'])).o.autod.length, 0, 'jälgimata auto ei ole kaardil');
+  assert.strictEqual((await call('POST', ['gps', 'test'])).o.autod.find(x => x.vid === V1).jälgi, false);
+  assert.ok(!N._state.tracks().v[V1], 'jälgimata auto jälge ei salvestata');
+  await assert.rejects(() => call('POST', ['gps', 'auto'], { vid: V1, signaal: { f: 'drop_table' } }), /Vigane signaal/);
+  await call('POST', ['gps', 'auto'], { vid: V1, on: true });
+  await call('POST', ['gps', 'auto'], { vid: V2, on: true });   // seotud autot pole → ikkagi ei jälgita
+  assert.ok(await until(() => data.loigud.find(l => l.id === 'L6').staatus === 'tehtud'), 'jälgimise sisselülitamine täidab päeva ajaloost ja märgib');
   // reaalaja asukoht
-  push(V1, T, 59.3000, 24.3995, 20);
+  T += 1000; push(V1, T, 59.3000, 24.3995, 20);
   assert.ok(await until(async () => (await call('GET', ['gps'])).o.autod.length === 1), 'auto ilmus kaardile');
   let g = (await call('GET', ['gps'])).o;
   assert.strictEqual(g.autod[0].auto, 'Džiip 1'); assert.strictEqual(g.autod[0].asukoht.speed, 20); assert.ok(Math.abs(g.autod[0].asukoht.lat - 59.3) < 1e-6);
@@ -99,15 +120,26 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   assert.ok(g.autod.every(x => x.vid !== V2), 'võõrast autot kaardil ei näidata');
   assert.ok((await call('GET', ['gps'], null, { kaik: true })).o.seaded === undefined, 'vaataja ei saa seadeid');
 
+  // töösignaal: Džiibil nõutakse digital_input_3 = sees (L1…L11 sõidus on see sees, L12 ajal väljas)
+  await call('POST', ['gps', 'auto'], { vid: V1, signaal: { f: 'digital_input_3', op: 'on' } });
+  assert.strictEqual((await call('POST', ['gps', 'test'])).o.autod.find(x => x.vid === V1).signaal.f, 'digital_input_3');
   // sõidame: L1 täielikult (kiirus 25), L2 ei katta, L3 pool, L4 võõra autoga, L5 aeglaselt (1 km/h)
   T += 60e3; let t1 = along(V1, 59.30002, 24.3996, 24.4064, 0.0009);
   along(V1, 59.3050, 24.4000, 24.4030, 0.0009, 25, t1 + 20e3);
   along(V2, 59.3150, 24.3996, 24.4064, 0.0009);
   along(V1, 59.3200, 24.3996, 24.4064, 0.0009, 1, t1 + 400e3);
   along(V1, 59.3300, 24.3996, 24.4064, 0.0009, 25, t1 + 700e3);        // L7 on määratud teisele autole
-  T = t1 + 800e3;
+  along(V1, 59.3350, 24.3996, 24.4064, 0.0009, 25, t1 + 800e3);        // L8: ei autot ega värvi
+  along(V1, 59.3400, 24.3996, 24.4064, 0.0009, 25, t1 + 900e3);        // L9: teise värvi lõik
+  along(V1, 59.3450, 24.3996, 24.4064, 0.0009, 25, t1 + 1000e3);       // L10: määratud Džiibile
+  along(V1, 59.3500, 24.3996, 24.4064, 0.0009, 70, t1 + 1100e3);       // L11: liiga kiire
+  { let t = t1 + 1200e3; for (let lon = 24.3996; lon <= 24.4064; lon += 0.0009, t += 10e3) push(V1, t, 59.3550, lon, 25, { digital_input_3: false, ignition: true }); // L12: sahk üleval
+    for (let lon = 24.3996; lon <= 24.4064; lon += 0.0009, t += 10e3) push(V1, t, 59.3600, lon, 25, { digital_input_3: true }); }              // L13: sahk all
+  T = t1 + 1500e3;
   assert.ok(await until(() => Object.keys(N._state.tracks().v).length >= 1 && (N._state.tracks().v[V1] || []).length > 20), 'jälg salvestub');
 
+  assert.ok(await until(() => ((N._state.tracks().v[V1] || []).filter(p => p[4] === 1 && Math.abs(p[1] - 59.36) < 1e-4).length > 3)), 'signaaliga punktid salvestusid');
+  assert.ok((await call('POST', ['gps', 'test'])).o.autod.find(x => x.vid === V1).signaalid.digital_input_3 !== undefined, 'signaalid on valikuks nähtavad');
   const e1 = await call('POST', ['gps', 'kontrolli']);
   const st = id => data.loigud.find(l => l.id === id);
   assert.strictEqual(st('L1').staatus, 'tehtud', 'L1 läbitud → tehtud'); assert.ok(st('L1').tehtud.gps && /Džiip 1/.test(st('L1').tehtud.kes));
@@ -116,7 +148,13 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   assert.strictEqual(st('L5').staatus, 'ootel', 'liiga aeglane sõit ei loe');
   assert.strictEqual(st('L6').staatus, 'tehtud', 'päeva ajalugu täidab jälje taaskäivituse järel'); assert.ok(hits.hist >= 1);
   assert.strictEqual(st('L7').staatus, 'ootel', 'teisele autole määratud lõik ei loe Džiibi sõitu');
-  assert.deepStrictEqual(e1.o.märgitud.map(x => x.id).sort(), ['L1', 'L6']);
+  assert.strictEqual(st('L8').staatus, 'ootel', 'ilma auto ja värvita lõiku GPS ei märgi');
+  assert.strictEqual(st('L9').staatus, 'ootel', 'teise värvi (tehnika) lõiku Džiip ei märgi');
+  assert.strictEqual(st('L10').staatus, 'tehtud', 'Džiibile määratud lõik märgitakse ka ilma värvita');
+  assert.strictEqual(st('L11').staatus, 'ootel', 'üle suurima kiiruse ei loe');
+  assert.strictEqual(st('L12').staatus, 'ootel', 'töösignaal väljas (sahk üleval) ei loe');
+  assert.strictEqual(st('L13').staatus, 'tehtud', 'töösignaal sees loeb');
+  assert.deepStrictEqual(e1.o.märgitud.map(x => x.id).sort(), ['L1', 'L10', 'L13']);
   assert.ok(data.ajalugu.some(h => /Lõik tehtud \(GPS\)/.test(h.tegevus) && /Jõe tänav/.test(h.info)), 'ajaloo kirje');
   // teist korda sama tulemus ei dubleeri
   assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0);
@@ -124,10 +162,19 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   Object.assign(st('L1'), { staatus: 'ootel', tehtud: null }); assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0); assert.strictEqual(st('L1').staatus, 'ootel');
   // jälg kaardile
   const jg = (await call('GET', ['gps', 'jalg'])).o.jäljed; assert.ok(jg.c1 && jg.c1.length > 5 && Array.isArray(jg.c1[0]));
+  // tööaken: väljaspool akent sõit ei loe (uus lõik samal teel kui L1)
+  const mm = ms => new Date(ms).toLocaleTimeString('sv', { timeZone: 'Europe/Tallinn', hour: '2-digit', minute: '2-digit' });
+  const hh = n => String((Math.floor(+mm(T).slice(0, 2)) + n + 24) % 24).padStart(2, '0') + ':00';
+  data.loigud.push({ id: 'L14', tehnikaId: 't1', nimi: 'Uus lõik', staatus: 'ootel', geom: [[[59.3000, 24.4000], [59.3000, 24.4060]]] });
+  await call('POST', ['gps', 'seaded'], { winOn: true, winFrom: hh(2), winTo: hh(3) });
+  assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0, 'väljaspool tööakent ei märgita'); assert.strictEqual(st('L14').staatus, 'ootel');
+  await call('POST', ['gps', 'seaded'], { winOn: true, winFrom: hh(-3), winTo: hh(3) });
+  assert.deepStrictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.map(x => x.id), ['L14'], 'tööakna sees märgitakse');
+  await call('POST', ['gps', 'seaded'], { winOn: false });
   // käsitsi märge ei lähtestu iial; GPS-märge lähtestub järgmisel päeval
   st('L2').staatus = 'tehtud'; st('L2').tehtud = { t: new Date(T).toISOString(), kes: 'Mari' };
   T += 26 * 3600e3;
-  const e3 = await call('POST', ['gps', 'kontrolli']); assert.strictEqual(e3.o.lähtestatud, 1, 'L6 GPS-märge lähtestub uuel päeval'); assert.strictEqual(st('L6').staatus, 'ootel');
+  const e3 = await call('POST', ['gps', 'kontrolli']); assert.strictEqual(e3.o.lähtestatud, 4, 'GPS-märked (L6, L10, L13, L14) lähtestuvad uuel tööpäeval'); assert.strictEqual(st('L6').staatus, 'ootel');
   assert.strictEqual(st('L2').staatus, 'tehtud', 'käsitsi märge jääb');
   // automaatika välja → ei märgi
   await call('POST', ['gps', 'seaded'], { autoOn: false }); assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0);
