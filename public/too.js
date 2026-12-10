@@ -151,10 +151,9 @@
   function drawShell() {
     X.app.innerHTML = `<div class="tw">
       <header class="map-toolbar">
-        <h1>Kaart<span id="t_area"></span></h1>
-        <p id="t_tot" role="status"></p>
-        <section id="t_bar" class="map-bar" aria-label="Kaardikihid ja taust"></section>
         <button type="button" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
+        <h1>Kaart<span id="t_area"></span></h1>
+        <section id="t_bar" class="map-bar" aria-label="Kaardikihid ja taust"></section>
       </header>
       <aside class="map-tools" id="t_tools" aria-label="Kaardi tööriistad">
         <div id="tside"></div>
@@ -164,6 +163,7 @@
         <div id="tmap" role="region" aria-label="Piirkonna kaart"></div>
         <div id="t_wx"></div><section id="t_cam" aria-label="Kaamerad" hidden></section><section id="t_my" aria-label="Minu lõigud" hidden></section><section id="t_pl" role="status" hidden></section><section id="t_leg" aria-labelledby="t_leg_title" hidden></section><div id="t_cand"></div>
       </div>
+      <footer class="map-status"><p id="t_tot" role="status"></p></footer>
     </div>`;
     side(); bar(); weather(); foldInit();
   }
@@ -175,7 +175,7 @@
     const set = fold => {
       w.classList.toggle('fold', fold);
       tools.hidden = fold;
-      b.textContent = fold ? 'Näita tööriistu' : 'Peida tööriistad';
+      b.innerHTML = '<span class="pane-icon" aria-hidden="true"></span>' + (fold ? 'Näita tööriistu' : 'Peida tööriistad');
       b.setAttribute('aria-expanded', String(!fold));
       if (map) requestAnimationFrame(() => { if (map && w.isConnected) map.invalidateSize(); });
     };
@@ -280,7 +280,8 @@
   }
   function mapLayerHints() {
     const note = el('dd_kat_zoom');
-    if (note) note.hidden = !S.lay.kataster || !map || map.getZoom() >= 14;
+    const minZoom = D.katted?.find(x => x.id === 'kataster')?.kihid?.[0]?.minZoom || 14;
+    if (note) note.hidden = !S.lay.kataster || !map || map.getZoom() >= minZoom;
   }
   const areaKey = () => JSON.stringify(curArea()?.bbox || []);
   let layerGeneration = 0;
@@ -469,6 +470,7 @@
   async function weather() {
     if (root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
     const a = curArea(), w = el('t_wx'); if (!w) return; if (!a) { w.innerHTML = ''; return; }
+    const bounds = areaKey();
     const foot = '<div class="wxf"><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
       const button = el('wx_help');
       if (button) { button.setAttribute('aria-expanded', String(!el('t_leg').hidden)); button.onclick = () => legend(undefined, false, button); }
@@ -477,6 +479,7 @@
     const la = (a.bbox[0] + a.bbox[2]) / 2, lo = (a.bbox[1] + a.bbox[3]) / 2;
     try {
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,wind_speed_10m,precipitation,snowfall&timezone=auto`); const j = (await r.json()).current;
+      if (!w.isConnected || S.piirkond !== a.id || areaKey() !== bounds) return;
       w.innerHTML = `<b>● ${E(a.nimi)}</b><div class="wx"><span>Õhutemp.<b>${j.temperature_2m} °C</b></span><span>Tuul<b>${j.wind_speed_10m} km/h</b></span><span>Sadu<b>${j.precipitation} mm</b></span><span>Lumi<b>${j.snowfall} cm</b></span></div><small>Open-Meteo, ${E(String(j.time).replace('T', ' '))}</small>${foot}`; bindH(); placeLegend();
     } catch (e) { /* ilma jääb ära, legend jääb */ }
   }
@@ -497,12 +500,18 @@
     const workOpen = !el('t_work') || el('t_work').open || S.mode !== 'vaata' || S.edit;
     const active = document.activeElement, focusId = active.closest('#tside, #t_work_area') && active.id, areaId = active.dataset.pc;
     el('t_area').textContent = a ? ' · ' + a.nimi : '';
-    el('tside').innerHTML = `<h2><span class="mt-ic" aria-hidden="true">📍</span>Piirkond</h2>
+    const areas = D.piirkonnad.length > 4
+      ? `<label class="area-picker" for="t_area_pick">Salvestatud piirkonnad<select id="t_area_pick">${D.piirkonnad.map(p => `<option value="${p.id}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('')}</select></label>`
+      : D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}" aria-pressed="${p.id === S.piirkond}">${E(p.nimi)}</button>`).join('');
+    el('tside').innerHTML = `<h2><span class="mt-ic" aria-hidden="true">⌖</span>Piirkonnad</h2>
       ${ed ? `<form id="t_sf" autocomplete="off"><input id="t_sq" type="search" aria-label="Otsi piirkonda" placeholder="Linn, vald või alevik"><button class="pri" type="submit">Otsi</button></form><div id="t_sr"></div>` : ''}
-      <div class="seg keep" id="t_chips">${D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}" aria-pressed="${p.id === S.piirkond}">${E(p.nimi)}</button>`).join('')}<button type="button" id="t_loc" class="mt-loc"><span aria-hidden="true">◎</span> Minu asukoht</button></div>
+      <div class="seg keep" id="t_chips">${areas}
+        ${ed ? '<button type="button" id="t_manage">Halda piirkondi</button>' : ''}
+        <button type="button" id="t_loc" class="mt-loc"><span aria-hidden="true">◎</span> Minu asukoht</button>
+      </div>
       ${ed && a ? '<div class="stsearch"><label for="t_st">Otsi tänavat</label><input id="t_st" type="search" placeholder="nt Haapsalu mnt" autocomplete="off" aria-controls="t_str"><div id="t_str" aria-live="polite"></div></div>' : ''}
       ${!D.piirkonnad.length ? `<p class="muted map-no-area">${ed ? 'Otsi ülal linn või vald, vali see kaardil ja vajuta „Vali piirkonnaks“.' : 'Piirkondi pole veel lisatud.'}</p>` : ''}`;
-    el('t_work_area').innerHTML = `<details class="map-work" id="t_work"${workOpen ? ' open' : ''}><summary><span class="mt-ic" aria-hidden="true">🗂</span><span class="mt-t">Tööjaotus</span></summary>
+    el('t_work_area').innerHTML = `<details class="map-work" id="t_work"${workOpen ? ' open' : ''}><summary><span class="mt-ic" aria-hidden="true">▤</span><span class="mt-t">Tööjaotus</span></summary>
       <div id="t_pan"></div>
       <div class="tj-filters"><div><label for="t_t">Tööliik</label><select id="t_t"><option value="">Kõik tööliigid</option>${['talv', 'suvi', 'aastaring'].map(h => { const g = D.toolaadid.filter(t => t.hooaeg === h); return g.length ? `<optgroup label="${E(D.hooajad[h])}">${g.map(t => `<option value="${t.id}"${t.id === S.toolaad ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select></div>
       <div class="vrow"><label for="t_vm">Värvi järgi</label><select id="t_vm">${[['tehnika', 'Tehnika'], ['auto', 'Auto'], ...(ed ? [['tootaja', 'Töötaja']] : []), ['toolaad', 'Tööliik'], ['staatus', 'Tehtud / ootel']].map(([k, t]) => `<option value="${k}"${S.varvi === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
@@ -607,8 +616,32 @@
     }
     return modes + box;
   }
+  async function selectArea(id, fetchAreas = false) {
+    const activeMap = map;
+    if (!activeMap) return;
+    if (fetchAreas) await reload();
+    if (map !== activeMap || !D.piirkonnad.some(area => area.id === id)) return;
+    clearCand();
+    activeMap.closePopup();
+    S.piirkond = id;
+    S.teed = S.kihid = S.sel = S.edit = S.undo = S.found = null;
+    S.draw = [];
+    S.pick.clear();
+    S.pickMode = false;
+    S.warn = S.thFilter = S.tq = '';
+    wayCache.clear();
+    selLayer.clearLayers();
+    drawLayer.clearLayers();
+    showErr('');
+    refreshMap(true);
+    side();
+    weather();
+    applyLayers();
+  }
   function bindSide() {
     if (el('t_sf')) el('t_sf').onsubmit = placeSearch;
+    if (el('t_manage')) el('t_manage').onclick = () => openSettings('piirkonnad');
+    if (el('t_area_pick')) el('t_area_pick').onchange = e => selectArea(e.target.value);
     el('t_t').onchange = e => { S.toolaad = e.target.value; refreshMap(); side(); };
     if (el('t_vm')) el('t_vm').onchange = e => { S.varvi = e.target.value; refreshMap(); side(); };
     el('t_loc').onclick = () => map.locate({ setView: true, maxZoom: 17 });
@@ -623,7 +656,7 @@
     if (el('t_sw')) el('t_sw').onchange = e => { S.sidewalks = e.target.checked; wayCache.clear(); };
     if (el('t_undo')) el('t_undo').onclick = undo;
     if (el('t_fin')) el('t_fin').onclick = async () => { const n = visible().filter(l => l.geom.length).length; await setMode('vaata'); X.toast(`Salvestatud – kaardil ${n} lõiku`); };
-    document.querySelectorAll('#t_chips [data-pc]').forEach(b => b.onclick = () => { S.piirkond = b.dataset.pc; S.teed = null; S.kihid = null; S.sel = null; S.edit = null; wayCache.clear(); roadsLayer.clearLayers(); refreshMap(true); side(); applyLayers(); weather(); });
+    document.querySelectorAll('#t_chips [data-pc]').forEach(b => b.onclick = () => selectArea(b.dataset.pc));
     // Klõps tehnika värvil: näita kaardil ainult seda (uus klõps samal värvil näitab taas kõiki) – igas režiimis
     document.querySelectorAll('#t_work_area [data-th]').forEach(b => b.onclick = () => {
       S.thFilter = S.thFilter === b.dataset.th ? '' : b.dataset.th;
@@ -1233,7 +1266,7 @@
       D: () => D, S, J, X, E, el, reload, canEdit, curArea, fn, toast: m => X.toast(m),
       signs: { on: signsOn, set: v => { try { localStorage.setItem('rpe_kaart_margid', v ? '1' : '0'); } catch (e) { /* privaatrežiim */ } if (!v) { S.place = null; } if (map) { drawSigns(); bar(); refreshMap(); } side(); } },
       // piirkonna valimine (nagu külgriba nupp): lähtestab tänavad ja kihid ning laeb andmed uuesti
-      selectArea: async id => { S.piirkond = id; S.teed = null; S.kihid = null; S.sel = null; S.edit = null; wayCache.clear(); if (roadsLayer) roadsLayer.clearLayers(); await reload(); if (map) refreshMap(true); weather(); applyLayers(); },
+      selectArea: id => selectArea(id, true),
       // kaardi praegune kaader (piirkonna kaadri salvestamiseks)
       mapView: () => { if (!map) return null; const b = map.getBounds(); return { bbox: [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()], zoom: map.getZoom() }; },
       // kui andmed (tehnika, autod, piirkonnad…) muutusid: laeb andmed uuesti ja värskendab kaardi ning külgriba
@@ -1496,8 +1529,10 @@
   // ---------- dialoogid (paneel kaardi kohal) ----------
   function modal(html) {
     let m = el('t_modal'); if (m) m.remove();
-    m = document.createElement('div'); m.id = 't_modal'; m.style.cssText = 'position:fixed;inset:0;background:#0006;z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px';
-    m.innerHTML = `<div style="background:#fff;border-radius:10px;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:18px"><div style="text-align:right"><button id="m_x" aria-label="Sulge">✕</button></div>${html}</div>`;
+    m = document.createElement('div'); m.id = 't_modal'; m.className = 'map-dialog';
+    m.innerHTML = `<div class="map-dialog-window" role="dialog" aria-modal="true"><div class="map-dialog-close"><button id="m_x" aria-label="Sulge">✕</button></div>${html}</div>`;
+    const title = m.querySelector('h2');
+    if (title) { title.id = 't_modal_title'; title.parentElement.setAttribute('aria-labelledby', title.id); }
     document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; el('m_x').onclick = () => m.remove(); return m;
   }
   // ---------- koha otsing kaardil → „Vali piirkonnaks“ ----------
@@ -1507,7 +1542,8 @@
     e.preventDefault(); const r0 = el('t_sr'); r0.innerHTML = '<p class="muted">Otsin…</p>';
     try {
       const r = await J('otsi?q=' + encodeURIComponent(el('t_sq').value)), seen = new Set(), res = r.tulemused.filter(t => { const k = t.nimi + t.liik; if (seen.has(k)) return false; seen.add(k); return true; });
-      r0.innerHTML = res.map((t, i) => `<div class="li" data-i="${i}"><span style="flex:1"><b>${E(t.nimi)}</b> <small style="display:inline">${E(t.liik)}</small><small>${E(t.kirjeldus || '')}</small></span></div>`).join('') || '<p class="muted">Ei leidnud.</p>';
+      if (!r0.isConnected) return;
+      r0.innerHTML = res.map((t, i) => `<button type="button" class="li area-result" data-i="${i}"><span><b>${E(t.nimi)}</b> <small style="display:inline">${E(t.liik)}</small><small>${E(t.kirjeldus || '')}</small></span></button>`).join('') || '<p class="muted">Ei leidnud.</p>';
       r0.querySelectorAll('[data-i]').forEach(d => d.onclick = () => { r0.innerHTML = ''; showCand(res[+d.dataset.i]); });
     } catch (er) { r0.innerHTML = `<p class="muted">${E(er.message)}</p>`; }
   }
@@ -1523,7 +1559,15 @@
     el('c_no').onclick = clearCand;
     el('c_ok').onclick = async () => {
       const ex = D.piirkonnad.find(p => p.nimi.toLowerCase() === nm.toLowerCase());
-      try { const r = await J('piirkond', { id: ex ? ex.id : undefined, nimi: nm, bbox: bb, zoom: 14 }); S.piirkond = r.piirkond.id; S.teed = null; S.kihid = null; wayCache.clear(); clearCand(); await reload(); refreshMap(true); weather(); applyLayers(); X.toast(`Piirkond „${nm}“ valitud`); } catch (er) { X.toast(er.message); }
+      const currentMap = map;
+      const button = el('c_ok'); button.disabled = true;
+      try {
+        const r = await J('piirkond', { id: ex ? ex.id : undefined, nimi: nm, bbox: bb, zoom: 14 });
+        if (map !== currentMap) return;
+        await selectArea(r.piirkond.id, true);
+        if (map === currentMap) X.toast(`Piirkond „${nm}“ valitud`);
+      } catch (er) { X.toast(er.message); }
+      finally { if (button.isConnected) button.disabled = false; }
     };
   }
 

@@ -2,6 +2,8 @@
 
 RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NAS-is ja seda kasutatakse brauseris.
 
+Pakkumised, Kaart, Töötajad, Märgiloend, Portaal ja Seaded avanevad ühisest päisest. Valitud jaotise vahekaardid kuvatakse päise teisel real. Kujundus kasutab seadme heledat või tumedat režiimi.
+
 ## Kiire pakkumine
 
 1. Ava **Pakkumised → Uus päringust → Võta Outlookist** ja vali kiri. Rakendus analüüsib kohe kirja ja manuseid. Kirja saab ka kleepida või lisada .eml-failina. Lingitud dokumendid laaditakse taustal ning valmis failidega saad analüüsi korrata.
@@ -145,7 +147,9 @@ Rakendusel pole väliseid sõltuvusi, vaja on ainult Node.js 18 või uuemat.
 
 ### Kaart ja tööriistad
 
-**Kaart** avaneb põhimenüüst. Vasakult saab valida piirkonna, kaardikihid, taustakaardi ja tööjaotuse tegevused. Telefonil avab paneeli **Näita tööriistu**. Legend näitab aktiivseid kihte.
+**Kaart** avaneb põhimenüüst. Vasakult saab valida piirkonna ja tööjaotuse tegevused. Telefonil avab paneeli **Näita tööriistu**. Legend näitab aktiivseid kihte.
+
+Otsi linna väljal **Piirkonnad**, vali vaste ja vajuta **Vali piirkonnaks**. Salvestatud piirkondi saab avada samast paneelist. Kui piirkondi on üle nelja, kuvatakse need rippvalikus. Käsuribal on taustakaart, kihid ning import ja eksport. Edenemise ja kihtide laadimise teated on kaardi all.
 
 OpenStreetMapist tulevad sõiduteed, kõnni- ja kergliiklusteed, parklad, platsid, peatused, ülekäigurajad, foorid ning asutused. Katastripiirid tulevad Maa- ja Ruumiameti WMS-ist. Parkla ligipääsu tüüp põhineb OpenStreetMapi andmetel. Täpsed kasutusõigused kontrolli kohapeal.
 

@@ -120,7 +120,8 @@
     if (!a || !data) { box.hidden = true; if (layer) layer.clearLayers(); api && api.place && api.place(); return; }
     if (!cams.length) {
       if (layer) layer.clearLayers();
-      if (!api.canEdit()) { box.hidden = true; } else { box.hidden = false; box.className = ''; box.innerHTML = '<div class="cm-h"><b>📷 Kaamerad</b></div><p class="cm-em">Sellele piirkonnale pole kaameraid. Lisa need: Kaardi seaded → Kaamerad (sealt saab Transpordiameti teekaamerad ühe klõpsuga importida).</p>'; }
+      box.hidden = true;
+      box.replaceChildren();
       api.place && api.place(); return;
     }
     const sel = picks(a, cams), folded = ls.get(FOLD) === '1', marks = ls.get(MARKS) !== '0';

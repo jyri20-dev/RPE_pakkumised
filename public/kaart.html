@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="et"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaart</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<style>html,body{margin:0;height:100%;font:14px system-ui,sans-serif}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:#182332;color:#fff}#bar select,#bar button{font:inherit;padding:4px 8px}#bar .lg{display:flex;align-items:center;gap:5px;margin-left:8px}#bar .cw{width:14px;height:14px;border-radius:3px;border:1px solid #fff6}#map{height:calc(100% - 42px)}</style></head>
-<body><div id="bar"><b>Kaart</b><select id="p" aria-label="Piirkond"></select><span id="lg"></span><a href="/" style="margin-left:auto;color:#ffd58b">Logi sisse</a></div><div id="map"></div>
+<link rel="stylesheet" href="desktop.css"></head>
+<body class="public-desktop-map"><header id="bar"><b>RPE kaart</b><label>Piirkond <select id="p"></select></label><span id="lg"></span><a href="/">Logi sisse</a></header><main id="map" aria-label="Piirkonna kaart"></main>
 <script src="vendor/leaflet/leaflet.js"></script><script src="kaart.js"></script></body></html>

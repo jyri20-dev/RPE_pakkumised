@@ -215,7 +215,7 @@ function serveStatic(req, res, urlPath) {
     if (err) return send(res, 404, 'Ei leitud', 'text/plain');
     // Uuendatud rakenduse ja kaardi varad saavad versioonitud URL-i.
     if (['/index.html', '/portaal/index.html', '/kaart.html'].includes(p)) {
-      data = Buffer.from(data.toString('utf8').replace(/(href|src)="((?:app|ui|ext|calc|nimekiri|lingid|outlook|portaal-admin|portaal|too|kaart|shell|map)\.(?:css|js))"/g,
+      data = Buffer.from(data.toString('utf8').replace(/(href|src)="(\/?(?:app|ui|ext|calc|nimekiri|lingid|outlook|portaal-admin|portaal|too(?:-[a-z-]+)?|kaart|shell|map|desktop)\.(?:css|js))"/g,
         (m, attr, asset) => `${attr}="${asset}?v=${APP_VERSION}"`));
     }
     const hdr = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
@@ -1132,7 +1132,7 @@ const portalHandler = async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/') { res.writeHead(302, { Location: '/portaal/' }); return res.end(); }
     if (u.pathname.startsWith('/api/portaal/')) return await api(req, res, u.pathname.slice(5).split('/').filter(Boolean));
-    if (u.pathname === '/portaal' || u.pathname.startsWith('/portaal/')) { if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Keelatud', 'text/plain'); return serveStatic(req, res, u.pathname); }
+    if (u.pathname === '/portaal' || u.pathname.startsWith('/portaal/') || u.pathname === '/desktop.css') { if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Keelatud', 'text/plain'); return serveStatic(req, res, u.pathname); }
     return send(res, 404, 'Ei leitud', 'text/plain');
   } catch (e) {
     if (![400, 403, 404, 409, 413].includes(e.code)) console.error(new Date().toISOString(), req.method, req.url, e);

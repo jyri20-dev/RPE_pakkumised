@@ -15,6 +15,7 @@
     D = await response.json();
   } catch (e) { message('Kaardi andmeid ei saanud laadida. Värskenda lehte.'); return; }
   const map = L.map(container), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  new ResizeObserver(() => map.invalidateSize()).observe(container);
   const mapKeyNeedsOrigin = id => ['maptiler', 'stadia', 'here', 'thunderforest', 'mapbox', 'oma'].includes(id) ? 'strict-origin' : false;
   const ls = D.taust.kihid.map(k => L.tileLayer(k.url, { tms: !!k.tms, maxZoom: 20, maxNativeZoom: k.nz || 19, subdomains: k.sub || 'abc', opacity: k.op ?? 1, attribution: D.taust.attr, referrerPolicy: mapKeyNeedsOrigin(D.taust.id) }));
   const main = L.layerGroup(ls);
@@ -46,7 +47,7 @@
   sel.onchange = () => draw(true);
   if (D.piirkonnad.length) draw(true);
   else {
-    sel.hidden = true;
+    sel.closest('label').hidden = true;
     message('Avalikul kaardil pole veel ühtegi piirkonda.');
     map.setView([58.7, 25.3], 7);
   }
