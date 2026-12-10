@@ -181,6 +181,7 @@ const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, sm
 // ---------- tööportaal: tööjaotus kaardil (lib/too.js) ----------
 const { makeToo } = require('./lib/too');
 const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON });
+const gps = require('./lib/navirec').makeNavirec({ dataDir: DATA_DIR, readJSON, writeJSON, too });
 const kam = require('./lib/kaamerad').makeKaamerad({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, appUrl,
   areas: () => too.load().piirkonnad || [],
   aiCfg: () => { const st = readJSON(SETTINGS_FILE, {}); return st.ai_key && st.ai_on ? { key: st.ai_key, model: st.ai_model } : null; } });
@@ -311,6 +312,11 @@ async function api(req, res, parts) {
   if (P0 === 'logi' && !can('logi')) return noRight();
   if (P0 === 'too') {
     try {
+      if (parts[1] === 'gps') {
+        const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
+        if (!rg.muuda && !rg.kaik) return noRight();
+        return await gps.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: rg });
+      }
       if (parts[1] === 'kaamerad') {
         const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
         if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
@@ -1142,6 +1148,7 @@ if (PORTAAL_PORT && PORTAAL_PORT !== PORT && PORTAAL_PORT >= 1024 && PORTAAL_POR
 }
 // Ajutiste allalaadimiste koristus (vanemad kui seadetes N päeva): käivitusel ja igal ööl
 kam.job(auto.scheduler, () => appUrl(null, false));
+gps.job(auto.scheduler); gps.start();
 auto.scheduler.add({ name: 'allalaadimised', daily: () => '03:41', catchUpH: 23, run: () => lingid.cleanup() });
 setTimeout(() => { try { const r = lingid.cleanup(); if (r.kustutatud) console.log(new Date().toISOString(), `Allalaadimised: kustutati ${r.kustutatud} vana töökausta`); } catch (e) { console.error('Allalaadimiste koristus:', e.message); } }, 6000).unref();
 if (process.env.RPE_AJASTAJA_MS !== '0') auto.start(+process.env.RPE_AJASTAJA_MS || 30000); // taustatööd: e-posti päringud, meeldetuletused, varukoopia, uuenduste kontroll (0 = väljas, testides)

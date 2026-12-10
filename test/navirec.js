@@ -1,0 +1,145 @@
+'use strict';
+// Navirec GPS: ühendus (võltsserver), autode seos registrinumbriga, reaalaja asukohad, päeva jälg, automaatne „tehtud“, token ei leki.
+const assert = require('assert');
+const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
+const { makeNavirec, cleanCfg, DEF } = require('../lib/navirec');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nav-'));
+const rj = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } }, wj = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
+const V1 = '4d7df82d-56a2-45da-bd8a-affacae26606', V2 = '924da156-1a68-4fce-8da1-a196c9bf22be';
+const url = id => `https://api.navirec.com/vehicles/${id}/`;
+let T = Date.now(); const clock = () => T;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(30); } return false; };
+
+// ---------- võlts-Navirec ----------
+let clients = [], hits = { veh: 0, stream: 0, hist: 0 }, histPts = [];
+const fake = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (req.headers.authorization !== 'Token tok123') { res.statusCode = 401; return res.end('{}'); }
+  assert.ok(/version=/.test(req.headers.accept), 'Accept sisaldab API versiooni');
+  assert.ok(/RPE-Haldus/.test(req.headers['user-agent']), 'User-Agent on tuvastatav');
+  if (u.pathname === '/vehicles/') { hits.veh++; res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify([
+    { id: V1, url: url(V1), account: 'https://api.navirec.com/accounts/acc11111-1111-1111-1111-111111111111/', registration: '123 ABC', name_display: 'Džiip 1' },
+    { id: V2, url: url(V2), account: 'https://api.navirec.com/accounts/acc11111-1111-1111-1111-111111111111/', registration: '999 ZZZ', name_display: 'Võõras auto' }])); }
+  if (u.pathname === '/streams/vehicle_states/') {
+    hits.stream++; assert.ok(/account=acc11111/.test(u.search), 'voog küsib konto järgi');
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson' }); res.write(JSON.stringify({ event: 'connected' }) + '\n'); clients.push(res); req.on('close', () => { clients = clients.filter(c => c !== res); });
+    res.write(JSON.stringify({ event: 'initial_state_sent' }) + '\n'); return;
+  }
+  if (u.pathname === '/vehicle_history/') { hits.hist++; res.setHeader('Content-Type', 'application/json');
+    return res.end(JSON.stringify(u.searchParams.get('vehicle') === V1 ? histPts.map(p => ({ time: new Date(p[0]).toISOString(), location: { type: 'Point', coordinates: [p[2], p[1]] }, speed: p[3] })) : [])); }
+  res.statusCode = 404; res.end('{}');
+});
+const push = (id, ms, lat, lon, speed = 25) => { const line = JSON.stringify({ id: 'e' + ms, event: 'vehicle_state', data: { id: 'e' + ms, vehicle: url(id), time: new Date(ms).toISOString(), location: { type: 'Point', coordinates: [lon, lat] }, speed, heading: 90 } }) + '\n'; for (const c of clients) c.write(line); };
+
+// ---------- andmed ----------
+const data = {
+  autod: [{ id: 'c1', nimi: 'Džiip 1', number: '123abc' }, { id: 'c2', nimi: 'Teine', number: '555 XYZ' }], ajalugu: [],
+  loigud: [
+    { id: 'L1', nimi: 'Jõe tänav', staatus: 'ootel', geom: [[[59.3000, 24.4000], [59.3000, 24.4060]]] },           // sõidetakse läbi
+    { id: 'L2', nimi: 'Kaugel', staatus: 'ootel', geom: [[[59.3100, 24.4000], [59.3100, 24.4060]]] },            // jääb katmata
+    { id: 'L3', nimi: 'Pooleldi', staatus: 'ootel', geom: [[[59.3050, 24.4000], [59.3050, 24.4060]]] },          // ainult esimene pool
+    { id: 'L4', nimi: 'Võõra auto tee', staatus: 'ootel', geom: [[[59.3150, 24.4000], [59.3150, 24.4060]]] },    // läbib Navireci auto, mida RPE Halduses pole
+    { id: 'L5', nimi: 'Roomamine', staatus: 'ootel', geom: [[[59.3200, 24.4000], [59.3200, 24.4060]]] },         // sõidetakse liiga aeglaselt (seismine/tühikäik)
+    { id: 'L6', nimi: 'Ajaloost', staatus: 'ootel', geom: [[[59.3250, 24.4000], [59.3250, 24.4060]]] },         // jälg tuleb Navireci ajaloost (taaskäivituse järel)
+    { id: 'L7', nimi: 'Teise auto lõik', staatus: 'ootel', autoId: 'c2', geom: [[[59.3300, 24.4000], [59.3300, 24.4060]]] } // määratud teisele autole: Džiip ei loe
+  ]
+};
+const too = { load: () => data, update: fn => !!fn(data, (me, tegevus, info) => data.ajalugu.push({ kes: me.nimi, tegevus, info })) };
+const N = makeNavirec({ dataDir: dir, readJSON: rj, writeJSON: wj, too, now: clock });
+const call = async (method, parts, body, rights = { muuda: true }) => { let out; await N.route({ req: { body }, res: {}, method, parts, rights, A: () => {}, readBody: async () => body || {}, send: (r, code, o) => { out = { code, o }; } }); return out; };
+const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; for (let lon = lon0; lon <= lon1 + 1e-9; lon += step) { push(id, t, lat, lon, speed); t += 10e3; } return t; };
+
+(async () => {
+  // seadete puhastus
+  assert.strictEqual(cleanCfg({ token: 'Token abc123' }, DEF).token, 'abc123');
+  assert.strictEqual(cleanCfg({ radius: 999, share: 5, minSpeed: -4 }, DEF).radius, 60);
+  assert.strictEqual(cleanCfg({ share: 5 }, DEF).share, 40);
+  assert.throws(() => cleanCfg({ account: 'ei sobi!' }, DEF), /Konto ID/);
+  assert.strictEqual(cleanCfg({ token: '   ' }, Object.assign({}, DEF, { token: 'vana' })).token, 'vana', 'tühi token ei kustuta vana');
+  assert.strictEqual(cleanCfg({ eemaldaToken: true }, Object.assign({}, DEF, { token: 'vana' })).token, '');
+
+  await new Promise(r => fake.listen(0, '127.0.0.1', r)); process.env.RPE_NAVIREC_URL = 'http://127.0.0.1:' + fake.address().port;
+
+  // vale token → arusaadav viga, midagi ei salvestu kogemata sisse
+  await call('POST', ['gps', 'seaded'], { token: 'vale', on: false });
+  await assert.rejects(() => call('POST', ['gps', 'test']), /ei võtnud tokenit vastu/);
+  // õigused: vaatajale seaded ei kuulu
+  await assert.rejects(() => call('POST', ['gps', 'seaded'], { on: true }, { kaik: true }), /planeerija/);
+  await assert.rejects(() => call('GET', ['gps'], null, { juht: true }), /Pole õigust/);
+
+  // token õige + test: autod ja seos registrinumbri järgi (tühikud ja suurtäht ei loe)
+  await call('POST', ['gps', 'seaded'], { token: 'tok123', on: false });
+  const t = await call('POST', ['gps', 'test']);
+  assert.strictEqual(t.o.autosid, 2);
+  assert.strictEqual(t.o.autod.find(x => x.vid === V1).autoId, 'c1');
+  assert.strictEqual(t.o.autod.find(x => x.vid === V2).autoId, '', 'võõras auto jääb sidumata');
+  // käsitsi seos ja selle eemaldamine
+  await call('POST', ['gps', 'seo'], { vid: V2, autoId: 'c2' }); assert.strictEqual((await call('POST', ['gps', 'test'])).o.autod.find(x => x.vid === V2).autoId, 'c2');
+  await call('POST', ['gps', 'seo'], { vid: V2, autoId: '' }); assert.strictEqual((await call('POST', ['gps', 'test'])).o.autod.find(x => x.vid === V2).autoId, '');
+  await assert.rejects(() => call('POST', ['gps', 'seo'], { vid: V2, autoId: 'olematu' }), /Autot ei leitud/);
+
+  // Navireci jälg Jõe tänava ajaloost (taaskäivituse järel täidetakse päev ajaloost)
+  const h0 = T - 3600e3; histPts = []; for (let i = 0, lon = 24.4000; lon <= 24.4062; lon += 0.0004, i++) histPts.push([h0 + i * 10e3, 59.3250, lon, 30]);
+
+  // sisse lülitamine: voog avaneb
+  const s = await call('POST', ['gps', 'seaded'], { on: true, account: '' });
+  assert.ok(!/tok123/.test(JSON.stringify(s.o)), 'token ei lähe brauserisse (seaded)');
+  assert.strictEqual(s.o.seaded.tokenSet, true); assert.strictEqual(s.o.seaded.tokenLõpp, '…k123');
+  assert.ok(await until(() => clients.length === 1), 'voog ühendus tekkis'); assert.ok(hits.stream >= 1);
+
+  // reaalaja asukoht
+  push(V1, T, 59.3000, 24.3995, 20);
+  assert.ok(await until(async () => (await call('GET', ['gps'])).o.autod.length === 1), 'auto ilmus kaardile');
+  let g = (await call('GET', ['gps'])).o;
+  assert.strictEqual(g.autod[0].auto, 'Džiip 1'); assert.strictEqual(g.autod[0].asukoht.speed, 20); assert.ok(Math.abs(g.autod[0].asukoht.lat - 59.3) < 1e-6);
+  assert.strictEqual(g.ühendatud, true);
+  assert.ok(!/tok123/.test(JSON.stringify(g)), 'token ei lähe brauserisse (nimekiri)');
+  assert.ok(g.autod.every(x => x.vid !== V2), 'võõrast autot kaardil ei näidata');
+  assert.ok((await call('GET', ['gps'], null, { kaik: true })).o.seaded === undefined, 'vaataja ei saa seadeid');
+
+  // sõidame: L1 täielikult (kiirus 25), L2 ei katta, L3 pool, L4 võõra autoga, L5 aeglaselt (1 km/h)
+  T += 60e3; let t1 = along(V1, 59.30002, 24.3996, 24.4064, 0.0009);
+  along(V1, 59.3050, 24.4000, 24.4030, 0.0009, 25, t1 + 20e3);
+  along(V2, 59.3150, 24.3996, 24.4064, 0.0009);
+  along(V1, 59.3200, 24.3996, 24.4064, 0.0009, 1, t1 + 400e3);
+  along(V1, 59.3300, 24.3996, 24.4064, 0.0009, 25, t1 + 700e3);        // L7 on määratud teisele autole
+  T = t1 + 800e3;
+  assert.ok(await until(() => Object.keys(N._state.tracks().v).length >= 1 && (N._state.tracks().v[V1] || []).length > 20), 'jälg salvestub');
+
+  const e1 = await call('POST', ['gps', 'kontrolli']);
+  const st = id => data.loigud.find(l => l.id === id);
+  assert.strictEqual(st('L1').staatus, 'tehtud', 'L1 läbitud → tehtud'); assert.ok(st('L1').tehtud.gps && /Džiip 1/.test(st('L1').tehtud.kes));
+  assert.strictEqual(st('L2').staatus, 'ootel'); assert.strictEqual(st('L3').staatus, 'ootel', 'poolik katvus ei piisa');
+  assert.strictEqual(st('L4').staatus, 'ootel', 'võõra (RPE Halduses mitte olevate) autode sõit ei loe');
+  assert.strictEqual(st('L5').staatus, 'ootel', 'liiga aeglane sõit ei loe');
+  assert.strictEqual(st('L6').staatus, 'tehtud', 'päeva ajalugu täidab jälje taaskäivituse järel'); assert.ok(hits.hist >= 1);
+  assert.strictEqual(st('L7').staatus, 'ootel', 'teisele autole määratud lõik ei loe Džiibi sõitu');
+  assert.deepStrictEqual(e1.o.märgitud.map(x => x.id).sort(), ['L1', 'L6']);
+  assert.ok(data.ajalugu.some(h => /Lõik tehtud \(GPS\)/.test(h.tegevus) && /Jõe tänav/.test(h.info)), 'ajaloo kirje');
+  // teist korda sama tulemus ei dubleeri
+  assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0);
+  // kasutaja võtab märke tagasi → samal päeval ei pandud uuesti
+  Object.assign(st('L1'), { staatus: 'ootel', tehtud: null }); assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0); assert.strictEqual(st('L1').staatus, 'ootel');
+  // jälg kaardile
+  const jg = (await call('GET', ['gps', 'jalg'])).o.jäljed; assert.ok(jg.c1 && jg.c1.length > 5 && Array.isArray(jg.c1[0]));
+  // käsitsi märge ei lähtestu iial; GPS-märge lähtestub järgmisel päeval
+  st('L2').staatus = 'tehtud'; st('L2').tehtud = { t: new Date(T).toISOString(), kes: 'Mari' };
+  T += 26 * 3600e3;
+  const e3 = await call('POST', ['gps', 'kontrolli']); assert.strictEqual(e3.o.lähtestatud, 1, 'L6 GPS-märge lähtestub uuel päeval'); assert.strictEqual(st('L6').staatus, 'ootel');
+  assert.strictEqual(st('L2').staatus, 'tehtud', 'käsitsi märge jääb');
+  // automaatika välja → ei märgi
+  await call('POST', ['gps', 'seaded'], { autoOn: false }); assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0);
+
+  // katvuse mõõt
+  assert.ok(N.coverage([[[59.3, 24.4], [59.3, 24.402]]], [[0, 59.3001, 24.4, 20], [10, 59.3001, 24.402, 20]], 20) > 0.95);
+  assert.ok(N.coverage([[[59.3, 24.4], [59.3, 24.402]]], [[0, 59.301, 24.4, 20], [10, 59.301, 24.402, 20]], 20) < 0.05, '110 m eemal ei loe');
+
+  // väljalülitus sulgeb voo
+  await call('POST', ['gps', 'seaded'], { on: false });
+  assert.ok(await until(() => clients.length === 0), 'voog suletakse'); assert.strictEqual((await call('GET', ['gps'])).o.on, false);
+  N.stop(); fake.close(); clients.forEach(c => c.end());
+  console.log('navirec: OK');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   let X = null, D = null, map = null, segLbl = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, mkLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
-  const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, margid: true, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', sidewalks: true, thFilter: '', ootel: false, warn: '', pickMode: false, tq: '', pick: new Set(), bulkUndo: null, myI: 0, myUndo: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
+  const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, margid: true, gps: false, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', sidewalks: true, thFilter: '', ootel: false, warn: '', pickMode: false, tq: '', pick: new Set(), bulkUndo: null, myI: 0, myUndo: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
   // Vaate eelistused (kihid, värvi alus, ainult ootel, piirkond) jäävad selles brauseris meelde
   try { const v = JSON.parse(localStorage.getItem('rpe_kaart_vaade') || '{}'); if (v.lay) for (const k of Object.keys(S.lay)) if (typeof v.lay[k] === 'boolean') S.lay[k] = v.lay[k]; if (['tehnika', 'auto', 'tootaja', 'toolaad', 'staatus'].includes(v.varvi)) S.varvi = v.varvi; S.ootel = !!v.ootel; if (typeof v.piirkond === 'string') S.piirkond = v.piirkond; } catch (e) { /* Privaatrežiim. */ }
   const saveView = () => { try { localStorage.setItem('rpe_kaart_vaade', JSON.stringify({ lay: S.lay, varvi: S.varvi, ootel: S.ootel, piirkond: S.piirkond })); } catch (e) { /* Privaatrežiim. */ } };
@@ -70,6 +70,7 @@
     viewGeneration++; unmountHeaderBtn();
     if (map) map.remove();
     if (root.RPETOO_KAM) root.RPETOO_KAM.destroy();
+    if (root.RPETOO_GPS) root.RPETOO_GPS.destroy();
     map = segLbl = featLayer = roadsLayer = nameLayer = zebraLayer = mkLayer = segLayer = selLayer = drawLayer = katLayer = null;
     S.kihid = S.teed = S.sel = S.edit = S.undo = null;
     S.draw = []; S.target = ''; S.mode = 'vaata'; S.layers = new Map(); S.prev = []; wayCache.clear();
@@ -190,6 +191,7 @@
   const LAYERS = [
     { k: 'tood', t: 'Tööjaotus', c: '#16a34a', ic: 'line' },
     { k: 'margid', t: 'Liiklusmärgid', c: '#d52b1e', mk: 'sg', mark: '' },
+    { k: 'gps', t: 'Autod reaalajas (Navirec)', c: '#0284c7', mk: 'gp', mark: '▲' },
     { k: 'sõidu', t: 'Sõiduteed', c: '#335b91', ic: 'line' },
     { k: 'kõnni', t: 'Kõnni- ja kergliiklusteed', c: '#ac426d', ic: 'dash' },
     { k: 'pk_linn', t: 'Linna parklad', c: '#286e98', ic: 'fill' },
@@ -207,6 +209,7 @@
   const layerSymbol = l => l.mk ? mkH(l.mk, l.mark) : sw(l.c, l.ic);
   function cnt(k) {
     if (k === 'margid') return areaSigns().length || '';
+    if (k === 'gps') return root.RPETOO_GPS ? root.RPETOO_GPS.count() : '';
     if (k === 'tood') return visible().filter(l => l.geom.length).length || '';
     if (['sõidu', 'kõnni', 'ülek'].includes(k) && S.teed) { const t = S.teed.teed; return k === 'sõidu' ? t.filter(w => !SIDEW.has(w.h)).length : k === 'ülek' ? t.filter(w => w.k === 'crossing').length + (S.kihid ? S.kihid.items.filter(x => x.t === 'ul').length : 0) : t.filter(w => SIDEW.has(w.h) && w.k !== 'crossing').length; }
     if (!S.kihid) return ''; const it = S.kihid.items;
@@ -221,7 +224,7 @@
       }).join('');
       const menu = (k, label, body, cls = '') => `<section class="map-layer-tools map-dd ${cls}"><h2><button type="button" id="${k}_b" class="ddb" aria-controls="${k}_p" aria-expanded="false" aria-haspopup="true">${label}</button></h2><div id="${k}_p" class="ddpanel" hidden>${body}</div></section>`;
       host.innerHTML = menu('dd', 'Kaardikihid <span class="ddn" id="dd_n"></span>', `
-          <div class="map-layer-list">${LAYERS.filter(l => l.k !== 'margid' || signsOn()).map(l => `<label class="ddr">
+          <div class="map-layer-list">${LAYERS.filter(l => (l.k !== 'margid' || signsOn()) && (l.k !== 'gps' || canEdit() || (D.roll && D.roll.kaik))).map(l => `<label class="ddr">
             <input type="checkbox" data-ly="${l.k}"><span class="map-layer-symbol">${layerSymbol(l)}</span>
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
           </label>`).join('')}</div>
@@ -287,7 +290,7 @@
     const needRoads = !!id && (layers.sõidu || layers.kõnni || layers.ülek || S.mode === 'vali');
     const needItems = !!id && (layers.pk_linn || layers.pk_era || layers.plats || layers.buss || layers.ülek || layers.foor || layers.asut);
     const current = () => generation === layerGeneration && map === viewMap && S.piirkond === id && areaKey() === bounds;
-    const drawable = () => { drawRoads(); drawFeat(); drawZebra(); drawSigns(); };
+    const drawable = () => { drawRoads(); drawFeat(); drawZebra(); drawSigns(); gpsSync(); };
     drawable();
     syncKat();
     const tot = el('t_tot');
@@ -459,6 +462,9 @@
     t.innerHTML = placed.length ? `<span class="pg" title="Tehtud kilomeetrid kaardile märgitud lõikudest"><span class="pg_bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span><b>${pct} %</b></span> <span class="pg_t" title="Tehtud / kokku: ${fmtM(dm)} / ${fmtM(m)}, ${dl.length} / ${placed.length} lõiku">${(dm / 1000).toFixed(1).replace('.', ',')} / ${(m / 1000).toFixed(1).replace('.', ',')} km</span> <button type="button" class="pg_f${S.ootel ? ' on' : ''}" data-pg>${S.ootel ? 'Näita kõiki' : 'Ainult ootel'}</button>` : `Kaardil lõike veel pole${base().length ? ` (${base().length} nimekirjas)` : ''}`;
     const f = t.querySelector('[data-pg]'); if (f) f.onclick = () => { S.ootel = !S.ootel; refreshMap(); side(); };
   }
+  // Autod reaalajas (Navirec): kiht lülitatakse nagu teised kihid; too-gps.js joonistab ja värskendab ise
+  const gpsApi = () => ({ map: () => map, J, E, toast: m => X.toast(m), carColor: id => (carOf(id) || {}).varv || '', reload, off: () => { S.lay.gps = false; bar(); applyLayers(); } });
+  function gpsSync() { if (root.RPETOO_GPS && map) root.RPETOO_GPS.sync(gpsApi(), !!S.lay.gps); }
   const kamApi = () => ({ map: () => map, area: curArea, J, E, canEdit, toast: m => X.toast(m), place: () => placeLegend() });
   async function weather() {
     if (root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
@@ -739,6 +745,7 @@
     selLayer = L.layerGroup().addTo(map);
     drawLayer = L.layerGroup().addTo(map);
     if (root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
+    if (root.RPETOO_GPS && (canEdit() || (D.roll && D.roll.kaik))) root.RPETOO_GPS.watch(gpsApi());
     map.on('zoomend', () => { drawSigns(); refreshMap(); restyleRoads(); drawNames(); drawFeat(); drawZebra(); mapLayerHints(); });
     map.on('moveend', () => { drawNames(); drawSegLabels(); });
     // Vali tänav: hiirega liikudes esile tõstetakse lähim tänav (sama, mille klõps värvib)
