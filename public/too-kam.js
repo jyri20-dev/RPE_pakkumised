@@ -156,7 +156,16 @@ ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">$
   const roadTxt = i => i && i.tee ? `tee ${i.tee}${i.teeTemp != null ? ' ' + String(i.teeTemp).replace('.', ',') + '°' : ''}` : '';
   function fillSt(c, node, road) { if (!node) return; const r = stParts(c, road); node.textContent = r.text; node.title = r.text + (c.olek && c.olek.ai && c.olek.ai.kommentaar ? ' – ' + c.olek.ai.kommentaar : ''); node.classList.toggle('w', r.warn); }
   function paintSt(cams) {
-    cams.forEach(c => { const n = document.querySelector(`#t_cam [data-st="${CSS_ESC(c.id)}"]`); fillSt(c, n, ''); if (c.pilt) api.J('kaamerad/' + encodeURIComponent(c.id) + '/info').then(r => { const nn = document.querySelector(`#t_cam [data-st="${CSS_ESC(c.id)}"]`); if (nn && r.info) fillSt(c, nn, roadTxt(r.info)); }).catch(() => {}); });
+    const area = api.area()?.id;
+    cams.forEach(c => {
+      const selector = `#t_cam [data-st="${CSS_ESC(c.id)}"]`;
+      fillSt(c, document.querySelector(selector), '');
+      if (c.pilt) api.J('kaamerad/' + encodeURIComponent(c.id) + '/info').then(r => {
+        if (!r.info || api?.area()?.id !== area) return;
+        fillSt(c, document.querySelector(selector), roadTxt(r.info));
+        api.road?.(area, r.info);
+      }).catch(() => {});
+    });
   }
   const CSS_ESC = v => String(v).replace(/[^\w-]/g, '');
   let ticks = 0;

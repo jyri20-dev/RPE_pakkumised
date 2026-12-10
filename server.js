@@ -183,6 +183,7 @@ const { makeToo } = require('./lib/too');
 const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON });
 const gps = require('./lib/navirec').makeNavirec({ dataDir: DATA_DIR, readJSON, writeJSON, too });
 const phoneGps = require('./lib/phone-gps').makePhoneGps({ too, users });
+const talveilm = require('./lib/talveilm').makeTalveilm();
 const kam = require('./lib/kaamerad').makeKaamerad({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, appUrl,
   areas: () => too.load().piirkonnad || [],
   aiCfg: () => { const st = readJSON(SETTINGS_FILE, {}); return st.ai_key && st.ai_on ? { key: st.ai_key, model: st.ai_model } : null; } });
@@ -314,6 +315,13 @@ async function api(req, res, parts) {
   if (P0 === 'too') {
     try {
       const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
+      if (parts[1] === 'ilm' && parts.length === 2 && method === 'GET') {
+        if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
+        const options = Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+        const area = too.load().piirkonnad.find(a => a.id === options.piirkond);
+        if (!area) return send(res, 404, { error: 'Vali tööpiirkond' });
+        return send(res, 200, await talveilm.period(area, options));
+      }
       if (parts[1] === 'telefoni-gps') return await phoneGps.route({ req, res, parts: parts.slice(2), method, me, token: tok, send, readBody });
       if (parts[1] === 'gps') {
         if (parts[2] === 'asukohad' && parts.length === 3 && method === 'GET') {

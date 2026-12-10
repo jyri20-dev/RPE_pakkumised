@@ -8,7 +8,7 @@
 .stg-gp-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .stg-gp-car{padding:10px 0;border-bottom:1px solid var(--line)}
 .stg-gp-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:center}
-.stg-gp-sig{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.7fr);gap:6px;margin-top:6px}
+.stg-gp-sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;margin-top:6px}
 .stg-gp-sig select,.stg-gp-sig input{width:100%;box-sizing:border-box;min-width:0}
 .stg-gp-tm{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .stg-gp-tm input[type=time]{width:auto}
@@ -69,24 +69,36 @@
     const cars = list => {
       const area = $('#gp_cars'), mine = ctx.D().autod;
       area.innerHTML = !list.length ? '<p class="stg-empty">Navirecis aktiivseid autosid ei leitud.</p>' : list.map(c => {
-        const sg = c.signaal || {}, keys = Object.keys(c.signaalid || {}).sort(), hasK = sg.f && !keys.includes(sg.f);
+        const sg = c.signaal || {}, keys = Object.keys(c.signaalid || {}).sort();
         return `<div class="stg-gp-car" data-v="${E(c.vid)}"><div class="stg-gp-row"><div><b>${E(c.nimi)}</b><br><small>${E(c.reg || 'registrinumbrita')}</small></div>
         <div>${c.autoId ? `<b style="color:#15803d">✓ ${E(c.auto)}</b>${c.käsitsi ? ' <small>(käsitsi)</small>' : ''}${c.tehnika ? `<br><small>Värv/tehnika: ${E(c.tehnika)}${c.loike ? ' · ' + c.loike + ' lõiku' : ''}</small>` : '<br><small style="color:#b45309">Tehnikat pole – määra Tehnika → Autod</small>'}` : `<span style="color:#b45309">ei ole seotud</span><br><button type="button" class="gp-add"${dis}>Lisa RPE Halduse autodesse</button>`}</div>
         <select aria-label="RPE Halduse auto"${dis}><option value="">– automaatselt registrinumbri järgi –</option>${mine.map(a => `<option value="${E(a.id)}"${c.käsitsi && a.id === c.autoId ? ' selected' : ''}>${E(a.nimi)}${a.number ? ' · ' + E(a.number) : ''}</option>`).join('')}</select></div>
         <label class="stg-gp-ck"><input type="checkbox" class="gp-on"${c.jälgi ? ' checked' : ''}${c.autoId ? '' : ' disabled'}${dis}><span><b>Jälgi seda autot</b> <small>(kaardil ja automaatseks märkimiseks${c.autoId ? '' : '; vaja on seotud RPE Halduse autot'})</small></span></label>
-        ${c.jälgi ? `<div class="stg-gp-sig"><select class="gp-f" aria-label="Töösignaal"${dis}><option value="">Töösignaali pole – loeb kogu sõit</option>${keys.map(k => `<option value="${E(k)}"${k === sg.f ? ' selected' : ''}>${E(k)} (praegu ${E(String(c.signaalid[k]))})</option>`).join('')}${hasK ? `<option value="${E(sg.f)}" selected>${E(sg.f)}</option>` : ''}</select>
-        <select class="gp-op"${sg.f ? '' : ' disabled'}${dis}>${OPS.map(([k, t]) => `<option value="${k}"${(sg.op || 'on') === k ? ' selected' : ''}>${t}</option>`).join('')}</select><input class="gp-v" type="number" step="any" value="${E(sg.v != null ? sg.v : 0)}"${sg.op === 'gt' || sg.op === 'lt' ? '' : ' hidden'}${dis}></div>
-        <small>Töösignaal (nt sahk all, hajuti sees): märgitakse ainult sõit, mille ajal see on täidetud. Valikus on väljad, mida auto Navirecist saadab (${keys.length ? keys.length + ' leitud' : 'ootan auto olekut – ilmuvad, kui auto saadab andmeid'}).</small>` : ''}</div>`;
+        ${c.jälgi ? `<div class="stg-gp-sig">
+        <label class="stg-field"><span>Anduri tähendus</span><select class="gp-kind"${dis}>${[['muu','Muu töösignaal'],['sahk','Sahk'],['puistur','Puistur']].map(([id, name]) => `<option value="${id}"${sg.liik === id ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
+        <label class="stg-field"><span>Navireci andmeväli</span><input class="gp-f" list="sig-${E(c.vid)}" value="${E(sg.f || '')}" maxlength="40" placeholder="nt digital_input_3" autocomplete="off"${dis}></label>
+        <datalist class="gp-signaal-list" id="sig-${E(c.vid)}">${keys.map(k => `<option value="${E(k)}">${E(String(c.signaalid[k]))}</option>`).join('')}</datalist>
+        <label class="stg-field"><span>Töö on aktiivne, kui väärtus</span><select class="gp-op"${sg.f ? '' : ' disabled'}${dis}>${OPS.map(([k, t]) => `<option value="${k}"${(sg.op || 'on') === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="stg-field gp-threshold"${sg.op === 'gt' || sg.op === 'lt' ? '' : ' hidden'}><span>Lävi</span><input class="gp-v" type="number" step="any" value="${E(sg.v ?? 0)}"${dis}></label></div>
+        <div class="stg-gp-act"><button type="button" class="gp-save-signal"${dis}>Salvesta andur</button><small>Saha puhul tähendab aktiivne signaal, et sahk on all. Navirecist on nähtud ${keys.length} andmevälja.</small></div>` : ''}</div>`;
       }).join('');
       area.querySelectorAll('.stg-gp-car').forEach(row => {
         const vid = row.dataset.v, sel = row.querySelector('.stg-gp-row select');
         sel.onchange = () => act('gps/seo', { vid, autoId: sel.value });
-        const on = row.querySelector('.gp-on'); on.onchange = () => { act('gps/auto', { vid, on: on.checked }); if (on.checked) [2500, 7000].forEach(ms => setTimeout(() => { if (box.isConnected && !box.querySelector('.gp-f option:nth-child(2)')) load().catch(() => {}); }, ms)); };
+        const on = row.querySelector('.gp-on'); on.onchange = () => { act('gps/auto', { vid, on: on.checked }); if (on.checked) [2500, 7000].forEach(ms => setTimeout(() => { if (box.isConnected && !box.querySelector('.gp-signaal-list option')) load().catch(() => {}); }, ms)); };
         const add = row.querySelector('.gp-add'); if (add) add.onclick = () => act('gps/lisa-auto', { vid }, ctx.changed);
         const f = row.querySelector('.gp-f'); if (f) {
-          const op = row.querySelector('.gp-op'), v = row.querySelector('.gp-v');
-          const push = () => { v.hidden = !(op.value === 'gt' || op.value === 'lt'); op.disabled = !f.value; act('gps/auto', { vid, signaal: f.value ? { f: f.value, op: op.value, v: v.value } : null }); };
-          f.onchange = push; op.onchange = push; v.onchange = push;
+          const op = row.querySelector('.gp-op'), v = row.querySelector('.gp-v'), kind = row.querySelector('.gp-kind');
+          const change = () => {
+            v.closest('label').hidden = !(op.value === 'gt' || op.value === 'lt');
+            const field = f.value.trim();
+            op.disabled = !field;
+          };
+          row.querySelector('.gp-save-signal').onclick = () => {
+            const field = f.value.trim();
+            act('gps/auto', { vid, signaal: field ? { f: field, op: op.value, v: v.value, liik: kind.value } : null });
+          };
+          f.oninput = op.onchange = change;
         }
       });
     };

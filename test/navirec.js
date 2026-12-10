@@ -3,6 +3,7 @@
 const assert = require('assert');
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { makeNavirec, cleanCfg, DEF } = require('../lib/navirec');
+const { dayOf } = require('../lib/map-dates');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nav-'));
 const rj = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } }, wj = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
@@ -28,7 +29,7 @@ const fake = http.createServer((req, res) => {
     res.write(JSON.stringify({ event: 'initial_state_sent' }) + '\n'); return;
   }
   if (u.pathname === '/vehicle_history/') { hits.hist++; res.setHeader('Content-Type', 'application/json');
-    return res.end(JSON.stringify(u.searchParams.get('vehicle') === V1 ? histPts.map(p => ({ time: new Date(p[0]).toISOString(), location: { type: 'Point', coordinates: [p[2], p[1]] }, speed: p[3] })) : [])); }
+    return res.end(JSON.stringify(u.searchParams.get('vehicle') === V1 ? histPts.map(p => ({ time: new Date(p[0]).toISOString(), location: { type: 'Point', coordinates: [p[2], p[1]] }, speed: p[3], digital_input_3: p[5] })) : [])); }
   res.statusCode = 404; res.end('{}');
 });
 const push = (id, ms, lat, lon, speed = 25, extra = { digital_input_3: true }) => { const line = JSON.stringify({ id: 'e' + ms, event: 'vehicle_state', data: { id: 'e' + ms, vehicle: url(id), time: new Date(ms).toISOString(), location: { type: 'Point', coordinates: [lon, lat] }, speed, heading: 90, ...extra } }) + '\n'; for (const c of clients) c.write(line); };
@@ -182,6 +183,31 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   // katvuse mõõt
   assert.ok(N.coverage([[[59.3, 24.4], [59.3, 24.402]]], [[0, 59.3001, 24.4, 20], [10, 59.3001, 24.402, 20]], 20) > 0.95);
   assert.ok(N.coverage([[[59.3, 24.4], [59.3, 24.402]]], [[0, 59.301, 24.4, 20], [10, 59.301, 24.402, 20]], 20) < 0.05, '110 m eemal ei loe');
+
+  T = Date.parse('2025-12-10T12:00:00Z');
+  const centre = T - 60 * 60e3;
+  histPts = [true, true, false, false, true].map((active, i) => [centre + (i === 4 ? 420 : i * 60) * 1000, 59.36, 24.4 + i * .002, 25, null, active]);
+  data.piirkonnad = [{ id: 'keila' }];
+  data.toolaadid = [{ id: 'road3', nimi: 'Talihooldus', hooldusklass: 'tee3' }];
+  for (const id of ['L7', 'L12', 'L13']) Object.assign(st(id), { piirkondId: 'keila', toolaadId: 'road3' });
+  st('L13').geom = [[[59.36, 24.4], [59.36, 24.402]]];
+  await call('POST', ['gps', 'auto'], { vid: V1, signaal: { f: 'digital_input_3', op: 'on', liik: 'sahk' } });
+  const options = { piirkond: 'keila', from: dayOf(T), to: dayOf(T), radius: 15, autod: [V1, V2] };
+  const snapshot = JSON.stringify(data);
+  const result = (await call('POST', ['gps', 'analuus'], options, { kaik: true })).o;
+  assert.strictEqual(result.catalog.length, 1);
+  assert.strictEqual(result.rows.find(row => row.id === 'L13').status, 'done');
+  assert.strictEqual(result.rows.find(row => row.id === 'L13').kategooria, 'tee3');
+  assert.strictEqual(result.rows.find(row => row.id === 'L12').status, 'todo');
+  assert.strictEqual(result.rows.find(row => row.id === 'L7').status, 'unknown');
+  assert.deepStrictEqual(result.trips[0].totals, { on: 120000, off: 60000, unknown: 240000 });
+  assert.strictEqual(result.trips[0].intervals[1].label, 'Sahk üleval');
+  assert.strictEqual(result.trips[0].paths.length, 2);
+  assert.strictEqual(JSON.stringify(data), snapshot, 'analüüs ei muuda salvestatud töid');
+  assert.ok(!JSON.stringify(result).includes('tok123'));
+  assert.ok(!JSON.stringify((await call('GET', ['gps', 'diagnostika'], null, { kaik: true })).o).includes('tok123'));
+  await assert.rejects(() => call('POST', ['gps', 'analuus'], options, { juht: true }), /Pole õigust/);
+  await assert.rejects(() => call('POST', ['gps', 'analuus'], { ...options, from: '2025-11-01' }), /31-päevane/);
 
   // väljalülitus sulgeb voo
   await call('POST', ['gps', 'seaded'], { on: false });

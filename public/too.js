@@ -4,10 +4,12 @@
   'use strict';
   let X = null, D = null, map = null, segLbl = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, mkLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
   const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, margid: true, gps: false, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', sidewalks: true, thFilter: '', ootel: false, warn: '', pickMode: false, tq: '', pick: new Set(), bulkUndo: null, myI: 0, myUndo: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
+  Object.assign(S.lay, { tee2: false, tee3: false });
   // Vaate eelistused (kihid, värvi alus, ainult ootel, piirkond) jäävad selles brauseris meelde
   try { const v = JSON.parse(localStorage.getItem('rpe_kaart_vaade') || '{}'); if (v.lay) for (const k of Object.keys(S.lay)) if (typeof v.lay[k] === 'boolean') S.lay[k] = v.lay[k]; if (['tehnika', 'auto', 'tootaja', 'toolaad', 'staatus'].includes(v.varvi)) S.varvi = v.varvi; S.ootel = !!v.ootel; if (typeof v.piirkond === 'string') S.piirkond = v.piirkond; } catch (e) { /* Privaatrežiim. */ }
   const saveView = () => { try { localStorage.setItem('rpe_kaart_vaade', JSON.stringify({ lay: S.lay, varvi: S.varvi, ootel: S.ootel, piirkond: S.piirkond })); } catch (e) { /* Privaatrežiim. */ } };
   const wayCache = new Map();
+  let reportLayer = null, reportPrefs = {}, gpsFilter = null;
   const E = s => X.esc(s);
   const el = id => document.getElementById(id);
   // Kaardi tegevused ja vead salvestuvad serveri logisse (Seaded → Logid → Serveri logi, read algavad „[kaart]“)
@@ -78,6 +80,7 @@
     weatherRequest++;
     el('t_modal')?.remove();
     if (map) map.remove();
+    reportLayer = null; reportPrefs = {}; gpsFilter = null;
     if (root.RPETOO_KAM) root.RPETOO_KAM.destroy();
     if (root.RPETOO_GPS) root.RPETOO_GPS.destroy();
     map = segLbl = featLayer = roadsLayer = nameLayer = zebraLayer = mkLayer = segLayer = selLayer = drawLayer = katLayer = null;
@@ -183,6 +186,7 @@
       </div>
       <footer class="map-status">
         <p id="t_tot" role="status"></p>
+        ${D.roll.kaik ? '<div class="map-report-actions"><button type="button" class="pg_f" id="t_report" aria-haspopup="dialog">Tööde ülevaade</button><details id="t_report_legend" hidden><summary>Ajalookihi legend</summary><div></div></details><button type="button" class="pg_f" id="t_report_off" hidden>Peida ajalookiht</button><small id="t_report_label"></small></div>' : ''}
         <div id="t_phone_share" class="map-phone-share" hidden>
           <span role="status"></span><button type="button" aria-haspopup="dialog">Jaga GPS-i</button>
         </div>
@@ -195,6 +199,8 @@
     areas.ontoggle = () => {
       try { localStorage.setItem('rpe_kaart_piirkonnad_peidus', areas.open ? '0' : '1'); } catch (e) { /* Privaatrežiim. */ }
     };
+    if (el('t_report')) el('t_report').onclick = openReport;
+    if (el('t_report_off')) el('t_report_off').onclick = clearReport;
     side(); bar(); densityInit(); foldInit(); weather(); phoneGpsMount();
     weatherTimer = setInterval(() => { if (!document.hidden) weather(true); }, 5 * 60e3);
   }
@@ -250,11 +256,16 @@
   }
   // Liiklusmärkide osa (külgriba sektsioon, kaardikiht, märkide joonistus) on vaikimisi peidus; lüliti: Seaded → Kaart
   const signsOn = () => { try { return localStorage.getItem('rpe_kaart_margid') === '1'; } catch (e) { return false; } };
+  const classLayers = ['tee2', 'tee3'];
+  const roadClass = l => D.toolaadid.find(t => t.id === l.toolaadId)?.hooldusklass;
+  const workLineColor = l => !S.lay.tood && S.mode !== 'vali' ? layerColors[roadClass(l)] || colorOf(l) : colorOf(l);
   const LAYERS = [
     { k: 'tood', t: 'Tööjaotus', c: '#16a34a', ic: 'line' },
     { k: 'margid', t: 'Liiklusmärgid', c: '#d52b1e', mk: 'sg', mark: '' },
     { k: 'gps', t: 'Autod reaalajas (GPS)', c: '#0284c7', mk: 'gp', mark: '▲' },
     { k: 'sõidu', t: 'Sõiduteed', c: '#335b91', ic: 'line' },
+    { k: 'tee2', t: root.RPETOO_HOOLDUS.tee2, c: '#774e91', ic: 'line' },
+    { k: 'tee3', t: root.RPETOO_HOOLDUS.tee3, c: '#106d73', ic: 'line' },
     { k: 'kõnni', t: 'Kõnni- ja kergliiklusteed', c: '#ac426d', ic: 'dash' },
     { k: 'pk_linn', t: 'Linna parklad', c: '#286e98', ic: 'fill' },
     { k: 'pk_era', t: 'Era parklad', c: '#7762a4', ic: 'fill' },
@@ -273,6 +284,7 @@
     if (k === 'margid') return areaSigns().length || '';
     if (k === 'gps') return root.RPETOO_GPS ? root.RPETOO_GPS.count() : '';
     if (k === 'tood') return visible().filter(l => l.geom.length).length || '';
+    if (classLayers.includes(k)) return visible().filter(l => l.geom.length && roadClass(l) === k).length || '';
     if (['sõidu', 'kõnni', 'ülek'].includes(k) && S.teed) { const t = S.teed.teed; return k === 'sõidu' ? t.filter(w => !SIDEW.has(w.h)).length : k === 'ülek' ? t.filter(w => w.k === 'crossing').length + (S.kihid ? S.kihid.items.filter(x => x.t === 'ul').length : 0) : t.filter(w => SIDEW.has(w.h) && w.k !== 'crossing').length; }
     if (!S.kihid) return ''; const it = S.kihid.items;
     return { pk_linn: it.filter(x => x.t === 'pk' && x.a === 'linn').length, pk_era: it.filter(x => x.t === 'pk' && x.a === 'era').length, plats: it.filter(x => x.t === 'pl').length, buss: it.filter(x => x.t === 'bp').length, foor: it.filter(x => x.t === 'fo').length, asut: it.filter(x => x.t === 'as').length }[k] ?? '';
@@ -291,6 +303,7 @@
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
           </label>`).join('')}</div>
           <p id="dd_kat_zoom" hidden>Katastripiirid ilmuvad lähemale suumides.</p>
+          <p id="dd_hooldus" hidden>Seisunditase tuleb tööliigi hooldusrühmast.</p>
           <div class="ddf">
             <button type="button" id="dd_off">Peida kõik</button>
             <button type="button" id="dd_leg" aria-controls="t_leg" aria-expanded="false">Legend</button>
@@ -320,7 +333,8 @@
         document.addEventListener('keydown', e => { if (e.key === 'Escape') { const open = MENUS.find(k => el(k + '_p') && !el(k + '_p').hidden); if (open) { shut(); el(open + '_b').focus(); } } }); }
       host.querySelectorAll('[data-ly]').forEach(c => c.onchange = () => {
         S.lay[c.dataset.ly] = c.checked;
-        if (c.dataset.ly === 'tood') refreshMap();
+        if (c.dataset.ly === 'gps') gpsFilter = null;
+        if (c.dataset.ly === 'tood' || classLayers.includes(c.dataset.ly)) refreshMap();
         bar();
         return applyLayers(true);
       });
@@ -350,6 +364,7 @@
     const note = el('dd_kat_zoom');
     const minZoom = D.katted?.find(x => x.id === 'kataster')?.kihid?.[0]?.minZoom || 14;
     if (note) note.hidden = !S.lay.kataster || !map || map.getZoom() >= minZoom;
+    if (el('dd_hooldus')) el('dd_hooldus').hidden = !classLayers.some(k => S.lay[k]);
   }
   const areaKey = () => JSON.stringify(curArea()?.bbox || []);
   const wideArea = () => !!curArea() && root.RPETOO_ALA.large(curArea().bbox);
@@ -526,7 +541,7 @@
   }
   function legend(show, silent, trigger) {
     const b = el('t_leg'); if (!b) return;
-    const rows = LAYERS.filter(l => S.lay[l.k] && (l.k !== 'margid' || signsOn()));
+    const rows = LAYERS.filter(l => S.lay[l.k] && (l.k !== 'margid' || signsOn()) && (!S.lay.tood || !classLayers.includes(l.k)));
     const old = !b.hidden, focusWasInside = b.contains(document.activeElement);
     const visible = (show === undefined ? !old : show) && rows.length > 0;
     if (trigger) legendTrigger = trigger;
@@ -562,8 +577,65 @@
     const f = t.querySelector('[data-pg]'); if (f) f.onclick = () => { S.ootel = !S.ootel; refreshMap(); side(); };
   }
   // Autod reaalajas: Navirec ja juhi telefon kasutavad sama kaardikihti.
-  const gpsApi = () => ({ map: () => map, J, E, trail: D.roll.kaik, carColor: id => (carOf(id) || {}).varv || '', reload });
+  const gpsApi = () => ({ map: () => map, J, E, trail: D.roll.kaik && !reportLayer, visible: id => !gpsFilter || gpsFilter.has(id), carColor: id => (carOf(id) || {}).varv || '', reload });
   function gpsSync() { if (root.RPETOO_GPS && map) root.RPETOO_GPS.sync(gpsApi(), !!S.lay.gps); }
+  function clearReport() {
+    if (map && reportLayer) map.removeLayer(reportLayer);
+    reportLayer = null;
+    if (el('t_report_off')) el('t_report_off').hidden = true;
+    if (el('t_report_label')) el('t_report_label').textContent = '';
+    if (el('t_report_legend')) { el('t_report_legend').hidden = true; el('t_report_legend').open = false; }
+    gpsSync();
+  }
+  function drawReport(trips, rows, from, to) {
+    if (!map) return;
+    clearReport();
+    const color = { done: '#0d7e58', partial: '#b56812', todo: '#c53b3f', unknown: '#66758a' };
+    const palette = ['#1555a4', '#994e78', '#207868', '#936125', '#5a57a0', '#985046'];
+    const machineColor = (trip, i) => /^#[0-9a-f]{6}$/i.test(trip.varv) && trips.filter(t => t.varv === trip.varv).length === 1 ? trip.varv : palette[i % palette.length];
+    const data = new Map(D.loigud.filter(l => l.piirkondId === S.piirkond).map(l => [l.id, l]));
+    reportLayer = L.featureGroup().addTo(map);
+    for (const row of rows) {
+      const item = data.get(row.id);
+      if (!item?.geom.length) continue;
+      L.polyline(item.geom, { pane: 'map-report', color: color[row.status], weight: 8, opacity: .93,
+        dashArray: row.status === 'unknown' ? '4 6' : null }).bindTooltip(E(row.nimi) + (row.percent === null ? '' : ' · ' + wxFormat.format(row.percent) + '%')).addTo(reportLayer);
+    }
+    trips.forEach((trip, i) => trip.paths.forEach(line => {
+      const col = machineColor(trip, i);
+      const stroke = line.state === 1 ? 3.5 : 2.5;
+      L.polyline(line.points, { pane: 'map-report-track', color: '#fff', weight: stroke + 2, opacity: .86, interactive: false }).addTo(reportLayer);
+      L.polyline(line.points, { pane: 'map-report-track', color: col, weight: stroke, opacity: .98, dashArray: line.state === 1 ? null : line.state === 0 ? '3 6' : '1 5' })
+        .bindTooltip(E(trip.nimi) + (line.state === 1 ? ' · töö' : line.state === 0 ? ' · sõit' : ' · olek teadmata')).addTo(reportLayer);
+    }));
+    const bounds = reportLayer.getBounds();
+    if (!bounds.isValid()) { clearReport(); X.toast('Selle valiku jaoks pole kaardijälgi ega töögeomeetriat.'); return; }
+    el('t_report_off').hidden = false;
+    el('t_report_label').textContent = `${from} – ${to}`;
+    const key = el('t_report_legend');
+    key.querySelector('div').innerHTML = (trips.some(t => t.paths.length) ? '<b>GPS-jäljed</b><ul>' + trips.map((t, i) => t.paths.length ? `<li>${sw(machineColor(t, i), 'line')} ${E(t.nimi)}</li>` : '').join('') + '</ul><small>Täisjoon · töö<br>Katkendjoon · sõit<br>Punktiir · olek teadmata</small>' : '') +
+      (rows.length ? '<b>Töökatvus</b><ul>' + Object.entries({ done: 'Tehtud', partial: 'Osaliselt', todo: 'Tegemata', unknown: 'Andmed puuduvad' }).map(([id, name]) => `<li>${sw(color[id], 'line')} ${name}</li>`).join('') + '</ul>' : '');
+    key.hidden = false;
+    gpsSync();
+    map.fitBounds(bounds, { maxZoom: 16, padding: [36, 36] });
+  }
+  function openReport() {
+    const area = curArea();
+    if (!area) { X.toast('Vali tööpiirkond'); return; }
+    root.RPETOO_TOOD.open({
+      E, J, modal, area, prefs: reportPrefs, canEdit: canEdit(), hasMap: () => !!reportLayer,
+      getLive: () => S.lay.gps, clearMap: clearReport, showMap: drawReport, openSettings: () => openSettings('gps'),
+      setLive: (on, ids) => {
+        S.lay.gps = on; gpsFilter = on ? new Set(ids) : null;
+        bar(); gpsSync();
+      },
+      focus: id => {
+        const row = D.loigud.find(x => x.id === id);
+        if (!row?.geom.length) { X.toast('Objektil puudub kaardigeomeetria.'); return false; }
+        focusLoik(id); return true;
+      }
+    });
+  }
   function phoneGpsMount() {
     root.RPETOO_PHONE_GPS?.mount({
       host: el('t_phone_share'), cars: D.gpsAutod || [], api: X.api, E, modal,
@@ -574,7 +646,22 @@
       }
     });
   }
-  const kamApi = () => ({ map: () => map, area: curArea, J, E, canEdit, toast: m => X.toast(m), place: () => placeLegend() });
+  let latestRoad;
+  function showRoadReading() {
+    const node = el('wx_road');
+    if (!node || latestRoad?.area !== curArea()?.id) return;
+    const { info, ms } = latestRoad;
+    node.textContent = `Tee ${wxFormat.format(info.teeTemp)} °C · ${info.jaam || 'TarkTee'} · ${root.RPETOO_TALV_UI.time(ms)}`;
+    node.hidden = false;
+    placeLegend();
+  }
+  function updateRoadReading(area, info) {
+    const ms = typeof info.ilmaAeg === 'number' ? info.ilmaAeg : Date.parse(info.ilmaAeg);
+    if (!Number.isFinite(info.teeTemp) || !Number.isFinite(ms) || (latestRoad?.area === area && latestRoad.ms > ms)) return;
+    latestRoad = { area, info, ms };
+    showRoadReading();
+  }
+  const kamApi = () => ({ map: () => map, area: curArea, J, E, canEdit, toast: m => X.toast(m), place: () => placeLegend(), road: updateRoadReading });
   const wxFormat = new Intl.NumberFormat('et-EE', { maximumFractionDigits: 2 });
   function wxMetric(label, value, unit, strong = false) {
     const text = Number.isFinite(value) ? `${wxFormat.format(value)} ${unit}` : '—';
@@ -586,28 +673,31 @@
     if (!w) return;
     if (!a) { w.innerHTML = ''; return; }
     const bounds = areaKey();
-    const foot = '<div class="wxf"><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
+    const foot = '<small id="wx_road" hidden></small><div class="wxf"><button type="button" id="wx_more" aria-haspopup="dialog">Ilm ja teeolud</button><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
       const button = el('wx_help');
       if (button) { button.setAttribute('aria-expanded', String(!el('t_leg').hidden)); button.onclick = () => legend(undefined, false, button); }
+      const more = el('wx_more');
+      if (more) more.onclick = () => root.RPETOO_ILM.open({ area: a, E, J, modal, openCameras: canEdit() ? () => openSettings('kaamerad') : null });
+      showRoadReading();
     };
     if (!refresh) {
       w.innerHTML = `<b>● ${E(a.nimi)}</b>${foot}`; bindH(); placeLegend();
     }
-    const la = (a.bbox[0] + a.bbox[2]) / 2, lo = (a.bbox[1] + a.bbox[3]) / 2;
     try {
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,wind_speed_10m,precipitation,snowfall&timezone=auto`);
-      if (!r.ok) return;
-      const j = (await r.json()).current;
+      const forecast = await X.api('too/ilm?mode=live&piirkond=' + encodeURIComponent(a.id));
+      const j = forecast.current, next = forecast.next;
       if (!j || request !== weatherRequest || !w.isConnected || S.piirkond !== a.id || areaKey() !== bounds) return;
-      const interval = Number.isFinite(j.interval) && j.interval > 0 ? j.interval : 900;
+      const interval = j.intervall || 900;
       // Open-Meteo näitab ajavahemiku kogust. Tugeva saju piirid on tunni kohta.
-      const strongPrecipitation = Number.isFinite(j.precipitation) && j.precipitation * 3600 / interval >= 4;
-      const strongSnow = Number.isFinite(j.snowfall) && j.snowfall * 3600 / interval >= 1;
-      const restoreFocus = w.contains(document.activeElement);
-      w.innerHTML = `<b>● ${E(a.nimi)}</b><div class="wx">${wxMetric('Õhutemp.', j.temperature_2m, '°C')}${wxMetric('Tuul', j.wind_speed_10m, 'km/h')}${wxMetric('Sadu', j.precipitation, 'mm', strongPrecipitation)}${wxMetric('Lumi', j.snowfall, 'cm', strongSnow)}</div>
-        <small title="Saju ja lume kogus viimase ${wxFormat.format(interval / 60)} minuti jooksul">Open-Meteo, ${E(String(j.time || '').replace('T', ' '))}</small>${foot}`;
+      const strongPrecipitation = Number.isFinite(j.sadu) && j.sadu * 3600 / interval >= 4;
+      const strongSnow = Number.isFinite(j.lumi) && j.lumi * 3600 / interval >= 1;
+      const restoreFocus = w.contains(document.activeElement) ? document.activeElement.id : '';
+      w.innerHTML = `<b>● ${E(a.nimi)}</b><div class="wx">${wxMetric('Õhutemp.', j.temp, '°C')}${wxMetric('Tuul', Number.isFinite(j.tuul) ? j.tuul * 3.6 : null, 'km/h')}${wxMetric('Sadu', j.sadu, 'mm', strongPrecipitation)}${wxMetric('Lumi', j.lumi, 'cm', strongSnow)}</div>
+        ${next?.jaaAlgus || next?.lumeAlgus ? `<div class="wx-risk risk-${next.tase}">${next.jaaAlgus ? 'Jäiteoht ' + E(root.RPETOO_TALV_UI.localHour(next.jaaAlgus)) : 'Lumesadu ' + E(root.RPETOO_TALV_UI.localHour(next.lumeAlgus))}</div>` : ''}
+        ${Number.isFinite(next?.sadu) && Number.isFinite(next?.lumi) ? `<small>24 h prognoos · sadu ${wxFormat.format(next.sadu)} mm · lumi ${wxFormat.format(next.lumi)} cm</small>` : ''}
+        <small title="Saju ja lume kogus viimase ${wxFormat.format(interval / 60)} minuti jooksul">Open-Meteo, ${E(String(j.aeg || '').replace('T', ' '))}</small>${foot}`;
       bindH(); placeLegend();
-      if (restoreFocus) el('wx_help')?.focus();
+      if (restoreFocus) el(restoreFocus)?.focus();
     } catch (e) { /* ilma jääb ära, legend jääb */ }
   }
   // Lõikude nimekirja saab peita (jääb meelde selles brauseris)
@@ -750,6 +840,7 @@
     if (map !== activeMap || !D.piirkonnad.some(area => area.id === id)) return;
     clearCand();
     activeMap.closePopup();
+    clearReport();
     S.piirkond = id;
     S.teed = S.kihid = S.sel = S.edit = S.undo = S.found = null;
     S.draw = [];
@@ -887,7 +978,7 @@
   function initMap() {
     map = L.map('tmap', { zoomControl: true, preferCanvas: true, renderer: L.canvas({ tolerance: matchMedia('(pointer: coarse)').matches ? 14 : 7 }) }).setView([58.7, 25.3], 7);
     map.attributionControl.addAttribution('Teed: Maa- ja Ruumiamet (ETAK, CC BY 4.0) · kõnniteed ja kihid © OpenStreetMap');
-    for (const [pane, z] of [['map-background', 200], ['map-cadastre', 340], ['map-areas', 360], ['map-roads', 375], ['map-crossings', 390], ['map-names', 550], ['map-points', 600]]) {
+    for (const [pane, z] of [['map-background', 200], ['map-cadastre', 340], ['map-areas', 360], ['map-roads', 375], ['map-crossings', 390], ['map-report', 430], ['map-report-track', 440], ['map-names', 550], ['map-points', 600]]) {
       const node = map.createPane(pane);
       node.style.zIndex = z;
       if (pane === 'map-names') node.style.pointerEvents = 'none';
@@ -956,22 +1047,21 @@
   }
   function drawSegLabels() {
     if (!segLbl) return; segLbl.clearLayers();
-    if (!map || S.mode === 'vali' || !S.lay.tood || map.getZoom() < 16) return;
+    if (!map || S.mode === 'vali' || map.getZoom() < 16) return;
     const bnd = map.getBounds(), seen = new Set(); let n = 0;
-    for (const l of visible()) {
-      if (!l.geom.length) continue;
+    for (const l of loikList()) {
       const gg = l.geom.reduce((a, g) => g.length > a.length ? g : a, l.geom[0]), p = gg[Math.floor(gg.length / 2)];
       if (!bnd.contains(p)) continue;
       const pt = map.latLngToContainerPoint(p), k = Math.round(pt.x / 34) + ':' + Math.round(pt.y / 20);
       if (seen.has(k) || ++n > 150) continue; seen.add(k);
-      L.marker(p, { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: 'seg-lbl', html: `<b style="--c:${E(colorOf(l))}">${E(l.nr || l.jrk)}</b>`, iconSize: [0, 0] }) }).addTo(segLbl);
+      L.marker(p, { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: 'seg-lbl', html: `<b style="--c:${E(workLineColor(l))}">${E(l.nr || l.jrk)}</b>`, iconSize: [0, 0] }) }).addTo(segLbl);
     }
   }
   // Kaardil joonistatavad värvitud lõigud (tänava valimisel kõik piirkonna lõigud, muidu filtrite järgi)
   function loikList() {
     if (!map || !D) return [];
     if (S.mode === 'vali') return D.loigud.filter(x => x.piirkondId === S.piirkond && x.geom.length && (!S.thFilter || (thOf(x) || {}).id === S.thFilter));
-    return S.lay.tood ? visible().filter(x => x.geom.length) : [];
+    return visible().filter(x => x.geom.length && (S.lay.tood || classLayers.some(k => S.lay[k] && roadClass(x) === k)));
   }
   // Värvitud tänava nimi jääb alati loetavaks: silt on joone peal (nimede paan on joonte kohal)
   function loikNames(placed, named) {
@@ -1015,7 +1105,7 @@
     for (const l of list) { const sel = S.pick.has(l.id); L.polyline(l.geom, { color: sel ? '#0ea5e9' : '#fff', weight: wOf(l) + (sel ? 7 : 3), opacity: sel ? .9 : .85, lineCap: 'round', interactive: false }).addTo(segLayer); }
     for (const l of list) {
       const done = l.staatus === 'tehtud', w = wOf(l), o = done ? 0.6 : 0.95;
-      const pl = L.polyline(l.geom, { color: colorOf(l), weight: w, opacity: o, lineCap: 'round', interactive: !vali }).addTo(segLayer);
+      const pl = L.polyline(l.geom, { color: workLineColor(l), weight: w, opacity: o, lineCap: 'round', interactive: !vali }).addTo(segLayer);
       pl._base = { weight: w, opacity: o }; S.segPl.set(l.id, pl);
       if (done) L.polyline(l.geom, { color: '#fff', weight: Math.max(1, w * .3), opacity: .95, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(segLayer);
       if (!vali) {
@@ -1691,7 +1781,7 @@
     m.onkeydown = e => {
       if (e.key === 'Escape') { e.stopPropagation(); close(); }
       if (e.key !== 'Tab') return;
-      const controls = [...m.querySelectorAll('button, a[href], input, select, textarea')].filter(node => !node.disabled && node.getClientRects().length);
+      const controls = [...m.querySelectorAll('button, a[href], input, select, textarea, summary')].filter(node => !node.disabled && node.getClientRects().length);
       const edge = e.shiftKey ? controls.at(0) : controls.at(-1);
       if (document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? controls.at(-1) : controls.at(0)).focus(); }
     };

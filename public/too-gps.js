@@ -24,6 +24,7 @@
     if (!layer || !mapRef || !api) return;
     layer.clearLayers();
     for (const c of cars) {
+      if (api.visible && !api.visible(c.autoId)) continue;
       const l = c.asukoht; if (!l) continue;
       const phone = c.allikas === 'telefon', age = Date.now() - l.ms;
       if (phone && age >= 60_000) continue;
@@ -32,7 +33,7 @@
         html: `<div class="gp-b" style="--c:${E(col)}">${moving ? `<div class="gp-ar" style="transform:rotate(${Math.round(l.heading || 0)}deg)"></div>` : '<div class="gp-dot"></div>'}<span class="gp-nm">${E(c.auto)}${moving ? ' · ' + Math.round(l.speed) + ' km/h' : ''}</span></div>` });
       const detail = phone
         ? `Juhi telefon · ${E(c.juht)}${Number.isFinite(l.accuracy) ? `<br><small>Täpsus ±${l.accuracy} m</small>` : ''}`
-        : moving ? Math.round(l.speed) + ' km/h' : l.activity === 'driving' ? 'sõidab' : 'seisab';
+        : `${Number.isFinite(l.speed) ? Math.round(l.speed) + ' km/h' : 'Kiirus teadmata'} · Süüde ${c.syyde === 1 ? 'sees' : c.syyde === 0 ? 'väljas' : 'teadmata'}${c.tooSignaal ? '<br>' + E(c.tooSignaal) : ''}`;
       L.marker([l.lat, l.lon], { icon, pane: 'map-points', zIndexOffset: 800, title: c.auto + (c.reg ? ' ' + c.reg : '') })
         .bindPopup(`<div class="gp-pop"><b>${E(c.auto)}</b>${c.reg ? `<small>${E(c.reg)}</small><br>` : ''}${detail}<br><small>Viimane signaal ${hm(l.ms)} (${ago(l.ms)})</small></div>`)
         .addTo(layer);
@@ -43,23 +44,30 @@
     const current = trails;
     try {
       const j = await api.J('gps/jalg');
-      if (trails !== current) return;
+      if (trails !== current || !api?.trail) return;
       trails.clearLayers();
-      for (const [id, pts] of Object.entries(j.jäljed || {})) { if (pts.length < 2) continue; const col = api.carColor ? api.carColor(id) || '#0284c7' : '#0284c7'; L.polyline(pts, { pane: 'map-areas', color: col, weight: 3.5, opacity: .6, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(trails); }
+      for (const [id, pts] of Object.entries(j.jäljed || {})) { if (pts.length < 2 || (api.visible && !api.visible(id))) continue; const col = api.carColor ? api.carColor(id) || '#0284c7' : '#0284c7'; L.polyline(pts, { pane: 'map-areas', color: col, weight: 3.5, opacity: .6, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(trails); }
     } catch (e) { /* jälg pole oluline */ }
   }
   async function pull(my) {
     try {
       const j = await api.J('gps/asukohad'); if (my !== gen) return;
       cars = j.autod || []; draw();
-      if (first && cars.length && mapRef) { first = false; const b = L.latLngBounds(cars.map(c => [c.asukoht.lat, c.asukoht.lon])); if (!mapRef.getBounds().intersects(b)) mapRef.fitBounds(b.pad(0.4), { maxZoom: 15 }); }
+      const shown = cars.filter(c => !api.visible || api.visible(c.autoId));
+      if (first && shown.length && mapRef) { first = false; const b = L.latLngBounds(shown.map(c => [c.asukoht.lat, c.asukoht.lon])); if (!mapRef.getBounds().intersects(b)) mapRef.fitBounds(b.pad(0.4), { maxZoom: 15 }); }
     } catch (e) { if (my === gen && cars.some(car => car.allikas === 'telefon' && Date.now() - car.asukoht.ms >= 60_000)) draw(); }
   }
   function stop() { gen++; if (timer) clearInterval(timer); if (trailT) clearInterval(trailT); timer = trailT = 0; if (layer && mapRef) { try { mapRef.removeLayer(layer); mapRef.removeLayer(trails); } catch (e) { /* kaart kadunud */ } } layer = trails = null; cars = []; }
   function sync(a, on) {
+    const hadTrail = api?.trail;
     api = a; css(); const m = a.map();
     if (!on || !m) { if (layer) stop(); mapRef = m; first = true; return; }
-    if (layer && mapRef === m) return;
+    if (layer && mapRef === m) {
+      if (!a.trail) trails.clearLayers();
+      else if (!hadTrail) pullTrails();
+      draw();
+      return;
+    }
     stop(); mapRef = m; first = true;
     trails = L.layerGroup().addTo(m); layer = L.layerGroup().addTo(m);
     const my = ++gen; pull(my); pullTrails();

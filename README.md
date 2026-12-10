@@ -159,6 +159,13 @@ Suurel tööpiirkonnal, näiteks Viimsi vallas, avaneb esmalt kogu piirkonna tau
 
 Planeerija saab käsuga **Vali tänav** siduda tänava tööga või käsuga **Joonista** määrata lõigu ise. Klõps värvitud lõigul avab andmed. Tehnika valik näitab selle masinaga seotud töid.
 
+### Talihoolduse töökatvus ja ilm
+
+- **Kaart → Kaardi seaded → GPS (Navirec).** Sisesta oma Navireci API token, kontrolli ühendust, seo masinad RPE Halduse autodega ja lülita vajalikud masinad jälgimisele. Saha jälgimiseks vali masina tegelik andur, märgi liigiks **Sahk**, määra tingimus, mis tähendab **sahk all**, ja salvesta andur. **GPS diagnostika** näitab ühenduse olekut, viimast asukohta, süüdet ja töösignaali.
+- **Kaart → Tööde ülevaade.** Vali kuupäevad, masinad ja GPS-koridori laius. **Töökatvus** mõõdab kaardile kantud tööobjekte seotud masinate jälgede põhjal. **Saha ja töösignaali ajad** näitab mõõdetud olekuid ja nende kestust. Pikemad andmekatkestused on tähistatud teadmata olekuna. **Näita kaardil** lisab kuupäevadele vastava ajalookihi.
+- **Kaart → Kaardi seaded → Tööliigid.** Vali tööliigi **Hooldusrühm** tegeliku hooldusplaani järgi. Seisunditaseme kihid kasutavad neid tööliike. Hooldusrühma järgi saab tööde ülevaadet filtreerida.
+- **Kaart → Ilm ja teeolud.** Vaata 48 tunni prognoosi, üksikut päeva, ajavahemikku või kuni 93-päevast ajaloo väljavõtet. Lisa piirkonna kaamerad **Kaamerate seaded → Impordi teekaamerad**, et näha pilte ja nendega seotud teeilmajaamade mõõtmisi. Prognoos märgib tugeva saju ning võimaliku lume või jäite alguse. Tegeliku teepinna temperatuuri kuvab TarkTee mõõtmine koos mõõteajaga.
+
 **Auto asukoht juhi telefonist.** Ava **Kaart → Kaardi seaded → Autod**, märgi auto juht ja vali väljal **GPS-allikas kaardil** tema telefon. Juhi kontol peab olema ligipääs kaardile. Juht avab telefonis RPE Halduse HTTPS-aadressi, vajutab kaardi all **Jaga GPS-i**, valib auto ja lubab brauserile asukoha. Planeerija ja kogu töökaardi vaataja näevad autot kihis **Autod reaalajas (GPS)**. Juht saab jagamise lõpetada samast kohast. Hoia kaart jagamise ajal avatuna. Server hoiab jagamise ajal mälus ainult viimast asukohta, mis aegub minutiga, kui telefon enam asukohta ei saada.
 
 **Avalik kaart:** `/kaart` (ehk `/kaart.html`) näitab piirkonna tänavaid ja värve ilma sisselogimiseta, ainult lugemiseks. Avalikus andmes ei ole autosid, töötajaid ega märkusi (`GET /api/kaart/avalik`).

@@ -1,0 +1,122 @@
+/* Kaardi tööde ülevaade ning ilma- ja teeolude vaated. */
+.winter-window .map-dialog-window {
+  width: min(1120px, 100%);
+  max-height: 92dvh;
+  padding: clamp(12px, 2vw, 22px);
+  border-radius: 6px;
+}
+.winter-window h2 { margin: 0 0 14px; padding-inline-end: 40px; font-size: clamp(21px, 3vw, 29px); }
+.winter-window h2 small { display: block; margin-top: 5px; color: var(--subtle); font-size: 13px; font-weight: 550; }
+.winter-window .map-dialog-close { position: sticky; top: 0; z-index: 4; height: 0; }
+.winter-window .map-dialog-close button { background: var(--surface); }
+.winter-bar, .winter-meta, .winter-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.winter-bar { margin: 8px 0; }
+.winter-bar button[aria-pressed=true], .winter-days button[aria-pressed=true] {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.winter-fields {
+  align-items: end;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke);
+  background: var(--toolbar);
+  border-radius: 4px;
+}
+.winter-fields[hidden], .winter-fields [hidden] { display: none; }
+.winter-fields > label:not(.winter-check), .winter-search {
+  display: grid;
+  gap: 4px;
+  color: var(--subtle);
+  font-size: 13px;
+  font-weight: 600;
+}
+.winter-fields input, .winter-fields select { width: auto; min-width: 0; }
+.winter-meta { justify-content: space-between; margin: 8px 0; font-size: 13px; color: var(--subtle); }
+.winter-meta > span { flex: 1 1 180px; }
+.winter-note, .winter-empty { font-size: 13px; color: var(--subtle); margin: 8px 0; overflow-wrap: anywhere; }
+.winter-empty { display: block; padding: 10px; background: var(--toolbar); border: 1px solid var(--stroke); border-radius: 4px; }
+.winter-grid, .winter-cameras, .winter-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 7px; margin: 8px 0; }
+.winter-cameras { grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr)); }
+.winter-metric, .winter-cameras article, .winter-result-card {
+  padding: 10px;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  border-radius: 5px;
+}
+.winter-metric, .winter-days button { display: grid; gap: 3px; justify-items: start; text-align: left; }
+.winter-metric > span, .winter-metric small, .winter-days small, .winter-cameras small { color: var(--subtle); font-size: 12px; }
+.winter-metric strong { font-size: clamp(16px, 2vw, 23px); font-weight: 680; }
+.winter-cameras img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--toolbar); border-radius: 4px; }
+.winter-cameras h4, .winter-cameras p, .winter-result-card h3 { margin: 0 0 5px; }
+.winter-cameras :is(p, small) { overflow-wrap: anywhere; }
+.winter-cameras p { margin-top: 5px; font-size: 13px; }
+.winter-result-card { margin: 10px 0; }
+.winter-risk {
+  display: flex;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--stroke);
+  border-inline-start: 4px solid currentColor;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.winter-window .risk-1, .tw #t_wx .risk-1 { background: light-dark(#fff3db, #473722); color: light-dark(#744510, #ffdb9c); }
+.winter-window .risk-2, .tw #t_wx .risk-2 { background: light-dark(#fdeaea, #4a2930); color: light-dark(#a02628, #ffb9b8); }
+.winter-table { overflow: auto; max-height: 58dvh; border: 1px solid var(--stroke); border-radius: 5px; margin: 8px 0; }
+.winter-table table { width: 100%; border-spacing: 0; font-size: 13px; }
+.winter-table th, .winter-table td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--stroke); }
+.winter-table th { position: sticky; top: 0; background: var(--toolbar); color: var(--subtle); }
+.winter-table small { display: block; font-size: 11px; }
+.winter-machine-pick, .winter-filters { border: 1px solid var(--stroke); border-radius: 4px; margin: 8px 0; padding: 7px 10px; }
+.winter-report-config > summary { border: 1px solid var(--stroke); border-radius: 4px; padding: 8px 10px; margin: 8px 0; }
+.winter-report-config > summary, .winter-machine-pick summary { cursor: pointer; font-weight: 650; }
+.winter-report-config > summary span, .winter-machine-pick summary span { color: var(--subtle); font-weight: 500; font-size: 13px; }
+.winter-choices, .winter-filters { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: start; }
+.winter-choices { max-height: 140px; overflow: auto; }
+.winter-choices > label { flex: 1 0 190px; }
+.winter-check { display: inline-flex; gap: 6px; align-items: center; min-height: 34px; font-size: 13px; cursor: pointer; }
+.winter-window .winter-check input { width: 16px; min-height: 16px; margin: 0; flex: none; }
+.winter-filters legend { color: var(--subtle); font-weight: 600; font-size: 13px; }
+.winter-search { max-width: 360px; }
+.winter-badge { display: inline-block; padding: 2px 6px; white-space: nowrap; border-radius: 4px; background: var(--toolbar); color: var(--subtle); }
+.winter-badge.done { background: light-dark(#e3f3ea, #1d4031); color: light-dark(#136043, #bdedcc); }
+.winter-badge.partial { background: light-dark(#fff2d6, #483623); color: light-dark(#764811, #ffdb9c); }
+.winter-badge.todo { background: light-dark(#fde8e8, #4a2930); color: light-dark(#972d31, #ffb9b8); }
+.winter-window button.winter-open-segment { background: transparent; border: 0; display: inline; padding: 0; min-height: 0; text-align: left; text-decoration: underline; }
+.tw .map-status:has(.map-report-actions) { flex-wrap: wrap; gap: 3px 8px; }
+.map-report-actions { display: flex; align-items: center; flex-wrap: wrap; margin-inline-start: auto; gap: 4px; }
+.tw .map-report-actions button { min-height: 26px; padding: 2px 8px; font-size: 12px; }
+.map-report-actions details { position: relative; font-size: 12px; }
+.map-report-actions summary { cursor: pointer; padding: 4px 6px; }
+.map-report-actions details > div { position: absolute; z-index: 710; inset-inline-end: 0; bottom: calc(100% + 6px); width: min(230px, 66vw); max-height: 43dvh; overflow: auto; padding: 10px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 4px; box-shadow: 0 4px 14px #0002; }
+.map-report-actions details b { display: block; margin-top: 6px; }
+.map-report-actions details ul { list-style: none; padding: 0; margin: 4px 0; }
+.map-report-actions details li { display: flex; align-items: center; gap: 6px; margin-block: 3px; }
+.tw #t_wx .wxf { display: flex; gap: 6px; justify-content: flex-end; }
+.wx-risk { padding: 3px 5px; border-radius: 3px; font-size: 11px; font-weight: 650; }
+.tw #t_wx .wx-risk { grid-column: 1/-1; }
+@media (max-width: 800px) {
+  .tw #t_wx > small { grid-column: 1/-1; }
+  .tw #t_wx .wxf { grid-column: 1/-1; justify-content: space-between; }
+  .tw .map-report-actions button { min-height: 40px; }
+}
+@media (max-width: 600px) {
+  .winter-window { padding: 6px; }
+  .winter-window button:not(.winter-open-segment), .winter-window .btn { min-height: 42px; }
+  .winter-window .winter-choices { max-height: 160px; }
+  .winter-window .winter-check { min-height: 38px; }
+  .winter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .winter-days { display: flex; overflow: auto; padding: 2px; }
+  .winter-days button { flex: 1 0 105px; padding: 5px 7px; }
+  .winter-days button span { font-size: 11px; }
+  .winter-table { max-height: 60dvh; }
+  .winter-table table, .winter-table tbody { display: block; }
+  .winter-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .winter-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px 7px; border-bottom: 1px solid var(--stroke); }
+  .winter-table td { display: block; border: 0; padding: 3px 5px; overflow-wrap: anywhere; }
+  .winter-table td::before { content: attr(data-label); display: block; color: var(--subtle); font-size: 10px; }
+  .winter-table td[data-label='Risk'] { grid-column: 1/-1; }
+}
