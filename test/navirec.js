@@ -14,7 +14,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(30); } return false; };
 
 // ---------- võlts-Navirec ----------
-let clients = [], hits = { veh: 0, stream: 0, hist: 0 }, histPts = [];
+let clients = [], hits = { veh: 0, stream: 0, hist: 0 }, histPts = [], histOther = [];
 const fake = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (req.headers.authorization !== 'Token tok123') { res.statusCode = 401; return res.end('{}'); }
@@ -29,7 +29,8 @@ const fake = http.createServer((req, res) => {
     res.write(JSON.stringify({ event: 'initial_state_sent' }) + '\n'); return;
   }
   if (u.pathname === '/vehicle_history/') { hits.hist++; res.setHeader('Content-Type', 'application/json');
-    return res.end(JSON.stringify(u.searchParams.get('vehicle') === V1 ? histPts.map(p => ({ time: new Date(p[0]).toISOString(), location: { type: 'Point', coordinates: [p[2], p[1]] }, speed: p[3], digital_input_3: p[5] })) : [])); }
+    const points = u.searchParams.get('vehicle') === V1 ? histPts : histOther;
+    return res.end(JSON.stringify(points.map(p => ({ time: new Date(p[0]).toISOString(), location: { type: 'Point', coordinates: [p[2], p[1]] }, speed: p[3], digital_input_3: p[5] })))); }
   res.statusCode = 404; res.end('{}');
 });
 const push = (id, ms, lat, lon, speed = 25, extra = { digital_input_3: true }) => { const line = JSON.stringify({ id: 'e' + ms, event: 'vehicle_state', data: { id: 'e' + ms, vehicle: url(id), time: new Date(ms).toISOString(), location: { type: 'Point', coordinates: [lon, lat] }, speed, heading: 90, ...extra } }) + '\n'; for (const c of clients) c.write(line); };
@@ -208,6 +209,25 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   assert.ok(!JSON.stringify((await call('GET', ['gps', 'diagnostika'], null, { kaik: true })).o).includes('tok123'));
   await assert.rejects(() => call('POST', ['gps', 'analuus'], options, { juht: true }), /Pole õigust/);
   await assert.rejects(() => call('POST', ['gps', 'analuus'], { ...options, from: '2025-11-01' }), /31-päevane/);
+
+  data.autod[1].tehnikaId = 't1';
+  await call('POST', ['gps', 'seo'], { vid: V2, autoId: 'c2' });
+  await call('POST', ['gps', 'auto'], { vid: V2, on: true });
+  data.piirkonnad[0].bbox = [59.355, 24.400, 59.365, 24.405];
+  const earlier = centre - 86400000;
+  const path = longitudes => longitudes.map((lon, i) => [earlier + i * 30000, 59.36, lon, 25, null, true]);
+  histPts = path([24.4, 24.402, 24.404, 24.39]);
+  histOther = path([24.404, 24.406, 24.408]);
+  st('L13').geom = [[[59.36, 24.4], [59.36, 24.408]]];
+  const shared = { ...options, from: dayOf(earlier), to: dayOf(earlier) };
+  const solo = (await call('POST', ['gps', 'analuus'], { ...shared, autod: [V1] })).o;
+  assert.strictEqual(solo.rows.find(r => r.id === 'L13').status, 'partial');
+  const both = (await call('POST', ['gps', 'analuus'], shared)).o;
+  assert.strictEqual(both.rows.find(r => r.id === 'L13').status, 'done', 'seotud masinate jäljed katavad lõigu ühiselt');
+  assert.strictEqual(both.trips[0].count, 3, 'tööpiirkonnast väljas punkt jäetakse kaardijäljest välja');
+  assert.strictEqual(both.trips[0].totals.on, 60000);
+  const allPlaces = (await call('POST', ['gps', 'analuus'], { ...shared, areaOnly: false })).o;
+  assert.strictEqual(allPlaces.trips[0].count, 4);
 
   // väljalülitus sulgeb voo
   await call('POST', ['gps', 'seaded'], { on: false });

@@ -1,8 +1,20 @@
 (function () {
   'use strict';
-  const { day, time, number, duration } = window.RPETOO_TALV_UI;
+  const { day, offset, time, number, duration } = window.RPETOO_TALV_UI;
   const labels = { done: 'Tehtud', partial: 'Osaliselt', todo: 'Tegemata', unknown: 'Andmed puuduvad' };
   const titleOf = trip => [trip.nimi, trip.number].filter(Boolean).join(' · ');
+  const groupName = row => window.RPETOO_HOOLDUS[row.kategooria] || row.toolaad;
+  function downloadCsv(name, rows) {
+    const cell = value => {
+      const raw = String(value ?? '');
+      const text = typeof value === 'string' && /^\s*[=+\-@\t\r]/.test(raw) ? "'" + raw : raw;
+      return '"' + text.replaceAll('"', '""') + '"';
+    };
+    const bytes = '\ufeff' + rows.map(row => row.map(cell).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   function open(ctx) {
     const { E, J, area, modal } = ctx;
     const m = modal(`<h2>Tööde ülevaade <small>${E(area.nimi)}</small></h2>
@@ -17,7 +29,9 @@
           <label>Lõpp<input type="date" name="to" required value="${day()}" max="${day()}"></label>
           <label>GPS-koridor<select name="radius">${[10, 15, 20, 30].map(n => `<option value="${n}"${n === 15 ? ' selected' : ''}>±${n} m</option>`).join('')}</select></label>
           <label class="winter-check"><input type="checkbox" name="live"${ctx.getLive() ? ' checked' : ''}> Asukohad reaalajas</label>
+          <label class="winter-check"><input type="checkbox" name="areaOnly"${ctx.prefs.areaOnly === false ? '' : ' checked'}> GPS-jäljed ainult tööpiirkonnas</label>
         </div>
+        <div class="winter-bar winter-presets"><button type="button" data-preset="0">Täna</button><button type="button" data-preset="1">Eile</button><button type="button" data-preset="6">7 päeva</button></div>
         <details class="winter-machine-pick" open><summary>Masinad <span data-machine-count></span></summary>
           <div class="winter-bar"><button type="button" data-pick="all">Vali kõik</button><button type="button" data-pick="none">Tühista valik</button></div>
           <div class="winter-choices" data-machines><span class="winter-note">Laen masinaid…</span></div>
@@ -65,16 +79,29 @@
       $('[data-work-n]').textContent = 'Kuvatud ' + rows.length + ' / ' + data.rows.length + ' objekti';
       $('[data-work-counts]').innerHTML = Object.entries(counts).map(([k, n]) => `<div class="winter-metric"><span>${labels[k]}</span><strong>${n}</strong></div>`).join('');
       target.innerHTML = rows.length ? `<div class="winter-table"><table><thead><tr><th>Olek</th><th>Tee või objekt</th><th>Hooldusrühm</th><th>Katvus</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td data-label="Olek">${badge(r.status)}</td><td data-label="Objekt"><button class="winter-open-segment" type="button" data-wloc="${E(r.id)}">${E(r.nimi)}</button></td><td data-label="Hooldus">${E(window.RPETOO_HOOLDUS[r.kategooria] || r.toolaad)}</td><td data-label="Katvus">${number(r.percent, '%')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="winter-empty">Selle valikuga tööobjekte ei leitud.</p>';
+      ${rows.map(r => `<tr><td data-label="Olek">${badge(r.status)}</td><td data-label="Objekt"><button class="winter-open-segment" type="button" data-wloc="${E(r.id)}">${E(r.nimi)}</button></td><td data-label="Hooldus">${E(groupName(r))}</td><td data-label="Katvus">${number(r.percent, '%')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="winter-empty">Selle valikuga tööobjekte ei leitud.</p>';
       target.querySelectorAll('[data-wloc]').forEach(b => b.onclick = () => { if (ctx.focus(b.dataset.wloc)) close(); });
     }
     function mapButtons() {
       return `<div class="winter-bar"><label class="winter-check"><input type="checkbox" data-map-kind="tracks"${trackOnly ? ' checked' : ''}> GPS-jäljed</label>
         <label class="winter-check"><input type="checkbox" data-map-kind="coverage"${showCoverage ? ' checked' : ''}> Töökatvus</label>
-        <button type="button" data-map-show class="pri">Näita kaardil</button></div>`;
+        <button type="button" data-map-show class="pri">Näita kaardil</button><button type="button" data-report-csv>${active === 'signal' ? 'Olekuvahemikud CSV' : 'Töökatvus CSV'}</button></div>`;
     }
     function bindMap() {
       $('[data-map-show]').onclick = show;
+      $('[data-report-csv]').onclick = () => {
+        if (active === 'signal') {
+          const columns = ['Piirkond', 'Masin', 'Registrinumber', 'Algus (Eesti aeg)', 'Lõpp (Eesti aeg)', 'Olek', 'Kestus (sekundit)'];
+          const intervals = data.trips.filter(t => t.signal).flatMap(t => t.intervals.map(i => [area.nimi, t.nimi, t.number, time(i.from), time(i.to), i.label, Math.round((i.to - i.from) / 1000)]));
+          if (!intervals.length) return ctx.notice('Ekspordiks pole mõõdetud olekuvahemikke.');
+          downloadCsv('rpe-toosignaal-' + data.from + '.csv', [columns, ...intervals]);
+        } else {
+          const columns = ['Piirkond', 'Alates', 'Kuni', 'Tee või objekt', 'Hooldusrühm', 'Olek', 'Katvus (%)', 'Tehtud lävi (%)'];
+          const rows = rowsForMap().map(r => [area.nimi, data.from, data.to, r.nimi, groupName(r), labels[r.status], r.percent === null ? '' : number(r.percent), data.threshold]);
+          if (!rows.length) return ctx.notice('Ekspordiks pole valitud tööobjekte.');
+          downloadCsv('rpe-tookatvus-' + data.from + '.csv', [columns, ...rows]);
+        }
+      };
       const check = () => {
         trackOnly = $('[data-map-kind=tracks]').checked;
         showCoverage = $('[data-map-kind=coverage]').checked;
@@ -84,12 +111,12 @@
       check();
     }
     function work() {
-      const groups = new Map(data.rows.map(row => [group(row), window.RPETOO_HOOLDUS[row.kategooria] || row.toolaad]));
+      const groups = new Map(data.rows.map(row => [group(row), groupName(row)]));
       output.innerHTML = `${mapButtons()}<div class="winter-grid" data-work-counts></div>
         <fieldset class="winter-filters"><legend>Hooldusrühmad</legend>${[...groups].map(([id, name]) => `<label class="winter-check"><input type="checkbox" data-wcategory value="${E(id)}"${categories.has(id) ? ' checked' : ''}> ${E(name)}</label>`).join('')}</fieldset>
         <fieldset class="winter-filters"><legend>Olekud</legend>${Object.keys(labels).map(k => `<label class="winter-check"><input type="checkbox" data-wstatus value="${k}"${statuses.has(k) ? ' checked' : ''}> ${labels[k]}</label>`).join('')}</fieldset>
         <label class="winter-search">Otsi objekti<input type="search" data-wsearch value="${E(search)}"></label><p class="winter-note" data-work-n></p>
-        <div data-work-table></div><p class="winter-note">Katvus põhineb lõigu geomeetrial ja seotud masinate GPS-il. Tehtud lävi on ${data.threshold}%. Töösignaalita masinal arvestatakse sõitu.</p>`;
+        <div data-work-table></div><p class="winter-note">Katvus ühendab objekti juurde määratud masinate jäljed. Tehtud lävi on ${data.threshold}%. Töösignaalita masinal arvestatakse sõitu.</p>`;
       const update = () => {
         statuses = new Set([...output.querySelectorAll('[data-wstatus]:checked')].map(x => x.value));
         categories = new Set([...output.querySelectorAll('[data-wcategory]:checked')].map(x => x.value));
@@ -110,7 +137,7 @@
           <details><summary>Olekuvahemikud (${t.intervalCount})</summary>${t.intervalCount > t.intervals.length ? '<p class="winter-note">Kuvatud on viimased 500 olekuvahemikku.</p>' : ''}
           <div class="winter-table"><table><thead><tr><th>Algus</th><th>Lõpp</th><th>Olek</th><th>Kestus</th></tr></thead><tbody>${t.intervals.map(i => `<tr><td data-label="Algus">${E(time(i.from))}</td><td data-label="Lõpp">${E(time(i.to))}</td><td data-label="Olek">${E(i.label)}</td><td data-label="Kestus">${E(duration(i.to-i.from))}</td></tr>`).join('')}</tbody></table></div></details>`
           : '<p class="winter-empty">Selle masina töösignaal on määramata. Anduri saad valida Navireci seadetes.</p>'}</section>`;
-      }).join('') + '<p class="winter-note">Kestus arvestatakse GPS-signaalide vahelt. Pikema katkestuse ajal on olek teadmata.</p>';
+      }).join('') + `<p class="winter-note">Kestus arvestatakse GPS-signaalide vahelt. Pikema katkestuse ajal on olek teadmata.${data.areaOnly ? ' Arvesse lähevad mõõtepunktide vahemikud, mille mõlemad otsad jäävad tööpiirkonna kaadrisse.' : ''}</p>`;
       bindMap();
     }
     async function diagnostics() {
@@ -144,6 +171,11 @@
       machines.querySelectorAll('input').forEach(c => { c.checked = b.dataset.pick === 'all'; });
       countMachines(true);
     });
+    m.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+      const offsetDays = Number(b.dataset.preset);
+      form.elements.from.value = offset(today, -offsetDays);
+      form.elements.to.value = offset(today, offsetDays === 1 ? -1 : 0);
+    });
     machines.onchange = () => countMachines(true);
     form.elements.live.onchange = syncLive;
     clear.hidden = !ctx.hasMap();
@@ -161,7 +193,7 @@
       analyzing = true; submit.disabled = true;
       output.replaceChildren();
       status.textContent = 'Loen Navireci ajalugu ja mõõdan töökatvust…';
-      const body = { piirkond: area.id, from: form.elements.from.value, to: form.elements.to.value, radius: Number(form.elements.radius.value), autod };
+      const body = { piirkond: area.id, from: form.elements.from.value, to: form.elements.to.value, radius: Number(form.elements.radius.value), areaOnly: form.elements.areaOnly.checked, autod };
       Object.assign(ctx.prefs, body);
       try {
         const result = await J('gps/analuus', body);

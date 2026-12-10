@@ -623,7 +623,7 @@
     const area = curArea();
     if (!area) { X.toast('Vali tööpiirkond'); return; }
     root.RPETOO_TOOD.open({
-      E, J, modal, area, prefs: reportPrefs, canEdit: canEdit(), hasMap: () => !!reportLayer,
+      E, J, modal, area, prefs: reportPrefs, canEdit: canEdit(), hasMap: () => !!reportLayer, notice: m => X.toast(m),
       getLive: () => S.lay.gps, clearMap: clearReport, showMap: drawReport, openSettings: () => openSettings('gps'),
       setLive: (on, ids) => {
         S.lay.gps = on; gpsFilter = on ? new Set(ids) : null;
