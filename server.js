@@ -202,7 +202,7 @@ function readBody(req, limit = MAX_BODY) {
     req.on('error', reject);
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
 function serveStatic(req, res, urlPath) {
   let p; try { p = decodeURIComponent(urlPath); } catch (e) { return send(res, 400, 'Vigane aadress', 'text/plain'); }
   if (p === '/kaart' || p === '/kaart/') { res.writeHead(302, { Location: '/kaart.html' }); return res.end(); }

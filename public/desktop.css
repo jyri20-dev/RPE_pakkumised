@@ -273,3 +273,95 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
 @media print {
   body:has(.app-header) { background: white; }
 }
+
+/* Fotod jäävad töövaate päisesse, tabelid ja päris kaart kasutavad oma pindu. */
+.offer-list .offer-cover {
+  display: grid;
+  align-content: end;
+  justify-content: start;
+  gap: 18px;
+  min-height: clamp(210px, 24vw, 292px);
+  padding: clamp(20px, 3.2vw, 44px);
+  border: 1px solid #35445c;
+  border-radius: 15px;
+  background:
+    linear-gradient(90deg, #10203cf5 0%, #14223ed9 24%, #17273c4d 62%, #101d2c08 100%),
+    url('/visual/teehooldus.webp') center 53% / cover no-repeat,
+    #14223c;
+  box-shadow: var(--window-shadow);
+}
+.offer-list .offer-cover h1 {
+  color: #fff;
+  font-size: clamp(34px, 4.7vw, 62px);
+  font-weight: 670;
+  letter-spacing: -.035em;
+}
+body:has(.app-header) .offer-cover .offer-create {
+  width: fit-content;
+  max-width: 100%;
+  gap: 8px;
+  padding: 5px;
+  border-color: #ffffff52;
+  background: #0c1932a8;
+  backdrop-filter: blur(7px);
+}
+.offer-cover #newBlank {
+  color: #fff;
+  background: #ffffff15;
+  border-color: #ffffff60;
+}
+.offer-cover #newBlank:hover { background: #ffffff28; }
+.offer-list .offer-cover :is(button, a):focus-visible { outline-color: #b7cbff; }
+
+.tw .map-cover {
+  position: relative;
+  min-height: 83px;
+  padding: 10px clamp(8px, 1.4vw, 20px);
+  margin: 8px 0;
+  border: 1px solid #3b5064;
+  border-radius: 11px;
+  background:
+    linear-gradient(90deg, #10263df5 0%, #18314bdf 24%, #142e4660 66%, #10263c42 100%),
+    url('/visual/piirkonnakaart.webp') right 48% / min(1100px, 92%) auto no-repeat,
+    #182d44;
+}
+.tw .map-cover h1, .tw .map-cover h1 span { color: #fff; }
+.tw .map-cover #t_fold .pane-icon { color: var(--accent); }
+.tw .map-cover .map-bar .ddb { border-color: var(--stroke); }
+.tw .map-cover .ddpanel { top: calc(100% + 10px); }
+
+.phead.work-cover {
+  min-height: 118px;
+  padding: 18px 22px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background:
+    linear-gradient(90deg, var(--surface) 36%, color-mix(in srgb, var(--surface) 91%, transparent) 65%, transparent 100%),
+    url('/visual/teehooldus.webp') right 58% / min(600px, 65%) auto no-repeat,
+    var(--surface);
+}
+.work-cover .tt-month { backdrop-filter: blur(6px); }
+
+@media (max-width: 800px) {
+  .tw .map-cover { padding: 9px; }
+  .phead.work-cover { min-height: 97px; padding: 12px; }
+}
+@media (max-width: 590px) {
+  .offer-list .offer-cover {
+    min-height: 215px;
+    gap: 13px;
+    background:
+      linear-gradient(180deg, #0d1d3410 0%, #0d1d3440 29%, #0d1d34e8 89%),
+      url('/visual/teehooldus.webp') 75% 55% / cover no-repeat,
+      #14223c;
+  }
+  .offer-cover .offer-create > :is(button, a) { flex: 1 1 115px; padding-inline: 9px; }
+  .offer-cover .offer-create { width: 100%; }
+  .tw .map-cover {
+    background:
+      linear-gradient(110deg, #10263df2 0%, #14304c98 70%, #10263b76 100%),
+      url('/visual/piirkonnakaart.webp') center / cover no-repeat,
+      #182d44;
+  }
+  .phead.work-cover { background-size: auto, 110% auto, auto; }
+}

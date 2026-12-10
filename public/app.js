@@ -816,7 +816,7 @@ async function workView(id) {
   };
   const older = shiftMonth(-1), newer = shiftMonth(1);
   const all = [...new Set([current, kuu, ...list.kuud])].sort().reverse();
-  app.innerHTML = `<div class="wrap"><div class="phead tt-head"><h1>Tööajad</h1>
+  app.innerHTML = `<div class="wrap"><div class="phead tt-head work-cover"><h1>Tööajad</h1>
     <div class="tt-month">
       <button type="button" id="tt_prev" aria-label="Eelmine kuu" title="${esc(kuuNimi(older))}">‹</button>
       <select id="tt_m" aria-label="Kuu">${all.map(k => `<option value="${k}"${k === kuu ? ' selected' : ''}>${esc(kuuNimi(k))}</option>`).join('')}</select>
@@ -1276,13 +1276,13 @@ async function listView() {
   const tile = (status, label, value, detail, cls = '') => `<button type="button" class="kpi ${cls}" data-kpi="${status}">
     <small>${label}</small><b>${value}</b>${detail ? `<span>${detail}</span>` : ''}</button>`;
   app.innerHTML = `<div class="wrap offer-list">
-    <div class="offer-list-head">
+    <header class="offer-list-head offer-cover">
       <h1>Pakkumised</h1>
       <div class="offer-create">
         <button type="button" id="newBlank">Loo tühi mustand</button>
         <a class="btn pri" href="#/uus">+ Uus päringust</a>
       </div>
-    </div>
+    </header>
     <div class="kpis offer-metrics" id="offer_metrics" role="group" aria-label="Pakkumiste kiirfiltrid"></div>
     <div id="offer_deadlines"></div>
     <section class="card offer-list-table" aria-labelledby="offer-list-title">

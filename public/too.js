@@ -150,7 +150,7 @@
   // ---------- kest ----------
   function drawShell() {
     X.app.innerHTML = `<div class="tw">
-      <header class="map-toolbar">
+      <header class="map-toolbar map-cover">
         <button type="button" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
         <h1>Kaart<span id="t_area"></span></h1>
         <section id="t_bar" class="map-bar" aria-label="Kaardikihid ja taust"></section>
