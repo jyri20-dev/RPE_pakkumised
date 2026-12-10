@@ -62,7 +62,7 @@
     const me = document.querySelector('.app-header .me'); if (!me || !canEdit()) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'st_b'; b.className = 'hdr-set';
     b.setAttribute('aria-haspopup', 'dialog'); b.title = 'Kaardi seaded ja haldus: tööliigid, tehnika, autod, piirkonnad';
-    b.innerHTML = '<span aria-hidden="true">⚙</span><span class="hdr-set-t">Kaardi seaded</span>';
+    b.innerHTML = '<span aria-hidden="true">⚙︎</span><span class="hdr-set-t">Kaardi seaded</span>';
     b.onclick = () => openSettings();
     me.insertBefore(b, me.firstChild);
   }
@@ -154,15 +154,16 @@
   }
 
   // ---------- kest ----------
+  const commandIcon = path => `<svg class="map-command-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   function drawShell() {
     X.app.innerHTML = `<div class="tw">
       <header class="map-toolbar map-cover">
         <div class="map-heading">
-          <button type="button" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
-          <h1>Kaart<span id="t_area"></span></h1>
+          <button type="button" class="map-control" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
+          <h1>Kaart <span id="t_area"></span></h1>
         </div>
         <div class="map-commands">
-          <button type="button" id="t_density" aria-pressed="false" title="Vähenda kaardi tööriistade, päise ja infokaartide mõõte">Kompaktne vaade</button>
+          <button type="button" class="map-control" id="t_density" aria-pressed="false" aria-label="Kompaktne vaade" title="Kompaktne vaade">${commandIcon('M2.5 4h11m-11 4h11m-11 4h11')}Kompaktne</button>
           <section id="t_bar" class="map-bar" aria-label="Kaardikihid, taust ja failid"></section>
         </div>
       </header>
@@ -226,8 +227,9 @@
       w.classList.toggle('fold', fold);
       tools.hidden = fold;
       const label = fold ? 'Näita tööriistu' : 'Peida tööriistad';
-      b.innerHTML = `<span class="pane-icon" aria-hidden="true"></span><span class="fold-label">${label}</span>`;
+      b.innerHTML = `<span class="pane-icon" aria-hidden="true"></span><span class="fold-label">${label}</span><span class="fold-label-short" aria-hidden="true">Tööriistad</span>`;
       b.setAttribute('aria-label', label);
+      b.title = label;
       b.setAttribute('aria-expanded', String(!fold));
       resizeMapLayout(w);
     };
@@ -274,8 +276,8 @@
         const options = D.taustad.filter(x => x.valmis && (g === 'voti' ? x.g === 'voti' : x.g !== 'voti'));
         return options.length ? `<h4>${g === 'voti' ? 'API võtmega' : 'Võtmeta'}</h4>${options.map(x => `<label class="ddr"><input type="radio" name="t_bg" value="${E(x.id)}"><span class="ddt">${E(x.nimi)}</span></label>`).join('')}` : '';
       }).join('');
-      const menu = (k, label, body, cls = '') => `<section class="map-layer-tools map-dd ${cls}"><h2><button type="button" id="${k}_b" class="ddb" aria-controls="${k}_p" aria-expanded="false" aria-haspopup="true">${label}</button></h2><div id="${k}_p" class="ddpanel" hidden>${body}</div></section>`;
-      host.innerHTML = menu('dd', 'Kaardikihid <span class="ddn" id="dd_n"></span>', `
+      const menu = (k, label, shortLabel, icon, body, detail = '') => `<section class="map-layer-tools map-dd"><h2><button type="button" id="${k}_b" class="ddb map-control" aria-label="${label}" aria-controls="${k}_p" aria-expanded="false" ${detail ? `aria-describedby="${detail}"` : ''}>${commandIcon(icon)}<span class="map-label">${label}</span><span class="map-label-short" aria-hidden="true">${shortLabel}</span>${detail ? `<span class="ddn" id="${detail}"></span>` : ''}</button></h2><div id="${k}_p" class="ddpanel" hidden>${body}</div></section>`;
+      host.innerHTML = menu('dd', 'Kaardikihid', 'Kihid', 'm1.5 5.5 6.5-3 6.5 3-6.5 3zm0 3 6.5 3 6.5-3m-13 3 6.5 3 6.5-3', `
           <div class="map-layer-list">${LAYERS.filter(l => (l.k !== 'margid' || signsOn()) && (l.k !== 'gps' || canEdit() || (D.roll && D.roll.kaik))).map(l => `<label class="ddr">
             <input type="checkbox" data-ly="${l.k}"><span class="map-layer-symbol">${layerSymbol(l)}</span>
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
@@ -285,10 +287,9 @@
             <button type="button" id="dd_off">Peida kõik</button>
             <button type="button" id="dd_leg" aria-controls="t_leg" aria-expanded="false">Legend</button>
             <button type="button" id="dd_ref">Värskenda kihte</button>
-          </div>`)
-        + menu('bg', 'Taustakaart <span class="ddn" id="bg_n"></span>', `<div class="map-layer-list" id="t_bg">${bgOpts}</div>`)
-        + menu('ax', 'Import ja eksport', '', 'ax')
-       ;
+          </div>`, 'dd_n')
+        + menu('bg', 'Taustakaart', 'Taust', 'M1.5 4.5 6 2.5l4 2 4.5-2v9L10 13.5l-4-2-4.5 2zm4.5-2v9m4-7v9', `<div class="map-layer-list" id="t_bg">${bgOpts}</div>`, 'bg_n')
+        + menu('ax', 'Import ja eksport', 'Failid', 'M5 2.5v10m-3-3 3 3 3-3m3 4v-10m-3 3 3-3 3 3', '');
       el('t_bg').onchange = e => { if (e.target.name === 't_bg') switchBase(e.target.value); };
       const MENUS = ['dd', 'bg', 'ax'];
       const shut = (except) => { for (const k of MENUS) { const p = el(k + '_p'); if (k !== except && p && !p.hidden) { p.hidden = true; el(k + '_b').setAttribute('aria-expanded', 'false'); } } };
@@ -326,7 +327,10 @@
     }
     const n = Object.values(S.lay).filter(Boolean).length;
     el('dd_n').textContent = n === 1 ? '1 kiht' : n + ' kihti';
-    { const ct = curTaust(); host.querySelectorAll('input[name=t_bg]').forEach(r => { r.checked = r.value === ct.id; }); if (el('bg_n')) el('bg_n').textContent = ct.nimi.replace(/\s*\(.*\)\s*$/, ''); }
+    const ct = curTaust();
+    host.querySelectorAll('input[name=t_bg]').forEach(r => { r.checked = r.value === ct.id; });
+    el('bg_n').textContent = ct.nimi.replace(/\s*\(.*\)\s*$/, '');
+    el('bg_b').title = ct.nimi;
     host.querySelectorAll('[data-ly]').forEach(c => {
       c.checked = S.lay[c.dataset.ly];
       c.closest('label').querySelector('.ddc').textContent = cnt(c.dataset.ly);
@@ -574,7 +578,7 @@
     const doneN = lsl.filter(l => l.staatus === 'tehtud').length, donePct = lsl.length ? Math.round(doneN * 100 / lsl.length) : 0;
     const workOpen = !el('t_work') || el('t_work').open || S.mode !== 'vaata' || S.edit;
     const active = document.activeElement, focusId = active.closest('#t_area_fields, #t_work_area') && active.id;
-    el('t_area').textContent = a ? ' · ' + a.nimi : '';
+    el('t_area').textContent = a ? a.nimi : '';
     el('t_area').title = el('t_area_current').textContent = a ? a.nimi : '';
     const areas = D.piirkonnad.length
       ? `<label class="area-picker" for="t_area_pick">Aktiivne piirkond<select id="t_area_pick">${D.piirkonnad.map(p => `<option value="${E(p.id)}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('')}</select></label>`

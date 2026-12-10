@@ -124,7 +124,8 @@
       box.replaceChildren();
       api.place && api.place(); return;
     }
-    const sel = picks(a, cams), folded = ls.get(FOLD) === '1', marks = ls.get(MARKS) !== '0';
+    const sel = picks(a, cams), foldPreference = ls.get(FOLD), marks = ls.get(MARKS) !== '0';
+    const folded = foldPreference === null ? matchMedia('(max-width: 800px)').matches : foldPreference === '1';
     box.hidden = false; box.className = folded ? 'fold' : '';
     box.innerHTML = `<div class="cm-h"><b>📷 Kaamerad <small style="font-weight:400;color:var(--mut)">${sel.length}/${cams.length}</small></b>${cams.length > 3 ? `<button type="button" id="cm_pick" aria-expanded="${picking}">Vali</button>` : ''}<button type="button" id="cm_mk" aria-pressed="${marks}" title="Näita või peida kaamerate märgid kaardil">${marks ? 'Märgid ✓' : 'Märgid'}</button><button type="button" id="cm_fold" aria-expanded="${!folded}" aria-label="Peida või näita kaameraid">${folded ? '▸' : '▾'}</button></div>
 <div class="cm-g">${sel.map(c => `<button type="button" class="cm-t" data-cam="${E(c.id)}" title="${E(c.nimi)} – ava suurelt"><span class="im">${c.pilt ? `<img alt="" src="${imgUrl(c, true)}" data-id="${E(c.id)}">` : 'pilti pole'}</span><span class="nm">${E(c.nimi)}</span><span class="st" data-st="${E(c.id)}"></span></button>`).join('')}</div>
@@ -132,7 +133,7 @@ ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">$
     box.querySelectorAll('.cm-t').forEach(b => { b.onclick = () => openModal(cams.find(c => c.id === b.dataset.cam), cams.filter(c => c.pilt)); });
     box.querySelectorAll('.cm-t img').forEach(i => { i.onerror = () => { i.parentNode.textContent = 'pilt puudub'; }; });
     const q = id => document.getElementById(id);
-    if (q('cm_fold')) q('cm_fold').onclick = () => { ls.set(FOLD, ls.get(FOLD) === '1' ? '0' : '1'); render(); };
+    if (q('cm_fold')) q('cm_fold').onclick = () => { ls.set(FOLD, folded ? '0' : '1'); render(); q('cm_fold')?.focus(); };
     if (q('cm_mk')) q('cm_mk').onclick = () => { ls.set(MARKS, ls.get(MARKS) === '0' ? '1' : '0'); render(); };
     if (q('cm_pick')) q('cm_pick').onclick = () => { picking = !picking; render(); };
     box.querySelectorAll('[data-pk]').forEach(cb => cb.onchange = () => {
