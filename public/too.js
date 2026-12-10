@@ -69,6 +69,7 @@
   function unmountHeaderBtn() { const b = document.getElementById('st_b'); if (b) b.remove(); }
   function destroy() {
     viewGeneration++; unmountHeaderBtn();
+    root.RPETOO_PHONE_GPS?.destroy();
     stopDensity?.();
     stopDensity = null;
     clearInterval(weatherTimer);
@@ -178,7 +179,12 @@
         <div id="tmap" role="region" aria-label="Piirkonna kaart"></div>
         <div id="t_wx"></div><section id="t_cam" aria-label="Kaamerad" hidden></section><section id="t_my" aria-label="Minu lõigud" hidden></section><section id="t_pl" role="status" hidden></section><section id="t_leg" aria-labelledby="t_leg_title" hidden></section><div id="t_cand"></div>
       </div>
-      <footer class="map-status"><p id="t_tot" role="status"></p></footer>
+      <footer class="map-status">
+        <p id="t_tot" role="status"></p>
+        <div id="t_phone_share" class="map-phone-share" hidden>
+          <span role="status"></span><button type="button" aria-haspopup="dialog">Jaga GPS-i</button>
+        </div>
+      </footer>
     </div>`;
     const areas = el('tside');
     let collapsed = false;
@@ -187,7 +193,7 @@
     areas.ontoggle = () => {
       try { localStorage.setItem('rpe_kaart_piirkonnad_peidus', areas.open ? '0' : '1'); } catch (e) { /* Privaatrežiim. */ }
     };
-    side(); bar(); densityInit(); foldInit(); weather();
+    side(); bar(); densityInit(); foldInit(); weather(); phoneGpsMount();
     weatherTimer = setInterval(() => { if (!document.hidden) weather(true); }, 5 * 60e3);
   }
   function resizeMapLayout(w) {
@@ -245,7 +251,7 @@
   const LAYERS = [
     { k: 'tood', t: 'Tööjaotus', c: '#16a34a', ic: 'line' },
     { k: 'margid', t: 'Liiklusmärgid', c: '#d52b1e', mk: 'sg', mark: '' },
-    { k: 'gps', t: 'Autod reaalajas (Navirec)', c: '#0284c7', mk: 'gp', mark: '▲' },
+    { k: 'gps', t: 'Autod reaalajas (GPS)', c: '#0284c7', mk: 'gp', mark: '▲' },
     { k: 'sõidu', t: 'Sõiduteed', c: '#335b91', ic: 'line' },
     { k: 'kõnni', t: 'Kõnni- ja kergliiklusteed', c: '#ac426d', ic: 'dash' },
     { k: 'pk_linn', t: 'Linna parklad', c: '#286e98', ic: 'fill' },
@@ -278,7 +284,7 @@
       }).join('');
       const menu = (k, label, shortLabel, icon, body, detail = '') => `<section class="map-layer-tools map-dd"><h2><button type="button" id="${k}_b" class="ddb map-control" aria-label="${label}" aria-controls="${k}_p" aria-expanded="false" ${detail ? `aria-describedby="${detail}"` : ''}>${commandIcon(icon)}<span class="map-label">${label}</span><span class="map-label-short" aria-hidden="true">${shortLabel}</span>${detail ? `<span class="ddn" id="${detail}"></span>` : ''}</button></h2><div id="${k}_p" class="ddpanel" hidden>${body}</div></section>`;
       host.innerHTML = menu('dd', 'Kaardikihid', 'Kihid', 'm1.5 5.5 6.5-3 6.5 3-6.5 3zm0 3 6.5 3 6.5-3m-13 3 6.5 3 6.5-3', `
-          <div class="map-layer-list">${LAYERS.filter(l => (l.k !== 'margid' || signsOn()) && (l.k !== 'gps' || canEdit() || (D.roll && D.roll.kaik))).map(l => `<label class="ddr">
+          <div class="map-layer-list">${LAYERS.filter(l => l.k !== 'margid' || signsOn()).map(l => `<label class="ddr">
             <input type="checkbox" data-ly="${l.k}"><span class="map-layer-symbol">${layerSymbol(l)}</span>
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
           </label>`).join('')}</div>
@@ -523,9 +529,19 @@
     t.innerHTML = placed.length ? `<span class="pg" title="Tehtud kilomeetrid kaardile märgitud lõikudest"><span class="pg_bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span><b>${pct} %</b></span> <span class="pg_t" title="Tehtud / kokku: ${fmtM(dm)} / ${fmtM(m)}, ${dl.length} / ${placed.length} lõiku">${(dm / 1000).toFixed(1).replace('.', ',')} / ${(m / 1000).toFixed(1).replace('.', ',')} km</span> <button type="button" class="pg_f${S.ootel ? ' on' : ''}" data-pg>${S.ootel ? 'Näita kõiki' : 'Ainult ootel'}</button>` : `Kaardil lõike veel pole${base().length ? ` (${base().length} nimekirjas)` : ''}`;
     const f = t.querySelector('[data-pg]'); if (f) f.onclick = () => { S.ootel = !S.ootel; refreshMap(); side(); };
   }
-  // Autod reaalajas (Navirec): kiht lülitatakse nagu teised kihid; too-gps.js joonistab ja värskendab ise
-  const gpsApi = () => ({ map: () => map, J, E, toast: m => X.toast(m), carColor: id => (carOf(id) || {}).varv || '', reload, off: () => { S.lay.gps = false; bar(); applyLayers(); } });
+  // Autod reaalajas: Navirec ja juhi telefon kasutavad sama kaardikihti.
+  const gpsApi = () => ({ map: () => map, J, E, trail: D.roll.kaik, carColor: id => (carOf(id) || {}).varv || '', reload });
   function gpsSync() { if (root.RPETOO_GPS && map) root.RPETOO_GPS.sync(gpsApi(), !!S.lay.gps); }
+  function phoneGpsMount() {
+    root.RPETOO_PHONE_GPS?.mount({
+      host: el('t_phone_share'), cars: D.gpsAutod || [], api: X.api, E, modal,
+      onShare: () => {
+        S.lay.gps = true;
+        bar();
+        gpsSync();
+      }
+    });
+  }
   const kamApi = () => ({ map: () => map, area: curArea, J, E, canEdit, toast: m => X.toast(m), place: () => placeLegend() });
   const wxFormat = new Intl.NumberFormat('et-EE', { maximumFractionDigits: 2 });
   function wxMetric(label, value, unit, strong = false) {
@@ -780,7 +796,7 @@
   async function reload() {
     const generation = viewGeneration, data = await J('andmed');
     if (!map || generation !== viewGeneration) return;
-    D = data; refreshMap(); drawSigns(); side();
+    D = data; refreshMap(); drawSigns(); side(); phoneGpsMount();
   }
 
   // ---------- kaart ----------

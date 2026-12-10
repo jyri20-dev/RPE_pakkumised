@@ -182,6 +182,7 @@ const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, sm
 const { makeToo } = require('./lib/too');
 const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON });
 const gps = require('./lib/navirec').makeNavirec({ dataDir: DATA_DIR, readJSON, writeJSON, too });
+const phoneGps = require('./lib/phone-gps').makePhoneGps({ too, users });
 const kam = require('./lib/kaamerad').makeKaamerad({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, appUrl,
   areas: () => too.load().piirkonnad || [],
   aiCfg: () => { const st = readJSON(SETTINGS_FILE, {}); return st.ai_key && st.ai_on ? { key: st.ai_key, model: st.ai_model } : null; } });
@@ -266,7 +267,7 @@ async function api(req, res, parts) {
     setCookie(l.tok, l.maxAge);
     return send(res, 200, { kasutaja: users.pub(l.user) });
   }
-  if (parts[0] === 'logout' && method === 'POST') { const lu = users.session(tok); if (lu) audit(lu, ip, 'Väljalogimine'); users.logout(tok); setCookie('', 0); return send(res, 200, { ok: true }); }
+  if (parts[0] === 'logout' && method === 'POST') { const lu = users.session(tok); if (lu) audit(lu, ip, 'Väljalogimine'); phoneGps.logout(tok); users.logout(tok); setCookie('', 0); return send(res, 200, { ok: true }); }
   if (parts[0] === 'unustasin' && method === 'POST') {
     const b = await readBody(req, SMALL); const key = 'r:' + ip;
     if (limited(key)) return send(res, 429, { error: 'Liiga palju päringuid – oota 5 minutit.' });
@@ -312,18 +313,22 @@ async function api(req, res, parts) {
   if (P0 === 'logi' && !can('logi')) return noRight();
   if (P0 === 'too') {
     try {
+      const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
+      if (parts[1] === 'telefoni-gps') return await phoneGps.route({ req, res, parts: parts.slice(2), method, me, token: tok, send, readBody });
       if (parts[1] === 'gps') {
-        const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
+        if (parts[2] === 'asukohad' && parts.length === 3 && method === 'GET') {
+          if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
+          const data = too.load(), all = rg.muuda || rg.kaik;
+          return send(res, 200, { autod: [...(all ? gps.locations(data) : []), ...phoneGps.positions(data, me, all)] });
+        }
         if (!rg.muuda && !rg.kaik) return noRight();
         return await gps.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: rg });
       }
       if (parts[1] === 'kaamerad') {
-        const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
         if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
         return await kam.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: rg });
       }
-      return await too.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, users: () => users.list(),
-        rights: { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') } });
+      return await too.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, users: () => users.list(), rights: rg });
     } catch (e) {
       if (e.code === 502) return send(res, 502, { error: e.message });
       throw e;

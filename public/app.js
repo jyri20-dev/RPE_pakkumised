@@ -646,6 +646,10 @@ function sgToOffer() {
 
 // ---------- sisselogimine, esimene admin, parooli taastamine ----------
 function authShell(inner) {
+  if (document.body.classList.contains('too-top')) {
+    RPETOO.destroy();
+    document.body.classList.remove('too-top');
+  }
   $('nav').hidden = true; document.querySelector('nav.me').hidden = true; document.body.classList.add('auth'); if ($('sub')) $('sub').hidden = true;
   document.title = 'RPE Haldus';
   app.innerHTML = `<div class="card login"><div class="login-brand"><picture><source srcset="logo-hele.png" media="(prefers-color-scheme: dark)"><img class="login-logo" src="logo.png" alt="RPE"></picture><span>Haldus</span></div>${inner}</div>

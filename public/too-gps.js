@@ -1,4 +1,4 @@
-// Kaardi kiht „Autod reaalajas (Navirec)“: autod liiguvad kaardil, tänane jälg joonena, klõps → kiirus ja viimane signaal.
+// Kaardikiht „Autod reaalajas (GPS)“ näitab Navireci või juhi telefoni asukohta. Päeva jälg tuleb Navirecist.
 // too.js kutsub: RPETOO_GPS.sync(api, sees) kihi lülitamisel/kaardi vahetumisel, RPETOO_GPS.destroy() vaatest lahkudes, RPETOO_GPS.count() kihtide loendi jaoks.
 (function () {
   'use strict';
@@ -14,7 +14,6 @@
 .gp-pop small{color:#5b6673}
 .mk.gp{background:#0284c7}`;
   let api = null, mapRef = null, layer = null, trails = null, timer = 0, trailT = 0, gen = 0, cars = [], first = true;
-  const ls = { warned: false };
 
   function css() { if (document.getElementById('gp-css')) return; const s = document.createElement('style'); s.id = 'gp-css'; s.textContent = CSS; document.head.appendChild(s); }
   const hm = ms => { const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getHours())}:${z(d.getMinutes())}`; };
@@ -26,35 +25,42 @@
     layer.clearLayers();
     for (const c of cars) {
       const l = c.asukoht; if (!l) continue;
-      const old = Date.now() - l.ms > 10 * 60e3, moving = l.speed >= 3 && !old, col = color(c), E = api.E;
+      const phone = c.allikas === 'telefon', age = Date.now() - l.ms;
+      if (phone && age >= 60_000) continue;
+      const old = age > 10 * 60e3, moving = l.speed >= 3 && !old, col = color(c), E = api.E;
       const icon = L.divIcon({ className: 'gp-mk' + (old ? ' old' : ''), iconSize: [34, 34], iconAnchor: [17, 17],
         html: `<div class="gp-b" style="--c:${E(col)}">${moving ? `<div class="gp-ar" style="transform:rotate(${Math.round(l.heading || 0)}deg)"></div>` : '<div class="gp-dot"></div>'}<span class="gp-nm">${E(c.auto)}${moving ? ' · ' + Math.round(l.speed) + ' km/h' : ''}</span></div>` });
+      const detail = phone
+        ? `Juhi telefon · ${E(c.juht)}${Number.isFinite(l.accuracy) ? `<br><small>Täpsus ±${l.accuracy} m</small>` : ''}`
+        : moving ? Math.round(l.speed) + ' km/h' : l.activity === 'driving' ? 'sõidab' : 'seisab';
       L.marker([l.lat, l.lon], { icon, pane: 'map-points', zIndexOffset: 800, title: c.auto + (c.reg ? ' ' + c.reg : '') })
-        .bindPopup(`<div class="gp-pop"><b>${E(c.auto)}</b>${c.reg ? `<small>${E(c.reg)}</small><br>` : ''}${moving ? Math.round(l.speed) + ' km/h' : l.activity === 'driving' ? 'sõidab' : 'seisab'}<br><small>Viimane signaal ${hm(l.ms)} (${ago(l.ms)})</small></div>`)
+        .bindPopup(`<div class="gp-pop"><b>${E(c.auto)}</b>${c.reg ? `<small>${E(c.reg)}</small><br>` : ''}${detail}<br><small>Viimane signaal ${hm(l.ms)} (${ago(l.ms)})</small></div>`)
         .addTo(layer);
     }
   }
   async function pullTrails() {
-    if (!trails || !api) return;
+    if (!trails || !api?.trail) return;
+    const current = trails;
     try {
-      const j = await api.J('gps/jalg'); trails.clearLayers();
+      const j = await api.J('gps/jalg');
+      if (trails !== current) return;
+      trails.clearLayers();
       for (const [id, pts] of Object.entries(j.jäljed || {})) { if (pts.length < 2) continue; const col = api.carColor ? api.carColor(id) || '#0284c7' : '#0284c7'; L.polyline(pts, { pane: 'map-areas', color: col, weight: 3.5, opacity: .6, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(trails); }
     } catch (e) { /* jälg pole oluline */ }
   }
   async function pull(my) {
     try {
-      const j = await api.J('gps'); if (my !== gen) return;
-      if (!j.on) { if (!ls.warned) { ls.warned = true; api.toast('GPS pole sisse lülitatud. Lülita see: ⚙ Kaardi seaded → GPS (Navirec).'); } api.off(); return; }
+      const j = await api.J('gps/asukohad'); if (my !== gen) return;
       cars = j.autod || []; draw();
       if (first && cars.length && mapRef) { first = false; const b = L.latLngBounds(cars.map(c => [c.asukoht.lat, c.asukoht.lon])); if (!mapRef.getBounds().intersects(b)) mapRef.fitBounds(b.pad(0.4), { maxZoom: 15 }); }
-    } catch (e) { /* proovime uuesti */ }
+    } catch (e) { if (my === gen && cars.some(car => car.allikas === 'telefon' && Date.now() - car.asukoht.ms >= 60_000)) draw(); }
   }
   function stop() { gen++; if (timer) clearInterval(timer); if (trailT) clearInterval(trailT); timer = trailT = 0; if (layer && mapRef) { try { mapRef.removeLayer(layer); mapRef.removeLayer(trails); } catch (e) { /* kaart kadunud */ } } layer = trails = null; cars = []; }
   function sync(a, on) {
     api = a; css(); const m = a.map();
     if (!on || !m) { if (layer) stop(); mapRef = m; first = true; return; }
     if (layer && mapRef === m) return;
-    stop(); mapRef = m; first = true; ls.warned = false;
+    stop(); mapRef = m; first = true;
     trails = L.layerGroup().addTo(m); layer = L.layerGroup().addTo(m);
     const my = ++gen; pull(my); pullTrails();
     timer = setInterval(() => { if (!document.hidden) pull(my); }, 5000); trailT = setInterval(() => { if (!document.hidden) pullTrails(); }, 30000);

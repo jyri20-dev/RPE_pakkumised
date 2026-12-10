@@ -176,6 +176,12 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
   border-radius: 0 0 10px 10px;
 }
 .tw #t_tot { margin: 0; min-width: 0; }
+.tw .map-status:has(.map-phone-share:not([hidden])) { justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+.map-phone-share:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-left: auto; }
+.map-phone-share span { font-size: 13px; color: var(--subtle); }
+@media (max-width: 800px) {
+  .tw .map-phone-share button { min-height: 44px; }
+}
 .tw #t_tot .pg_bar i { background: var(--accent); }
 .tw .map-work {
   background: var(--surface);
