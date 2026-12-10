@@ -414,7 +414,7 @@
   function humanErr(raw) {
     const s = String(raw || '');
     if (!s) return '';
-    if (/aegus/i.test(s) && /Vastus/.test(s)) return 'Server ei vastanud 10 sekundi jooksul.';
+    if (/vastus aegus/i.test(s)) return 'Server ei vastanud enne päringu ajalõppu.';
     if (/ENOTFOUND|EAI_AGAIN/.test(s)) return 'Serveri nime ei leitud. Kontrolli, kas serveril (NAS-il) on internetiühendus.';
     if (/ECONNREFUSED/.test(s)) return 'Server keeldus ühendusest.';
     if (/ECONNRESET|UND_ERR_SOCKET|socket hang up/i.test(s)) return 'Ühendus katkes poole pealt.';
@@ -443,17 +443,17 @@
         const rows = r.read || [];
         const ov = rows.filter(x => /^OpenStreetMap/.test(x.nimi)), okOv = ov.filter(x => x.ok).length;
         const etakOk = rows.some(x => /ETAK/.test(x.nimi) && x.ok);
-        // kui vähemalt üks OpenStreetMapi server vastab, on teiste mittevastamine ainult hoiatus
-        const lv = x => x.ok ? 'ok' : (/^OpenStreetMap/.test(x.nimi) && okOv ? 'warn' : 'bad');
+        const searchRows = rows.filter(x => /kohaotsing/.test(x.nimi)), searchOk = searchRows.some(x => x.ok);
+        const lv = x => x.ok ? 'ok' : ((/^OpenStreetMap/.test(x.nimi) && okOv) || (/kohaotsing/.test(x.nimi) && searchOk) ? 'warn' : 'bad');
         const bad = rows.filter(x => lv(x) === 'bad'), warn = rows.filter(x => lv(x) === 'warn'), okN = rows.filter(x => x.ok).length;
         const when = new Date(), t = `${z2(when.getHours())}:${z2(when.getMinutes())}:${z2(when.getSeconds())}`;
         if (!rows.length) sum.innerHTML = sumHtml('warn', '!', 'Teenuseid ei leitud', 'Server ei andnud kontrollitavate teenuste nimekirja.', false);
         else if (bad.length) sum.innerHTML = sumHtml('bad', '✕', bad.length === 1 ? 'Üks teenus ei vasta' : `${bad.length} teenust ei vasta`, `${okN} / ${rows.length} teenust töötab. Kontrollitud kell ${t}.`, false);
-        else if (warn.length) sum.innerHTML = sumHtml('warn', '!', 'Kaart töötab, varuserver ei vasta', `${okN} / ${rows.length} teenust vastab. Kontrollitud kell ${t}.`, false);
+        else if (warn.length) sum.innerHTML = sumHtml('warn', '!', 'Mõni teenus vastas varuallika kaudu', `${okN} / ${rows.length} teenust vastab. Kontrollitud kell ${t}.`, false);
         else sum.innerHTML = sumHtml('ok', '✓', 'Kõik teenused töötavad', `${okN} / ${rows.length} teenust vastab. Kontrollitud kell ${t}.`, false);
         let n = '';
         if (etakOk && ov.length && !okOv) n = 'Teed tulevad Maa- ja Ruumiameti ETAK-ist ja töötavad. OpenStreetMap (kõnniteed, parklad, peatused) ei vasta praegu, proovi neid mõne minuti pärast uuesti.';
-        else if (ov.length > 1 && okOv) n = `Kaardiandmed töötavad: ${okOv} / ${ov.length} OpenStreetMapi serverist vastab. Rakendus kasutab töötavat serverit automaatselt, midagi pole vaja teha.`;
+        else if (ov.length > 1 && okOv) n = `${okOv} / ${ov.length} OpenStreetMapi serverist vastas väikese ala proovipäringule. Piirkonna andmete laadimine võib võtta kauem.`;
         else if (ov.length > 1) n = 'Ükski OpenStreetMapi andmeserver ei vasta. Proovi mõne minuti pärast uuesti.';
         note.innerHTML = n ? `<p class="stg-kk-note" role="${okOv || etakOk ? 'status' : 'alert'}">${E(n)}</p>` : '';
         const word = { ok: 'Korras', warn: 'Varu ei vasta', bad: 'Viga' }, mark = { ok: '✓', warn: '!', bad: '✕' };
@@ -466,7 +466,7 @@
 
       async function check() {
         const my = ++run;
-        sum.innerHTML = sumHtml('load', '<span class="stg-kk-spin" aria-hidden="true"></span>', 'Kontrollin kaarditeenuseid…', 'See võtab kuni 10 sekundit.', true);
+        sum.innerHTML = sumHtml('load', '<span class="stg-kk-spin" aria-hidden="true"></span>', 'Kontrollin kaarditeenuseid…', 'Teenused vastavad eri kiirusega.', true);
         note.innerHTML = ''; list.innerHTML = '';
         const area = ctx.S && ctx.S.piirkond;
         try {

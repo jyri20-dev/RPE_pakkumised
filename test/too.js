@@ -7,9 +7,11 @@ const { startApp, t, done } = require('./_w4abi');
 
 (async () => {
   let hits = 0, providerState = 'normal', busyLeft = 0, etakState = 'ok', margiHits = 0, margiDown = false;
+  const overpassQueries = [];
   const way = (id, name, h, pts) => ({ type: 'way', id, tags: Object.assign({ highway: h }, name ? { name } : {}), geometry: pts.map(([lat, lon]) => ({ lat, lon })) });
   const fake = http.createServer((req, res) => {
     let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
+      if (req.url.startsWith('/overpass')) overpassQueries.push(new URLSearchParams(b).get('data'));
       if (req.url.startsWith('/overpass') && busyLeft > 0) { busyLeft--; res.statusCode = 429; res.setHeader('Retry-After', '1'); return res.end('Too many requests'); }
       if (req.url.startsWith('/overpass') && providerState === 'tilefail' && decodeURIComponent(b).includes('(59.325,')) { res.statusCode = 503; return res.end('{}'); }
       if (req.url.startsWith('/overpass') && providerState !== 'normal' && providerState !== 'tilefail') {
@@ -35,12 +37,19 @@ const { startApp, t, done } = require('./_w4abi');
           { type: 'Feature', id: 'e_501_tee_j.901', geometry: { type: 'LineString', coordinates: [[24.4150, 59.3045], [24.4200, 59.3050]] }, properties: { fid: 901, tyyp: 20, tyyp_tekst: 'Tugimaantee', tahtsus: 10, nimetus: 'Võlts maantee', ads_nimetus: 'Võlts maantee' } },
           { type: 'Feature', id: 'e_501_tee_j.902', geometry: { type: 'MultiLineString', coordinates: [[[24.4120, 59.3030], [24.4130, 59.3035]], [[24.4130, 59.3035], [24.4140, 59.3036]]] }, properties: { fid: 902, tyyp: 80, tyyp_tekst: 'Kergliiklustee', tahtsus: 30, nimetus: '' } }] }));
       }
-      if (req.url.startsWith('/nominatim')) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify([{ display_name: 'Keila, Harju maakond, Eesti', boundingbox: ['59.29', '59.32', '24.38', '24.46'] }])); }
+      if (req.url.startsWith('/nominatim')) {
+        if (new URL(req.url, 'http://localhost').searchParams.get('q') === 'Viimsi vald') { res.statusCode = 503; return res.end('{}'); }
+        res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify([{ display_name: 'Keila, Harju maakond, Eesti', boundingbox: ['59.29', '59.32', '24.38', '24.46'] }]));
+      }
+      if (req.url.startsWith('/inads')) {
+        res.setHeader('Content-Type', 'application/json');
+        return res.end(JSON.stringify({ addresses: [{ omavalitsus: 'Viimsi vald', ipikkaadress: 'Viimsi vald, Harju maakond', g_boundingbox: '59.46265,24.45586 59.46265,25.14637 59.77695,25.14637 59.77695,24.45586' }] }));
+      }
       res.statusCode = 404; res.end();
     });
   });
   await new Promise(r => fake.listen(0, '127.0.0.1', r)); const fp = fake.address().port;
-  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_OV_RETRY_MS: '20', RPE_ETAK: '0', RPE_MARGID_URL: `http://127.0.0.1:${fp}/margipilt/%s` } });
+  const app = await startApp({ env: { RPE_OVERPASS_URL: `http://127.0.0.1:${fp}/overpass`, RPE_NOMINATIM_URL: `http://127.0.0.1:${fp}/nominatim`, RPE_INADS_URL: `http://127.0.0.1:${fp}/inads`, RPE_OV_RETRY_MS: '20', RPE_ETAK: '0', RPE_MARGID_URL: `http://127.0.0.1:${fp}/margipilt/%s` } });
   const as = (ck) => (p, m = 'GET', b) => app.call('too/' + p, m, b, ck);
   const P = as(app.cookie);
   const mkUser = async (nimi, email, oigused) => { const u = await app.call('kasutajad', 'POST', { nimi, email, password: 'parool12345', roll: 'kasutaja', oigused }); assert.strictEqual(u.status, 201, JSON.stringify(u.data)); return { id: u.data.kasutaja.id, call: as(await app.login(email, 'parool12345')) }; };
@@ -69,6 +78,37 @@ const { startApp, t, done } = require('./_w4abi');
     const r = (await P('piirkond', 'POST', { id: area.id, nimi: 'Keila linn' })).data.piirkond; assert.strictEqual(r.nimi, 'Keila linn'); assert.deepStrictEqual(r.bbox, area.bbox);
     const u = (await P('piirkond', 'POST', { id: area.id, nimi: 'Keila', bbox: [59.29, 24.38, 59.32, 24.46] })).data.piirkond; assert.strictEqual(u.nimi, 'Keila');
     area = u;
+  });
+  await t('Viimsi vald avaneb suure alana ning teed ja kihid laaditakse nähtava kaadri ruutudest', async () => {
+    const found = await P('otsi?q=Viimsi%20vald');
+    assert.strictEqual(found.status, 200);
+    const hit = found.data.tulemused[0];
+    assert.strictEqual(hit.nimi, 'Viimsi vald');
+    assert.strictEqual(hit.liik, 'Vald');
+    assert.deepStrictEqual(hit.bbox, [59.46265, 24.45586, 59.77695, 25.14637]);
+    const saved = (await P('piirkond', 'POST', hit)).data.piirkond;
+    const load = (kind, view) => P(kind + '?piirkond=' + saved.id + '&vaade=' + view.join(','));
+    const before = overpassQueries.length;
+    assert.strictEqual((await load('teed', hit.bbox)).data.vaade, 'zoom');
+    assert.strictEqual((await load('kihid', [59.3, 24.8, 59.31, 24.84])).data.vaade, 'outside');
+    assert.strictEqual(overpassQueries.length, before, 'väljas või liiga kaugel oleva alaga võrku ei minda');
+    const mainland = [59.495, 24.825, 59.512, 24.868];
+    const road = await load('teed', mainland);
+    assert.strictEqual(road.status, 200);
+    assert.ok(road.data.teed.length > 0);
+    const layers = await load('kihid', mainland);
+    assert.strictEqual(layers.status, 200);
+    assert.ok(layers.data.items.length > 0);
+    const used = overpassQueries.slice(before);
+    assert.ok(used.length <= 8 && used.every(q => q.includes('59.49265') && q.includes('24.81586')));
+    const cached = await load('teed', [59.496, 24.826, 59.511, 24.866]);
+    assert.strictEqual(cached.status, 200);
+    assert.strictEqual(overpassQueries.length, before + used.length, 'sama ruudustik tuleb vahemälust');
+    const nearby = await load('teed', [59.497, 24.849, 59.515, 24.889]);
+    assert.strictEqual(nearby.status, 200);
+    assert.strictEqual(overpassQueries.length, before + used.length + 1, 'nihkest laetakse ainult uus ruut');
+    assert.deepStrictEqual((await P('andmed')).data.piirkonnad.find(p => p.id === saved.id).bbox, hit.bbox);
+    await P('piirkond/' + saved.id, 'DELETE');
   });
   await t('autod: mark, number, värv, juhi konto; vigane värv asendub paletiga', async () => {
     car1 = (await P('auto', 'POST', { nimi: 'Džiip', mark: 'Suzuki', number: '123 abc', liik: 'maastur', varv: '#16A34A' })).data.auto;

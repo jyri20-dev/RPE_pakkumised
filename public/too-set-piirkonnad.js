@@ -85,7 +85,7 @@ button.stg-ar-del:hover{background:var(--red);filter:brightness(.92)}
         <h3 id="ar_h">Lisa piirkond</h3>
         <p class="stg-note">Otsi linn, vald või alevik, vali sobiv tulemus ja lisa see tööpiirkonnaks.</p>
         <form class="stg-ar-form" id="ar_sf" autocomplete="off">
-          <label class="stg-field"><span>Koha otsing</span><input id="ar_q" type="search" maxlength="100" placeholder="nt Keila, Viimsi vald, Paldiski" value="${E(ST.q)}"></label>
+          <label class="stg-field"><span>Koha otsing</span><input id="ar_q" type="search" required minlength="2" maxlength="100" placeholder="nt Keila, Viimsi vald, Paldiski" value="${E(ST.q)}"></label>
           <button type="submit" class="pri" id="ar_sb">Otsi</button>
         </form>
         <div class="stg-ar-res" id="ar_res" role="status" aria-live="polite"></div>

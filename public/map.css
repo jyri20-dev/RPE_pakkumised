@@ -137,7 +137,7 @@
   pointer-events:none;
   transform-origin:center;
 }
-#t_leg,#t_wx,#t_err,#t_cand .cd{
+#t_leg,#t_wx,#t_cand .cd{
   background:var(--card);
   border:1px solid var(--line);
   border-radius:10px;
@@ -159,12 +159,15 @@
 #t_wx .wx b{font-size:13px;color:var(--head)}
 #t_wx .wxf{margin-top:3px;text-align:right}
 #t_wx .wxf button{background:none;border:0;padding:1px 3px;min-height:25px;font-size:12px;text-decoration:underline}
-#t_cand,#t_err{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1200;max-width:calc(100% - 24px);width:max-content}
+#t_cand{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1200;max-width:calc(100% - 24px);width:max-content}
 #t_cand:empty{display:none}
-#t_cand .cd,#t_err{padding:9px 12px;font-size:13px}
-#t_err{border-color:var(--red)}
-#t_err p{margin:6px 0;overflow-wrap:anywhere}
-#t_err .lx{float:right;padding:0 5px;min-height:25px}
+#t_cand .cd{padding:9px 12px;font-size:13px}
+.map-layer-status{position:absolute;bottom:34px;left:8px;z-index:1160;max-width:min(500px,calc(100% - 16px));display:flex;align-items:flex-start;gap:4px 8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:var(--card);box-shadow:var(--sh);font-size:13px}
+.map-layer-status:is(.warning,.error){border-inline-start:3px solid light-dark(#a45510,#f1b777)}
+.map-layer-status summary{padding:4px 0;cursor:pointer;font-weight:650}
+.map-layer-status p{max-height:min(160px,35dvh);overflow:auto;margin:4px 0;overflow-wrap:anywhere}
+.tw .map-layer-status button{min-height:28px;padding:3px 7px;font-size:12px}
+@media(pointer:coarse){.tw .map-layer-status button{min-height:36px}}
 .dgt{border-collapse:collapse;width:100%;font-size:13px}
 .dgt td{padding:5px 8px;border-bottom:1px solid var(--line)}
 

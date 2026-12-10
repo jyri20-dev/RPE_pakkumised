@@ -155,6 +155,8 @@ OpenStreetMapist tulevad sõiduteed, kõnni- ja kergliiklusteed, parklad, platsi
 
 **Värskenda kihte** küsib andmed uuesti. Kihtide laadimiseks vajab NAS internetiühendust. Tõrke korral kasutatakse sama piirkonna varem laaditud andmeid, kui need on olemas. **Diagnostika** kontrollib ühendust kaarditeenustega. Taustakaardi valik jääb brauserisse meelde. **Kaardi seaded** võimaldab valida vaikimisi tausta ja sisestada teenusepõhiseid API võtmeid.
 
+Suurel tööpiirkonnal, näiteks Viimsi vallas, avaneb esmalt kogu piirkonna taustakaart. Teid ja objekte laaditakse nähtava ala kaupa. Kui kuvatakse suumimise teade, suurenda kaarti soovitud töökoha ümbruses. Kohanimeotsing kasutab Eesti aadressiotsingut ja OpenStreetMapi Nominatimi.
+
 Planeerija saab käsuga **Vali tänav** siduda tänava tööga või käsuga **Joonista** määrata lõigu ise. Klõps värvitud lõigul avab andmed. Tehnika valik näitab selle masinaga seotud töid.
 
 **Auto asukoht juhi telefonist.** Ava **Kaart → Kaardi seaded → Autod**, märgi auto juht ja vali väljal **GPS-allikas kaardil** tema telefon. Juhi kontol peab olema ligipääs kaardile. Juht avab telefonis RPE Halduse HTTPS-aadressi, vajutab kaardi all **Jaga GPS-i**, valib auto ja lubab brauserile asukoha. Planeerija ja kogu töökaardi vaataja näevad autot kihis **Autod reaalajas (GPS)**. Juht saab jagamise lõpetada samast kohast. Hoia kaart jagamise ajal avatuna. Server hoiab jagamise ajal mälus ainult viimast asukohta, mis aegub minutiga, kui telefon enam asukohta ei saada.
