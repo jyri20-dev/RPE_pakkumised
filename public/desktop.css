@@ -134,10 +134,15 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
   background: var(--desktop);
   border: 0;
 }
-.tw .map-toolbar h1 { font-size: 22px; white-space: nowrap; }
+.tw .map-toolbar h1 { min-width: 0; font-size: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw .map-toolbar h1 span { color: var(--subtle); font-size: .73em; }
-.tw .map-bar { flex: 1; justify-content: flex-end; gap: 6px; }
+.map-heading, .map-commands { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.map-heading { flex-wrap: nowrap; }
+.map-commands { flex: 1 1 auto; justify-content: flex-end; }
+.tw .map-bar { flex: 0 1 auto; margin: 0; justify-content: flex-end; gap: 6px; }
 .tw #t_fold { margin: 0; flex: none; }
+.tw #t_density { white-space: nowrap; }
+.tw #t_density[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent); }
 .pane-icon {
   width: 16px;
   height: 12px;
@@ -180,7 +185,7 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
 }
 .tw #t_tot { margin: 0; min-width: 0; }
 .tw #t_tot .pg_bar i { background: var(--accent); }
-.tw #tside, .tw .map-work {
+.tw .map-work {
   background: var(--surface);
   border: 1px solid var(--stroke);
   border-radius: 9px;
@@ -192,6 +197,16 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
 .tw .map-tools .mt-ic { color: var(--accent-strong); background: var(--accent-soft); border-radius: 6px; }
 .tw .map-tools .area-picker { flex: 1 0 100%; }
 .tw .map-tools .area-picker select { margin-block: 4px 3px; }
+.tw .map-tools .area-current {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--subtle);
+  font-size: 12px;
+  font-weight: 500;
+}
+.tw #tside[open] .area-current { display: none; }
 .tw .map-tools .area-result { width: 100%; text-align: left; justify-content: flex-start; background: var(--surface); }
 .tw .map-tools .area-result:hover { background: var(--accent-soft); }
 .tw .map-stage .leaflet-control-zoom, .tw :is(#t_wx, #t_leg, #t_cam, #t_my, #t_cand .cd) { border-radius: 9px; box-shadow: var(--window-shadow); }
@@ -212,6 +227,34 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
 }
 .map-dialog-close { display: flex; justify-content: flex-end; }
 .map-dialog-close button { min-height: 32px; width: 34px; padding: 0; }
+.map-dialog-window:has(.map-import-form) { width: min(516px, 100%); }
+.map-import-area { margin: 0 0 14px; color: var(--subtle); font-size: 13px; overflow-wrap: anywhere; }
+.map-import-area strong { margin-left: 4px; color: var(--text); }
+.map-import-form { display: grid; gap: 12px; }
+.map-import-form label { display: block; margin: 0 0 5px; font-size: 13px; font-weight: 650; }
+.map-import-file { padding: 12px; background: var(--toolbar); border: 1px solid var(--stroke); border-radius: 9px; }
+.map-import-file input { box-sizing: border-box; display: block; min-width: 0; width: 100%; margin: 0 0 5px; background: var(--surface); }
+.map-import-file input::file-selector-button {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 5px;
+  padding: 6px 10px;
+  margin-right: 8px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.map-import-file small, .map-import-status { color: var(--subtle); font-size: 13px; }
+.map-import-status { margin: 0; }
+.map-import-status:empty { display: none; }
+.map-import-status.error { color: light-dark(#a51c1c, #ffaeae); }
+.map-import-form footer { display: flex; gap: 6px 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--stroke); padding-top: 11px; }
+.map-import-form footer a { font-size: 13px; color: var(--accent-strong); }
+.tw .map-bar #ax_p { padding: 8px 10px; }
+.tw .axr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 9px; border-radius: 7px; }
+.tw .axr:hover, .tw .axr:focus-visible { background: var(--accent-soft); }
+.ax-format { flex: none; padding: 3px 6px; border: 1px solid var(--stroke); border-radius: 4px; color: var(--subtle); background: var(--toolbar); font-size: 11px; font-weight: 650; }
 .stg-ov .stg-win { border: 1px solid var(--stroke); border-radius: 15px; }
 .stg-ov .stg-side { background: var(--toolbar); }
 .stg-ov .stg-nav .stg-ni:hover, .stg-ov .stg-nav .stg-ni[aria-selected=true] { background: var(--accent-soft); border-color: transparent; box-shadow: none; color: var(--accent-strong); }
@@ -257,10 +300,10 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
 @media (max-width: 800px) {
   .tw { height: auto; grid-template-areas: "ribbon" "tools" "stage" "status"; grid-template-rows: auto auto auto auto; }
   .tw.fold { grid-template-rows: auto auto auto; }
-  .tw .map-toolbar { gap: 6px; padding-inline: 0; }
-  .tw #t_fold { order: 1; margin-left: auto; }
-  .tw .map-toolbar h1 { order: 0; font-size: 18px; }
-  .tw .map-bar { order: 2; flex: 1 0 100%; justify-content: flex-start; }
+  .tw .map-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-inline: 0; }
+  .tw .map-commands { display: contents; }
+  .tw .map-toolbar h1 { font-size: 18px; }
+  .tw .map-bar { grid-column: 1 / -1; justify-content: flex-start; }
   .tw .map-tools { border-radius: 9px 9px 0 0; max-height: 46dvh; }
   .tw .map-stage { border-top: 0; border-left: 1px solid var(--stroke); border-radius: 0; }
   .tw.fold .map-stage { border-top: 1px solid var(--stroke); }
@@ -269,6 +312,9 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
   .app-header #nav a { justify-content: center; gap: 4px; padding-inline: 3px; }
   .app-header .subin a { min-height: 37px; }
   .nav-icon { font-size: 14px; min-width: 13px; }
+  .tw #t_fold { min-width: 34px; padding-inline: 7px; }
+  .tw #t_fold .pane-icon { margin-right: 0; }
+  .tw #t_fold .fold-label { display: none; }
 }
 @media print {
   body:has(.app-header) { background: white; }
@@ -315,20 +361,48 @@ body:has(.app-header) .offer-cover .offer-create {
 
 .tw .map-cover {
   position: relative;
-  min-height: 83px;
-  padding: 10px clamp(8px, 1.4vw, 20px);
-  margin: 8px 0;
+  min-height: 66px;
+  padding: 8px clamp(8px, 1.2vw, 16px);
+  margin: 6px 0;
   border: 1px solid #3b5064;
   border-radius: 11px;
   background:
-    linear-gradient(90deg, #10263df5 0%, #18314bdf 24%, #142e4660 66%, #10263c42 100%),
-    url('/visual/piirkonnakaart.webp') right 48% / min(1100px, 92%) auto no-repeat,
+    linear-gradient(90deg, #10263dfc 0%, #18314be6 22%, #142e4652 61%, #10263c5c 100%),
+    url('/visual/rpe-avaleht.webp') right 54% / cover no-repeat,
     #182d44;
 }
 .tw .map-cover h1, .tw .map-cover h1 span { color: #fff; }
 .tw .map-cover #t_fold .pane-icon { color: var(--accent); }
-.tw .map-cover .map-bar .ddb { border-color: var(--stroke); }
+.tw .map-cover :is(#t_fold, #t_density, .map-bar .ddb) { border-color: var(--stroke); }
 .tw .map-cover .ddpanel { top: calc(100% + 10px); }
+.tw #t_wx .wx-strong b {
+  color: light-dark(#a51c1c, #ffaeae);
+  background: light-dark(#fdeaea, #50282f);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.tw #t_wx .wx-strong small { display: block; color: inherit; font-size: 10px; }
+
+.tw.compact .map-cover { min-height: 46px; gap: 5px 12px; padding-block: 5px; margin-block: 4px; }
+.tw.compact .map-status { min-height: 28px; }
+.tw.compact #t_wx, .tw.compact #t_cam { padding: 6px 8px; }
+.tw.compact #t_cam .cm-t .im { aspect-ratio: 16 / 9; }
+@media (min-width: 801px) {
+  .tw.compact { --map-tools-width: minmax(242px, 276px); }
+  .tw.compact :is(.map-tools, #t_work_area) { gap: 7px; }
+  .tw.compact :is(.map-tools, #tside, .map-work) { padding: 7px; }
+  .tw.compact .map-work { margin-bottom: 0; }
+  .tw.compact .map-work[open] > summary { margin-bottom: 6px; }
+  .tw.compact .map-tools .mt-ic { width: 25px; height: 25px; }
+  .tw.compact .map-tools .stsearch { margin-top: 7px; padding-top: 7px; }
+  .tw.compact .map-tools .pt { padding: 8px; }
+  .tw.compact .map-stage .leaflet-popup-content { margin: 9px 18px 9px 12px; }
+  .tw.compact #t_cam { width: 250px; }
+}
+@media (min-width: 801px) and (pointer: fine) {
+  .tw.compact :is(.map-tools, .map-toolbar) :is(button, select, input[type=search]) { min-height: 30px; font-size: 13px; }
+  .tw.compact .map-toolbar button { padding: 3px 8px; }
+}
 
 .phead.work-cover {
   min-height: 118px;
@@ -360,7 +434,7 @@ body:has(.app-header) .offer-cover .offer-create {
   .tw .map-cover {
     background:
       linear-gradient(110deg, #10263df2 0%, #14304c98 70%, #10263b76 100%),
-      url('/visual/piirkonnakaart.webp') center / cover no-repeat,
+      url('/visual/rpe-avaleht.webp') right 53% / cover no-repeat,
       #182d44;
   }
   .phead.work-cover { background-size: auto, 110% auto, auto; }

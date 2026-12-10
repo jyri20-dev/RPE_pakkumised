@@ -38,7 +38,8 @@
   // tehnikaga seotud vastutavad töötajad ja autod (nähtavad ainult neile, kellel on õigus kõike näha)
   const thWho = t => { const w = (t.tootajad || []).map(id => (D.kasutajad || []).find(u => u.id === id)).filter(Boolean).map(u => E(u.nimi)), c = D.autod.filter(a => a.tehnikaId === t.id).map(a => E(a.number || a.nimi)); return [w.length ? 'Töötajad: ' + w.join(', ') : '', c.length ? 'Autod: ' + c.join(', ') : ''].filter(Boolean).join(' · '); };
   const fmtM = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m';
-  let viewGeneration = 0, leafletLoad = null;
+  let viewGeneration = 0, leafletLoad = null, stopDensity = null;
+  let weatherTimer = 0, weatherRequest = 0;
   async function view(ctx) {
     destroy();
     X = ctx;
@@ -68,6 +69,11 @@
   function unmountHeaderBtn() { const b = document.getElementById('st_b'); if (b) b.remove(); }
   function destroy() {
     viewGeneration++; unmountHeaderBtn();
+    stopDensity?.();
+    stopDensity = null;
+    clearInterval(weatherTimer);
+    weatherRequest++;
+    el('t_modal')?.remove();
     if (map) map.remove();
     if (root.RPETOO_KAM) root.RPETOO_KAM.destroy();
     if (root.RPETOO_GPS) root.RPETOO_GPS.destroy();
@@ -151,12 +157,20 @@
   function drawShell() {
     X.app.innerHTML = `<div class="tw">
       <header class="map-toolbar map-cover">
-        <button type="button" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
-        <h1>Kaart<span id="t_area"></span></h1>
-        <section id="t_bar" class="map-bar" aria-label="Kaardikihid ja taust"></section>
+        <div class="map-heading">
+          <button type="button" id="t_fold" aria-controls="t_tools" aria-expanded="true"></button>
+          <h1>Kaart<span id="t_area"></span></h1>
+        </div>
+        <div class="map-commands">
+          <button type="button" id="t_density" aria-pressed="false" title="Vähenda kaardi tööriistade, päise ja infokaartide mõõte">Kompaktne vaade</button>
+          <section id="t_bar" class="map-bar" aria-label="Kaardikihid, taust ja failid"></section>
+        </div>
       </header>
       <aside class="map-tools" id="t_tools" aria-label="Kaardi tööriistad">
-        <div id="tside"></div>
+        <details id="tside" class="map-work">
+          <summary id="t_area_toggle"><span class="mt-ic" aria-hidden="true">⌖</span><span class="mt-t">Piirkonnad</span><span id="t_area_current" class="area-current"></span></summary>
+          <div id="t_area_fields"></div>
+        </details>
         <div id="t_work_area"></div>
       </aside>
       <div class="map-stage">
@@ -165,7 +179,43 @@
       </div>
       <footer class="map-status"><p id="t_tot" role="status"></p></footer>
     </div>`;
-    side(); bar(); weather(); foldInit();
+    const areas = el('tside');
+    let collapsed = false;
+    try { collapsed = localStorage.getItem('rpe_kaart_piirkonnad_peidus') === '1'; } catch (e) { /* Privaatrežiim. */ }
+    areas.open = !collapsed;
+    areas.ontoggle = () => {
+      try { localStorage.setItem('rpe_kaart_piirkonnad_peidus', areas.open ? '0' : '1'); } catch (e) { /* Privaatrežiim. */ }
+    };
+    side(); bar(); densityInit(); foldInit(); weather();
+    weatherTimer = setInterval(() => { if (!document.hidden) weather(true); }, 5 * 60e3);
+  }
+  function resizeMapLayout(w) {
+    if (!map) return;
+    requestAnimationFrame(() => {
+      if (!map || !w.isConnected) return;
+      map.invalidateSize();
+      placeLegend();
+    });
+  }
+  function densityInit() {
+    const b = el('t_density'), w = b.closest('.tw');
+    const smaller = matchMedia('(max-height: 950px), (max-width: 800px)');
+    let preference = null;
+    try { preference = localStorage.getItem('rpe_kaart_tihedus'); } catch (e) { /* Privaatrežiim. */ }
+    const apply = () => {
+      const compact = preference === null ? smaller.matches : preference === '1';
+      w.classList.toggle('compact', compact);
+      b.setAttribute('aria-pressed', String(compact));
+      resizeMapLayout(w);
+    };
+    b.onclick = () => {
+      preference = w.classList.contains('compact') ? '0' : '1';
+      try { localStorage.setItem('rpe_kaart_tihedus', preference); } catch (e) { /* Privaatrežiim. */ }
+      apply();
+    };
+    smaller.addEventListener('change', apply);
+    stopDensity = () => smaller.removeEventListener('change', apply);
+    apply();
   }
   function foldInit() {
     const b = el('t_fold'), tools = el('t_tools'), w = tools.parentElement;
@@ -175,9 +225,11 @@
     const set = fold => {
       w.classList.toggle('fold', fold);
       tools.hidden = fold;
-      b.innerHTML = '<span class="pane-icon" aria-hidden="true"></span>' + (fold ? 'Näita tööriistu' : 'Peida tööriistad');
+      const label = fold ? 'Näita tööriistu' : 'Peida tööriistad';
+      b.innerHTML = `<span class="pane-icon" aria-hidden="true"></span><span class="fold-label">${label}</span>`;
+      b.setAttribute('aria-label', label);
       b.setAttribute('aria-expanded', String(!fold));
-      if (map) requestAnimationFrame(() => { if (map && w.isConnected) map.invalidateSize(); });
+      resizeMapLayout(w);
     };
     b.onclick = () => {
       const fold = !tools.hidden;
@@ -248,7 +300,11 @@
           if (open) { const f = panel.querySelector('input:checked, input, button, a'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus(); }
         };
         el(k + '_b').closest('section').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) shut(); });
-        el(k + '_p').addEventListener('click', e => { if (e.target.closest('button, a.btn') && !e.target.closest('.ddf, .map-layer-list')) shut(); });
+        el(k + '_p').addEventListener('click', e => {
+          if (!e.target.closest('button, a[href]') || e.target.closest('.ddf, .map-layer-list')) return;
+          shut();
+          if (!el('t_modal')) el(k + '_b').focus();
+        });
       }
       if (!window.__ddClose) { window.__ddClose = true;
         document.addEventListener('click', e => { const t = el('t_bar'); if (t && !t.contains(e.target)) shut(); });
@@ -467,20 +523,39 @@
   const gpsApi = () => ({ map: () => map, J, E, toast: m => X.toast(m), carColor: id => (carOf(id) || {}).varv || '', reload, off: () => { S.lay.gps = false; bar(); applyLayers(); } });
   function gpsSync() { if (root.RPETOO_GPS && map) root.RPETOO_GPS.sync(gpsApi(), !!S.lay.gps); }
   const kamApi = () => ({ map: () => map, area: curArea, J, E, canEdit, toast: m => X.toast(m), place: () => placeLegend() });
-  async function weather() {
-    if (root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
-    const a = curArea(), w = el('t_wx'); if (!w) return; if (!a) { w.innerHTML = ''; return; }
+  const wxFormat = new Intl.NumberFormat('et-EE', { maximumFractionDigits: 2 });
+  function wxMetric(label, value, unit, strong = false) {
+    const text = Number.isFinite(value) ? `${wxFormat.format(value)} ${unit}` : '—';
+    return `<span${strong ? ' class="wx-strong"' : ''}>${label}<b>${text}${strong ? '<small>Tugev</small>' : ''}</b></span>`;
+  }
+  async function weather(refresh = false) {
+    if (!refresh && root.RPETOO_KAM) root.RPETOO_KAM.sync(kamApi());
+    const request = ++weatherRequest, a = curArea(), w = el('t_wx');
+    if (!w) return;
+    if (!a) { w.innerHTML = ''; return; }
     const bounds = areaKey();
     const foot = '<div class="wxf"><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>', bindH = () => {
       const button = el('wx_help');
       if (button) { button.setAttribute('aria-expanded', String(!el('t_leg').hidden)); button.onclick = () => legend(undefined, false, button); }
     };
-    w.innerHTML = `<b>● ${E(a.nimi)}</b>${foot}`; bindH(); placeLegend();
+    if (!refresh) {
+      w.innerHTML = `<b>● ${E(a.nimi)}</b>${foot}`; bindH(); placeLegend();
+    }
     const la = (a.bbox[0] + a.bbox[2]) / 2, lo = (a.bbox[1] + a.bbox[3]) / 2;
     try {
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,wind_speed_10m,precipitation,snowfall&timezone=auto`); const j = (await r.json()).current;
-      if (!w.isConnected || S.piirkond !== a.id || areaKey() !== bounds) return;
-      w.innerHTML = `<b>● ${E(a.nimi)}</b><div class="wx"><span>Õhutemp.<b>${j.temperature_2m} °C</b></span><span>Tuul<b>${j.wind_speed_10m} km/h</b></span><span>Sadu<b>${j.precipitation} mm</b></span><span>Lumi<b>${j.snowfall} cm</b></span></div><small>Open-Meteo, ${E(String(j.time).replace('T', ' '))}</small>${foot}`; bindH(); placeLegend();
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,wind_speed_10m,precipitation,snowfall&timezone=auto`);
+      if (!r.ok) return;
+      const j = (await r.json()).current;
+      if (!j || request !== weatherRequest || !w.isConnected || S.piirkond !== a.id || areaKey() !== bounds) return;
+      const interval = Number.isFinite(j.interval) && j.interval > 0 ? j.interval : 900;
+      // Open-Meteo näitab ajavahemiku kogust. Tugeva saju piirid on tunni kohta.
+      const strongPrecipitation = Number.isFinite(j.precipitation) && j.precipitation * 3600 / interval >= 4;
+      const strongSnow = Number.isFinite(j.snowfall) && j.snowfall * 3600 / interval >= 1;
+      const restoreFocus = w.contains(document.activeElement);
+      w.innerHTML = `<b>● ${E(a.nimi)}</b><div class="wx">${wxMetric('Õhutemp.', j.temperature_2m, '°C')}${wxMetric('Tuul', j.wind_speed_10m, 'km/h')}${wxMetric('Sadu', j.precipitation, 'mm', strongPrecipitation)}${wxMetric('Lumi', j.snowfall, 'cm', strongSnow)}</div>
+        <small title="Saju ja lume kogus viimase ${wxFormat.format(interval / 60)} minuti jooksul">Open-Meteo, ${E(String(j.time || '').replace('T', ' '))}</small>${foot}`;
+      bindH(); placeLegend();
+      if (restoreFocus) el('wx_help')?.focus();
     } catch (e) { /* ilma jääb ära, legend jääb */ }
   }
   // Lõikude nimekirja saab peita (jääb meelde selles brauseris)
@@ -498,12 +573,13 @@
     const chips = ed ? `<div class="wchips">${chip('geom', wGeom, '⚠ ' + wGeom + ' kaardil määramata')}${chip('th', wTh, wTh + ' ilma tehnikata')}${chip('auto', wCar, wCar + ' ilma autota')}${chip('conf', bl.filter(conf).length, bl.filter(conf).length + ' tehnika ≠ auto tehnika')}</div>` : '';
     const doneN = lsl.filter(l => l.staatus === 'tehtud').length, donePct = lsl.length ? Math.round(doneN * 100 / lsl.length) : 0;
     const workOpen = !el('t_work') || el('t_work').open || S.mode !== 'vaata' || S.edit;
-    const active = document.activeElement, focusId = active.closest('#tside, #t_work_area') && active.id, areaId = active.dataset.pc;
+    const active = document.activeElement, focusId = active.closest('#t_area_fields, #t_work_area') && active.id;
     el('t_area').textContent = a ? ' · ' + a.nimi : '';
-    const areas = D.piirkonnad.length > 4
-      ? `<label class="area-picker" for="t_area_pick">Salvestatud piirkonnad<select id="t_area_pick">${D.piirkonnad.map(p => `<option value="${p.id}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('')}</select></label>`
-      : D.piirkonnad.map(p => `<button data-pc="${p.id}" class="${p.id === S.piirkond ? 'on' : ''}" aria-pressed="${p.id === S.piirkond}">${E(p.nimi)}</button>`).join('');
-    el('tside').innerHTML = `<h2><span class="mt-ic" aria-hidden="true">⌖</span>Piirkonnad</h2>
+    el('t_area').title = el('t_area_current').textContent = a ? a.nimi : '';
+    const areas = D.piirkonnad.length
+      ? `<label class="area-picker" for="t_area_pick">Aktiivne piirkond<select id="t_area_pick">${D.piirkonnad.map(p => `<option value="${E(p.id)}"${p.id === S.piirkond ? ' selected' : ''}>${E(p.nimi)}</option>`).join('')}</select></label>`
+      : '';
+    el('t_area_fields').innerHTML = `
       ${ed ? `<form id="t_sf" autocomplete="off"><input id="t_sq" type="search" aria-label="Otsi piirkonda" placeholder="Linn, vald või alevik"><button class="pri" type="submit">Otsi</button></form><div id="t_sr"></div>` : ''}
       <div class="seg keep" id="t_chips">${areas}
         ${ed ? '<button type="button" id="t_manage">Halda piirkondi</button>' : ''}
@@ -537,7 +613,6 @@
     el('t_pan').innerHTML = editorHtml();
     bindSide(); bindSigns(); myCard(); exportMenu(); saveView();
     if (focusId) el(focusId)?.focus();
-    else if (areaId) [...el('t_chips').querySelectorAll('[data-pc]')].find(button => button.dataset.pc === areaId)?.focus();
   }
   // Otsitud tänav: kaart suumib sinna, tänav on esile tõstetud ja ühe klõpsuga saab selle värvida
   const foundHtml = () => !S.found ? '' : `<div class="box found"><b>${E(S.found.name)}</b> <small>${fmtM(S.found.m)}</small>
@@ -656,7 +731,6 @@
     if (el('t_sw')) el('t_sw').onchange = e => { S.sidewalks = e.target.checked; wayCache.clear(); };
     if (el('t_undo')) el('t_undo').onclick = undo;
     if (el('t_fin')) el('t_fin').onclick = async () => { const n = visible().filter(l => l.geom.length).length; await setMode('vaata'); X.toast(`Salvestatud – kaardil ${n} lõiku`); };
-    document.querySelectorAll('#t_chips [data-pc]').forEach(b => b.onclick = () => selectArea(b.dataset.pc));
     // Klõps tehnika värvil: näita kaardil ainult seda (uus klõps samal värvil näitab taas kõiki) – igas režiimis
     document.querySelectorAll('#t_work_area [data-th]').forEach(b => b.onclick = () => {
       S.thFilter = S.thFilter === b.dataset.th ? '' : b.dataset.th;
@@ -1249,12 +1323,16 @@
   function exportMenu() {
     const box = el('ax_p'); if (!box) return;
     const ed = canEdit(), a = curArea(), all = inArea(), kaik = ed || D.roll.kaik;
-    const row = (id, t, d, tag = 'button', extra = '') => `<${tag} ${tag === 'a' ? `class="axr" href="${extra}"` : 'type="button" class="axr"'} id="${id}"><b>${t}</b><small>${d}</small></${tag}>`;
+    const row = (id, t, d, href = '', format = '') => {
+      const tag = href ? 'a' : 'button';
+      return `<${tag} class="axr" id="${id}" ${href ? `href="${href}"` : 'type="button"'}><span><b>${t}</b><small>${d}</small></span>${format ? `<span class="ax-format" aria-hidden="true">${format}</span>` : ''}</${tag}>`;
+    };
+    const scope = `piirkond=${encodeURIComponent(S.piirkond)}${S.toolaad ? '&toolaad=' + encodeURIComponent(S.toolaad) : ''}`;
     box.innerHTML = `
       ${!a ? '<div class="axs"><h4>Import ja eksport</h4><p class="keep" style="font-size:.9em;margin:2px 0 4px">Piirkond on valimata. Otsi vasakult linn või vald ja vajuta „Vali piirkonnaks“ (või lisa piirkond Kaardi seaded → Piirkonnad). Siis saab nimekirja importida ja eksportida.</p></div>' : ''}
       ${a && a.kirjeldus ? `<div class="axs"><h4>Töö kirjeldus</h4><p style="white-space:pre-wrap;font-size:.85em;margin:2px 0 4px">${E(a.kirjeldus)}</p></div>` : ''}
       ${ed && a ? `<div class="axs"><h4>Import</h4>${row('t_imp', 'Impordi nimekiri…', 'Tänavad failist (Excel, CSV või PDF) – nimed ja värvid')}${row('t_desc', 'Muuda töö kirjeldust', 'Märkus, mida näevad ka teised')}</div>` : ''}
-      ${a && kaik ? `<div class="axs"><h4>Eksport</h4>${row('t_xlsx', 'Excel (värvidega)', 'Nimekiri, mida saab uuesti importida', 'a', `/api/too/excel?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${row('t_pdf', 'PDF väljavõte', 'Prinditav ülevaade piirkonna lõikudest', 'a', `/api/too/pdf?piirkond=${S.piirkond}${S.toolaad ? '&toolaad=' + S.toolaad : ''}`)}${all.length ? row('t_csv2', 'CSV (Excel)', 'Kõik lõigud tabelina') : ''}</div>` : ''}`;
+      ${a && kaik ? `<div class="axs"><h4>Ekspordi fail</h4>${row('t_xlsx', 'Excel värvidega', 'Nimekiri, mida saab uuesti importida', `/api/too/excel?${scope}`, 'XLSX')}${row('t_pdf', 'Prinditav ülevaade', 'Piirkonna lõigud ja tööjaotus', `/api/too/pdf?${scope}`, 'PDF')}${all.length ? row('t_csv2', 'CSV tabel', 'Lõigud arvutustabelisse', '', 'CSV') : ''}</div>` : ''}`;
     if (el('t_imp')) el('t_imp').onclick = importDialog;
     if (el('t_desc')) el('t_desc').onclick = descDialog;
     if (el('t_csv2')) el('t_csv2').onclick = csvExport;
@@ -1532,8 +1610,24 @@
     m = document.createElement('div'); m.id = 't_modal'; m.className = 'map-dialog';
     m.innerHTML = `<div class="map-dialog-window" role="dialog" aria-modal="true"><div class="map-dialog-close"><button id="m_x" aria-label="Sulge">✕</button></div>${html}</div>`;
     const title = m.querySelector('h2');
-    if (title) { title.id = 't_modal_title'; title.parentElement.setAttribute('aria-labelledby', title.id); }
-    document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; el('m_x').onclick = () => m.remove(); return m;
+    if (title) { title.id = 't_modal_title'; m.firstElementChild.setAttribute('aria-labelledby', title.id); }
+    const previous = document.activeElement;
+    const close = () => {
+      m.remove();
+      (previous?.getClientRects().length ? previous : el('ax_b'))?.focus();
+    };
+    document.body.appendChild(m);
+    m.onclick = e => { if (e.target === m) close(); };
+    m.onkeydown = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      if (e.key !== 'Tab') return;
+      const controls = [...m.querySelectorAll('button, a[href], input, select, textarea')].filter(node => !node.disabled && node.getClientRects().length);
+      const edge = e.shiftKey ? controls.at(0) : controls.at(-1);
+      if (document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? controls.at(-1) : controls.at(0)).focus(); }
+    };
+    el('m_x').onclick = close;
+    el('m_x').focus();
+    return m;
   }
   // ---------- koha otsing kaardil → „Vali piirkonnaks“ ----------
   let candRect = null;
@@ -1572,21 +1666,48 @@
   }
 
   function importDialog() {
+    const area = curArea(), generation = viewGeneration;
+    if (!area) return;
     const m = modal(`<h2>Impordi tänavad failist</h2>
-      <p style="margin:0 0 10px"><a href="/api/too/impordi-naidis" download>⬇ Lae alla näidisfail (Excel)</a></p>
-      <input type="file" id="i_f" accept=".xlsx,.xlsm,.csv,.txt,.pdf" aria-label="Fail" style="width:100%">
-      <label for="i_l">Tööliik</label>${D.toolaadid.length ? `<select id="i_l">${D.toolaadid.map(t => `<option value="${t.id}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>` : '<input id="i_ln" placeholder="nt Kõnniteede talihooldus" maxlength="60">'}
-      <div class="seg"><button class="pri" id="i_go">Impordi piirkonda „${E(curArea().nimi)}“</button></div>`);
-    el('i_go').onclick = async () => {
-      const f = el('i_f').files[0]; if (!f) return X.toast('Vali fail');
-      if (f.size > 25e6) return X.toast('Fail on liiga suur (max 25 MB)');
-      el('i_go').disabled = true;
+      <p class="map-import-area">Piirkond <strong>${E(area.nimi)}</strong></p>
+      <form class="map-import-form">
+        <div class="map-import-file">
+          <label for="i_f">Tänavate nimekiri</label>
+          <input type="file" id="i_f" accept=".xlsx,.xlsm,.csv,.txt,.pdf" aria-describedby="i_hint" required>
+          <small id="i_hint">Excel, CSV, TXT või PDF · kuni 25 MB</small>
+        </div>
+        <div><label for="${D.toolaadid.length ? 'i_l' : 'i_ln'}">Tööliik</label>${D.toolaadid.length ? `<select id="i_l">${D.toolaadid.map(t => `<option value="${E(t.id)}"${/kergliiklus/.test(t.nimi) ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select>` : '<input id="i_ln" placeholder="nt Kõnniteede talihooldus" maxlength="60">'}</div>
+        <p id="i_status" class="map-import-status" role="status"></p>
+        <footer><a href="/api/too/impordi-naidis" download>Laadi Exceli näidis</a><button type="submit" class="pri" id="i_go">Impordi tänavad</button></footer>
+      </form>`);
+    const submit = el('i_go'), status = el('i_status');
+    m.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      if (submit.disabled) return;
+      const file = el('i_f').files[0];
+      if (!file) return;
+      status.classList.toggle('error', file.size > 25e6);
+      if (file.size > 25e6) { status.textContent = 'Fail on liiga suur. Lubatud on kuni 25 MB.'; return; }
+      const workType = { toolaadId: el('i_l')?.value || '', toolaadNimi: el('i_ln')?.value || '' };
+      status.textContent = 'Loen faili…';
+      submit.disabled = true;
       try {
-        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
-        const p = await J('impordi-fail', { name: f.name, data });
-        const r = await J('impordi', { piirkondId: S.piirkond, toolaadId: el('i_l') ? el('i_l').value : '', toolaadNimi: el('i_ln') ? el('i_ln').value : '', read: p.read, varvid: p.varvid });
-        X.toast(`Imporditud ${r.lisatud}${r.vahele ? ', vahele jäetud ' + r.vahele : ''}${r.tehnika.length ? '; lisati tehnika: ' + r.tehnika.join(', ') : ''}`); m.remove(); await reload(); await autoPlace(true);
-      } catch (er) { X.toast(er.message); el('i_go') && (el('i_go').disabled = false); }
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('Faili lugemine ebaõnnestus.')); r.readAsDataURL(file); });
+        if (!m.isConnected) return;
+        const p = await J('impordi-fail', { name: file.name, data });
+        if (!m.isConnected) return;
+        status.textContent = 'Lisan tänavad piirkonda…';
+        const r = await J('impordi', { piirkondId: area.id, ...workType, read: p.read, varvid: p.varvid });
+        X.toast(`Imporditud ${r.lisatud}${r.vahele ? ', vahele jäetud ' + r.vahele : ''}${r.tehnika.length ? '; lisati tehnika: ' + r.tehnika.join(', ') : ''}`);
+        if (m.isConnected) el('m_x').click();
+        if (generation !== viewGeneration) return;
+        await reload();
+        if (generation === viewGeneration && S.piirkond === area.id) await autoPlace(true);
+      } catch (er) {
+        if (!m.isConnected) { if (generation === viewGeneration) X.toast(er.message); return; }
+        status.classList.add('error');
+        status.textContent = er.message;
+      } finally { submit.disabled = false; }
     };
   }
   function descDialog() {
