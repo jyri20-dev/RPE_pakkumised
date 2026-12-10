@@ -274,7 +274,7 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
   body:has(.app-header) { background: white; }
 }
 
-/* Fotod jäävad töövaate päisesse, tabelid ja päris kaart kasutavad oma pindu. */
+/* Avalehe foto: https://rpe.ee/wp-content/uploads/2026/07/DSC05773-1024x684.jpg */
 .offer-list .offer-cover {
   display: grid;
   align-content: end;
@@ -285,8 +285,8 @@ body:has(.app-header) #toast { background: light-dark(#1c2a43, #304164); border-
   border: 1px solid #35445c;
   border-radius: 15px;
   background:
-    linear-gradient(90deg, #10203cf5 0%, #14223ed9 24%, #17273c4d 62%, #101d2c08 100%),
-    url('/visual/teehooldus.webp') center 53% / cover no-repeat,
+    linear-gradient(90deg, #10203cf5 0%, #14223ee0 24%, #17273c32 62%, #101d2c00 100%),
+    url('/visual/rpe-avaleht.webp') right 52% / cover no-repeat,
     #14223c;
   box-shadow: var(--window-shadow);
 }
@@ -351,8 +351,8 @@ body:has(.app-header) .offer-cover .offer-create {
     min-height: 215px;
     gap: 13px;
     background:
-      linear-gradient(180deg, #0d1d3410 0%, #0d1d3440 29%, #0d1d34e8 89%),
-      url('/visual/teehooldus.webp') 75% 55% / cover no-repeat,
+      linear-gradient(180deg, #0d1d3400 14%, #0d1d3447 39%, #0d1d34ed 89%),
+      url('/visual/rpe-avaleht.webp') right 51% / cover no-repeat,
       #14223c;
   }
   .offer-cover .offer-create > :is(button, a) { flex: 1 1 115px; padding-inline: 9px; }
