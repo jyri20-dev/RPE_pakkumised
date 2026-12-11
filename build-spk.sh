@@ -49,13 +49,17 @@ HOOK
     printf ',\n{\n'
     sed -n '/"step_title": "RPE Haldus – administraator"/,/^JSON$/p' spk/WIZARD_UIFILES/install_uifile.sh | sed '$d'
   } > "$B/install.json"
-  awk '/^__WIZARD_CONTENT__$/ { while ((getline line < content) > 0) print line; next } { print }' content="$B/install.json" spk/container/install-wizard > "$B/WIZARD_UIFILES/install_uifile.sh"
   {
     printf '[\n'
     cat spk/container/wizard-snippet
     printf ',\n'
-    sed '1s/^\[//' spk/WIZARD_UIFILES/upgrade_uifile
-  } > "$B/WIZARD_UIFILES/upgrade_uifile"
+    # Existing static upgrade JSON uses doubled JSON backslashes. Preserve them in the shell here-doc.
+    sed -e '1s/^\[//' -e 's/\\/\\\\/g' spk/WIZARD_UIFILES/upgrade_uifile
+  } > "$B/upgrade.json"
+  for step in install upgrade; do
+    awk '/^__WIZARD_CONTENT__$/ { while ((getline line < content) > 0) print line; next } { print }' content="$B/$step.json" spk/container/install-wizard > "$B/WIZARD_UIFILES/${step}_uifile.sh"
+  done
+  rm -f "$B/WIZARD_UIFILES/upgrade_uifile"
 fi
 tar -czf "$B/package.tgz" -C "$B/pkg" .
 echo "checksum=\"$(md5sum "$B/package.tgz" | cut -d' ' -f1)\"" >> "$B/INFO"

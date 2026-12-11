@@ -22,12 +22,10 @@ PORT="${wizard_port:-$(old port)}"
 if [ -z "$PORT" ] && [ -f "$VAR/port" ]; then PORT="$(cat "$VAR/port")"; fi
 PORT="${PORT:-8573}"
 
-printf '%s\n' "$SHARE" | grep -Eq '^/volume[1-9][0-9]*/[A-Za-z0-9][A-Za-z0-9._ -]*$' ||
-  fail 'Määra RPE jaoks eraldi DSM-i jagatud kaust, näiteks /volume1/RPE.'
+printf '%s\n' "$SHARE" | awk 'NR != 1 || $0 !~ /^\/volume[1-9][0-9]*\/[A-Za-z0-9][A-Za-z0-9._ -]*$/ { bad=1 } END { exit bad || !NR }' ||
+  fail 'Vali viisardis NAS-i jagatud kaust või sisesta täielik tee, näiteks /volume2/RpeHaldus.'
 [ -d "$SHARE" ] && [ "$(cd "$SHARE" && pwd -P)" = "$SHARE" ] ||
   fail 'Valitud jagatud kaust peab olema olemas ja asuma NAS-i kohalikul kettal.'
-case "$PARENT" in ''|lo|*[!A-Za-z0-9_.-]*) fail 'Sisesta NAS-i aktiivne võrguliides (nt eth0 või ovs_eth0).' ;; esac
-[ -d "/sys/class/net/$PARENT" ] || fail "NAS-is pole võrguliidest $PARENT."
 case "$PORT" in ''|*[!0-9]*) fail 'Vigane port.' ;; esac
 [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ] || fail 'Port peab olema vahemikus 1024–65535.'
 for net in "$IP" "$SUBNET" "$GATEWAY"; do
@@ -46,6 +44,12 @@ awk -v ip="$IP" -v subnet="$SUBNET" -v gw="$GATEWAY" '
     size=2^(32-p)
     if(net%size!=0||addr<=net||addr>=net+size-1||g<=net||g>=net+size-1) exit 1
   }' || fail 'IP ja lüüs peavad olema erinevad ning kuuluma määratud alamvõrku.'
+if [ -z "$PARENT" ]; then
+  command -v ip >/dev/null 2>&1 || fail 'Võrguliidest ei saanud automaatselt määrata. Sisesta see viisardis.'
+  PARENT="$(ip -o -4 route get "$GATEWAY" 2>/dev/null | awk 'NR==1 {for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')"
+fi
+case "$PARENT" in ''|lo|[!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) fail 'Sisesta NAS-i aktiivne võrguliides (nt eth0 või ovs_eth0).' ;; esac
+[ -d "/sys/class/net/$PARENT" ] || fail "NAS-is pole võrguliidest $PARENT."
 if command -v ip >/dev/null 2>&1 && ip -o -4 addr show | awk -v ip="$IP" '{split($4,a,"/"); if(a[1]==ip) found=1} END{exit !found}'; then
   fail 'See IP-aadress kuulub juba NAS-ile. Vali konteinerile vaba aadress.'
 fi

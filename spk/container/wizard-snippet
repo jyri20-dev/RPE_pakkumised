@@ -1,14 +1,23 @@
 {
   "step_title": "RPE Haldus – eraldi võrk ja andmekaust",
   "items": [{
+    "type": "combobox",
+    "desc": "Vali NAS-ist RPE jaoks eraldi jagatud kaust. Tekib alamkaust rpe-haldus. Kui kaust ei ole loendis, sisesta selle täielik tee, näiteks /volume2/RpeHaldus.",
+    "subitems": [{
+      "key":"wizard_container_share",
+      "desc":"Jagatud kaust",
+      "editable":true,
+      "defaultValue":"$DEFAULT",
+      "store":[$STORE]
+    }]
+  },{
     "type": "textfield",
-    "desc": "Uue konteineri jaoks sisesta NAS-i kohaliku võrgu andmed. Vali vaba, DHCP-vahemikust väljas olev IP. Uuendamisel jäta muutmata väljad tühjaks.",
+    "desc": "Vali vaba, DHCP-vahemikust väljas olev IP. Uuendamisel jäta muutmata võrguväljad tühjaks.",
     "subitems": [
       {"key":"wizard_container_ip","desc":"Konteineri vaba IPv4 (nt 192.168.10.110)"},
       {"key":"wizard_container_subnet","desc":"Alamvõrk CIDR-kujul (nt 192.168.10.0/24)"},
       {"key":"wizard_container_gateway","desc":"Ruuteri IPv4 (nt 192.168.10.1)"},
-      {"key":"wizard_container_parent","desc":"NAS-i võrguliides (nt eth0, bond0 või ovs_eth0)"},
-      {"key":"wizard_container_share","desc":"Eraldi jagatud kausta tee (nt /volume1/RPE)"},
+      {"key":"wizard_container_parent","desc":"NAS-i võrguliides (tühi = leia lüüsi järgi)"},
       {"key":"wizard_port","desc":"Rakenduse port (vaikimisi 8573)"}
     ]
   }]
