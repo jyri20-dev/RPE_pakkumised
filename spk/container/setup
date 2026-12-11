@@ -20,6 +20,9 @@ IP="${wizard_container_ip:-$(old ip)}"
 SUBNET="${wizard_container_subnet:-$(old subnet)}"
 GATEWAY="${wizard_container_gateway:-$(old gateway)}"
 PARENT="${wizard_container_parent:-$(old parent)}"
+NETWORK="${wizard_container_network:-$(old network)}"
+[ "$NETWORK" != '-' ] || NETWORK=
+case "$NETWORK" in [!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) fail 'Sisesta olemasoleva Docker-võrgu täpne nimi.' ;; esac
 PORT="${wizard_port:-$(old port)}"
 if [ -z "$PORT" ] && [ -f "$VAR/port" ]; then PORT="$(cat "$VAR/port")"; fi
 PORT="${PORT:-8573}"
@@ -42,10 +45,8 @@ printf '%s\n' "$SHARE_REAL" | awk 'NR != 1 || $0 !~ /^[/][A-Za-z0-9._@ /-]+$/ { 
   fail "Kausta $SHARE tegelikku teed ei saa konteinerile edastada."
 case "$PORT" in ''|*[!0-9]*) fail 'Vigane port.' ;; esac
 [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ] || fail 'Port peab olema vahemikus 1024–65535.'
-for net in "$IP" "$SUBNET" "$GATEWAY"; do
-  case "$net" in ''|*[!0-9./]*) fail 'Sisesta IPv4-aadress, alamvõrk CIDR-kujul ja lüüs.' ;; esac
-done
-awk -v ip="$IP" -v subnet="$SUBNET" -v gw="$GATEWAY" '
+case "$IP" in ''|*[!0-9.]*) fail 'Sisesta konteineri IPv4-aadress.' ;; esac
+awk -v ip="$IP" -v subnet="$SUBNET" -v gw="$GATEWAY" -v existing="$NETWORK" '
   function ipv4(s, a,n,j,v) {
     n=split(s,a,"."); if(n!=4) return -1
     v=0
@@ -53,17 +54,22 @@ awk -v ip="$IP" -v subnet="$SUBNET" -v gw="$GATEWAY" '
     return v
   }
   BEGIN {
-    n=split(subnet,a,"/"); p=a[2]; net=ipv4(a[1]); addr=ipv4(ip); g=ipv4(gw)
-    if(n!=2||p!~/^[0-9]+$/||p<8||p>30||net<0||addr<0||g<0||addr==g) exit 1
+    addr=ipv4(ip)
+    if(addr<16777216||addr>=3758096384||int(addr/16777216)==127) exit 1
+    if(existing!="") exit 0
+    n=split(subnet,a,"/"); p=a[2]; net=ipv4(a[1]); g=ipv4(gw)
+    if(n!=2||p!~/^(0|[1-9][0-9]*)$/||p<8||p>30||net<0||g<0||addr==g) exit 1
     size=2^(32-p)
     if(net%size!=0||addr<=net||addr>=net+size-1||g<=net||g>=net+size-1) exit 1
-  }' || fail 'IP ja lüüs peavad olema erinevad ning kuuluma määratud alamvõrku.'
-if [ -z "$PARENT" ]; then
-  command -v ip >/dev/null 2>&1 || fail 'Võrguliidest ei saanud automaatselt määrata. Sisesta see viisardis.'
-  PARENT="$(ip -o -4 route get "$GATEWAY" 2>/dev/null | awk 'NR==1 {for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')"
+  }' || fail 'Sisesta kehtiv IPv4. Uut võrku luues peavad IP ja lüüs olema erinevad ning kuuluma määratud alamvõrku.'
+if [ -z "$NETWORK" ]; then
+  if [ -z "$PARENT" ]; then
+    command -v ip >/dev/null 2>&1 || fail 'Võrguliidest ei saanud automaatselt määrata. Sisesta see viisardis.'
+    PARENT="$(ip -o -4 route get "$GATEWAY" 2>/dev/null | awk 'NR==1 {for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')"
+  fi
+  case "$PARENT" in ''|lo|[!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) fail 'Sisesta NAS-i aktiivne võrguliides (nt eth0 või ovs_eth0).' ;; esac
+  [ -d "/sys/class/net/$PARENT" ] || fail "NAS-is pole võrguliidest $PARENT."
 fi
-case "$PARENT" in ''|lo|[!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) fail 'Sisesta NAS-i aktiivne võrguliides (nt eth0 või ovs_eth0).' ;; esac
-[ -d "/sys/class/net/$PARENT" ] || fail "NAS-is pole võrguliidest $PARENT."
 if command -v ip >/dev/null 2>&1 && ip -o -4 addr show | awk -v ip="$IP" '{split($4,a,"/"); if(a[1]==ip) found=1} END{exit !found}'; then
   fail 'See IP-aadress kuulub juba NAS-ile. Vali konteinerile vaba aadress.'
 fi
@@ -153,6 +159,14 @@ services:
         ipv4_address: "$IP"
 networks:
   rpe_lan:
+COMPOSE
+if [ -n "$NETWORK" ]; then
+  cat >> "$DEST/container/compose.yaml.tmp" <<COMPOSE
+    external: true
+    name: "$NETWORK"
+COMPOSE
+else
+  cat >> "$DEST/container/compose.yaml.tmp" <<COMPOSE
     driver: macvlan
     driver_opts:
       parent: "$PARENT"
@@ -161,6 +175,7 @@ networks:
         - subnet: "$SUBNET"
           gateway: "$GATEWAY"
 COMPOSE
+fi
 chmod 644 "$DEST/container/compose.yaml.tmp"
 mv -f "$DEST/container/compose.yaml.tmp" "$DEST/container/compose.yaml"
 
@@ -169,5 +184,5 @@ if [ -n "${wizard_admin_email:-}" ] && [ -n "${wizard_admin_pass:-}" ]; then
   printf '{"nimi":"%s","email":"%s","password":"%s"}\n' "$(jesc "${wizard_admin_name:-}")" "$(jesc "$wizard_admin_email")" "$(jesc "$wizard_admin_pass")" > "$ROOT/data/admin-seadistus.json"
 fi
 
-printf 'share=%s\nip=%s\nsubnet=%s\ngateway=%s\nparent=%s\nport=%s\n' \
-  "$SHARE" "$IP" "$SUBNET" "$GATEWAY" "$PARENT" "$PORT" > "$DEST/container/install.conf"
+printf 'share=%s\nip=%s\nsubnet=%s\ngateway=%s\nparent=%s\nport=%s\nnetwork=%s\n' \
+  "$SHARE" "$IP" "$SUBNET" "$GATEWAY" "$PARENT" "$PORT" "$NETWORK" > "$DEST/container/install.conf"
