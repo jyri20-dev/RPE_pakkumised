@@ -181,8 +181,20 @@ const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, sm
 // ---------- tööportaal: tööjaotus kaardil (lib/too.js) ----------
 const { makeToo } = require('./lib/too');
 const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON });
+const cityFeedback = require('./lib/city-feedback').makeCityFeedback({ dataDir: DATA_DIR, too, readJSON, writeJSON });
+const cityAreas = input => {
+  if (input === undefined) return undefined;
+  const known = new Set(too.load().piirkonnad.map(area => area.id));
+  if (!Array.isArray(input) || input.length > 100 || input.some(id => typeof id !== 'string' || !known.has(id))) {
+    throw Object.assign(new Error('Vali olemasolevad kaardipiirkonnad'), { code: 400 });
+  }
+  return input;
+};
 const gps = require('./lib/navirec').makeNavirec({ dataDir: DATA_DIR, readJSON, writeJSON, too });
-const phoneGps = require('./lib/phone-gps').makePhoneGps({ too, users });
+const driverWork = require('./lib/driver-work').makeDriverWork({ dataDir: DATA_DIR, readJSON, writeJSON, too, users });
+const phoneGps = require('./lib/phone-gps').makePhoneGps({ too, users,
+  requiresWork: (data, carId, userId) => data.loigud.some(l => l.autoId === carId && too.assignedTo(data, l, userId))
+});
 const talveilm = require('./lib/talveilm').makeTalveilm();
 const kam = require('./lib/kaamerad').makeKaamerad({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, appUrl,
   areas: () => too.load().piirkonnad || [],
@@ -291,7 +303,11 @@ async function api(req, res, parts) {
   }
 
   // --- avalik kaart (ilma sisselogimiseta, ainult lugemine) ---
-  if (parts[0] === 'kaart' && parts[1] === 'avalik' && method === 'GET') return send(res, 200, too.avalik());
+  if (parts[0] === 'kaart' && parts[1] === 'avalik' && method === 'GET') {
+    const user = users.session(tok);
+    if (user?.roll !== 'admin' && users.can(user, 'toolinn')) return send(res, 403, { error: 'Ava oma piirkonna kaart' });
+    return send(res, 200, too.avalik());
+  }
 
   // --- klientide portaal (oma sessioon, küpsis rpe_cid) ---
   if (parts[0] === 'portaal') return await portal.clientRoute({ req, res, parts: parts.slice(1), method, ip, send, readBody, limited, fail });
@@ -307,6 +323,8 @@ async function api(req, res, parts) {
   const noRight = () => send(res, 403, { error: 'Sul pole sellele osale ligipääsu – küsi adminilt' });
   // Õigused osade kaupa (admin määrab kasutajate lehel)
   const P0 = parts[0];
+  const linn = !isAdmin && can('toolinn');
+  if (linn && !(P0 === 'mina' || (P0 === 'too' && parts[1] === 'linn'))) return noRight();
   if (['pakkumised', 'parsi', 'kustutatud', 'hange'].includes(P0) && !can('pakkumised')) return noRight();
   if ((P0 === 'margid' || (P0 === 'mall' && method === 'GET')) && !can('margid')) return noRight();
   if (P0 === 'tooajad' && !can('tooajad')) return noRight();
@@ -315,25 +333,29 @@ async function api(req, res, parts) {
   if (P0 === 'too') {
     try {
       const rg = { muuda: can('toojaotus'), kaik: can('tookaart'), juht: can('toojuht') };
+      if (parts[1] === 'linn') return await cityFeedback.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: { ...rg, linn }, admin: isAdmin });
       if (parts[1] === 'ilm' && parts.length === 2 && method === 'GET') {
-        if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
+        if (!rg.muuda && !rg.kaik) return noRight();
         const options = Object.fromEntries(new URL(req.url, 'http://x').searchParams);
         const area = too.load().piirkonnad.find(a => a.id === options.piirkond);
         if (!area) return send(res, 404, { error: 'Vali tööpiirkond' });
         return send(res, 200, options.mode === 'now' ? await talveilm.current(area) : await talveilm.period(area, options));
       }
       if (parts[1] === 'telefoni-gps') return await phoneGps.route({ req, res, parts: parts.slice(2), method, me, token: tok, send, readBody });
+      if (parts[1] === 'tooseanss') return await driverWork.route({ req, res, parts: parts.slice(2), method, me, token: tok, send, readBody, A, rights: rg });
       if (parts[1] === 'gps') {
         if (parts[2] === 'asukohad' && parts.length === 3 && method === 'GET') {
           if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
           const data = too.load(), all = rg.muuda || rg.kaik;
-          return send(res, 200, { autod: [...(all ? gps.locations(data) : []), ...phoneGps.positions(data, me, all)] });
+          const working = driverWork.positions(data, me, all), workingCars = new Set(working.map(row => row.autoId));
+          const tracked = [...(all ? gps.locations(data) : []), ...phoneGps.positions(data, me, all)];
+          return send(res, 200, { autod: [...tracked.filter(row => !workingCars.has(row.autoId)), ...working] });
         }
         if (!rg.muuda && !rg.kaik) return noRight();
         return await gps.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: rg });
       }
       if (parts[1] === 'kaamerad') {
-        if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
+        if (!rg.muuda && !rg.kaik) return noRight();
         return await kam.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: rg });
       }
       return await too.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, users: () => users.list(), rights: rg });
@@ -414,7 +436,7 @@ async function api(req, res, parts) {
     if (!id && method === 'GET') return send(res, 200, users.list());
     if (!id && method === 'POST') {
       const b = await readBody(req);
-      const u = users.create({ nimi: b.nimi, email: b.email, roll: b.roll, password: b.password || null, oigused: Array.isArray(b.oigused) ? b.oigused : undefined });
+      const u = users.create({ nimi: b.nimi, email: b.email, roll: b.roll, password: b.password || null, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
       let kiri = null;
       if (b.kutse) { try { await mailResetLink(req, u, true, true); kiri = 'saadetud'; } catch (e) { kiri = 'Kutse saatmine ebaõnnestus: ' + e.message; } }
       A('Kasutaja lisatud', `${u.nimi} <${u.email}> ${u.roll}${b.kutse ? ', kutse ' + kiri : ''}`);
@@ -430,7 +452,7 @@ async function api(req, res, parts) {
     if (id && method === 'PUT') {
       const b = await readBody(req);
       if (id === me.id && (b.roll === 'kasutaja' || b.aktiivne === false)) return send(res, 400, { error: 'Enda admini õigusi ega kontot ei saa siin eemaldada' });
-      const u = users.update(id, { nimi: b.nimi, email: b.email, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined, oigused: Array.isArray(b.oigused) ? b.oigused : undefined });
+      const u = users.update(id, { nimi: b.nimi, email: b.email, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
       A('Kasutajat muudeti', `${u.nimi} <${u.email}>: ` + ['nimi', 'email', 'roll', 'aktiivne', 'oigused'].filter(k => b[k] !== undefined).map(k => k + '=' + (Array.isArray(b[k]) ? b[k].join('+') : b[k])).join(', ') + (b.password ? ' parool' : ''));
       return send(res, 200, { kasutaja: users.pub(u) });
     }

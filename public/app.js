@@ -56,16 +56,17 @@ function labelCells() {
 let SET = {}, PRICES = [], ME = null, PRICES_LIVE = null;
 const isAdmin = () => !!(ME && ME.roll === 'admin');
 // Osad, kuhu kasutaja ligi pääseb (admin määrab)
-const MODS = [['pakkumised', 'Pakkumised'], ['margid', 'Märgiloendaja'], ['tooajad', 'Tööajad'], ['hinnakiri', 'Hinnakiri'], ['logi', 'Analüüsi logi'], ['portaal', 'Kliendiportaal'], ['toojaotus', 'Kaart: planeerija'], ['tookaart', 'Kaart: vaataja'], ['toojuht', 'Kaart: juht']];
-const MAP_MODS = ['toojaotus', 'tookaart', 'toojuht']; // kaardi tasemed: kasutaja saab neist ühe
+const MODS = [['pakkumised', 'Pakkumised'], ['margid', 'Märgiloendaja'], ['tooajad', 'Tööajad'], ['hinnakiri', 'Hinnakiri'], ['logi', 'Analüüsi logi'], ['portaal', 'Kliendiportaal'], ['toojaotus', 'Kaart: planeerija'], ['tookaart', 'Kaart: vaataja'], ['toojuht', 'Kaart: juht'], ['toolinn', 'Kaart: linn / tellija']];
+const MAP_MODS = ['toojaotus', 'tookaart', 'toojuht', 'toolinn']; // kaardi tasemed: kasutaja saab neist ühe
 const can = m => !!(ME && (ME.roll === 'admin' || (ME.oigused || []).includes(m)));
+const cityOnly = () => !isAdmin() && can('toolinn');
 const extCtx = () => ({ api, toast, esc, $, app, me: ME, smtpOk: !!SET.smtpOk }); // ext.js vaadetele
 // Ülemine menüü = osad; iga osa all oma alamvahekaardid
 const SECTIONS = {
   pak: { t: 'Pakkumised', tabs: [['#/', 'Nimekiri', () => can('pakkumised')], ['#/uus', 'Uus päringust', () => can('pakkumised')], ['#/hange', 'Hanke ülevaade', () => can('pakkumised')], ['#/kliendid', 'Kliendid', () => can('pakkumised')], ['#/statistika', 'Statistika', () => can('pakkumised')], ['#/hinnakiri', 'Hinnakiri', () => can('hinnakiri') || can('pakkumised')], ['#/pseaded', 'Kaaskirja seaded', () => isAdmin()]] },
   mar: { t: 'Märgiloend', tabs: [['#/margid', 'Skeemi lugemine', () => can('margid')], ['#/mall', 'Exceli mall', () => isAdmin()]] },
   too: { t: 'Töötajad', tabs: [['#/tooajad', 'Kuu ülevaade', () => can('tooajad')], ['#/tooajad/import', 'Impordi WhatsAppist', () => can('tooajad')], ['#/tooajad/nimed', 'Seo töötajate nimed', () => can('tooajad')], ['#/tooajad/reeglid', 'Reeglid', () => isAdmin()], ['#/tooajad/telegram', 'Telegram', () => isAdmin()]] },
-  toop: { t: 'Kaart', tabs: [['#/toojaotus', 'Kaart', () => can('toojaotus') || can('tookaart') || can('toojuht')]] },
+  toop: { t: 'Kaart', tabs: [['#/toojaotus', 'Kaart', () => MAP_MODS.some(can)]] },
   por: { t: 'Portaal', tabs: [['#/portaal', 'Tellimused', () => can('portaal')], ['#/portaal/kliendid', 'Kliendid', () => can('portaal')], ['#/portaal/dokumendid', 'Dokumendid', () => can('portaal')], ['#/portaal/seaded', 'Seaded', () => can('portaal')]] },
   set: { t: 'Seaded', tabs: [['#/seaded', 'Ülevaade', () => isAdmin()], ['#/haldus', 'Rakenduse seisund', () => isAdmin()], ['#/kasutajad', 'Kasutajad', () => isAdmin()], ['#/seaded/epost', 'E-post', () => isAdmin()], ['#/seaded/paringud', 'Sissetulevad päringud', () => isAdmin()], ['#/seaded/teavitused', 'Teavitused', () => isAdmin()], ['#/seaded/ai', 'Tehisaru', () => isAdmin()], ['#/seaded/susteem', 'Varukoopiad ja uuendused', () => isAdmin()], ['#/logi', 'Logid', () => can('logi')]] }
 };
@@ -167,7 +168,7 @@ async function routeOnce() {
   app.oninput = app.onchange = app.onclick = null;
   // vaated, kuhu kasutajal pole õigust → esimene lubatud vaade
   const need = { p: 'pakkumised', uus: 'pakkumised', hange: 'pakkumised', '': 'pakkumised', list: 'pakkumised', kliendid: 'pakkumised', statistika: 'pakkumised', logi: 'logi', margid: 'margid', tooajad: 'tooajad', portaal: 'portaal' }[view || ''];
-  if (ME && view === 'toojaotus' && !(can('toojaotus') || can('tookaart') || can('toojuht'))) { location.hash = '#/' + firstView(); return; }
+  if (ME && view === 'toojaotus' && !MAP_MODS.some(can)) { location.hash = '#/' + firstView(); return; }
   const admOnly = ['seaded', 'kasutajad', 'pseaded', 'mall', 'haldus'].includes(view);
   if (view === 'hinnakiri' && ME && !can('hinnakiri') && !can('pakkumised')) { location.hash = '#/' + firstView(); return; }
   if (ME && ((need && !can(need)) || (admOnly && !isAdmin()))) { const f = firstView(); if ((f || '') !== (view || '')) { location.hash = '#/' + f; return; } }
@@ -175,6 +176,7 @@ async function routeOnce() {
     RPETOO.destroy();
     document.body.classList.remove('too-top');
   }
+  if (view !== 'toojaotus') window.RPETOO_CITY?.close();
   drawSub(view);
   // Saadetud pakkumise redaktor kasutas saatmise hetke hinnakirja – teistes vaadetes jälle praegune
   if (PRICES_LIVE) { PRICES = PRICES_LIVE; PRICES_LIVE = null; }
@@ -198,7 +200,11 @@ async function routeOnce() {
     if (view === 'abi') return helpView(id);
     if (view === 'konto') return await accountView();
     if (view === 'tooajad') return await workView(id);
-    if (view === 'toojaotus') { document.body.classList.add('too-top'); return await RPETOO.view(extCtx()); }
+    if (view === 'toojaotus') {
+      if (cityOnly()) return await RPETOO_CITY.view(extCtx());
+      document.body.classList.add('too-top');
+      return await RPETOO.view(extCtx());
+    }
     if (view === 'portaal') return await RPEPortaal.view(extCtx(), id, part);
     return await listView();
   } catch (e) { if (e.message !== 'login') app.innerHTML = `<p class="pad">Viga: ${esc(e.message)}</p>`; }
@@ -1171,11 +1177,11 @@ async function workTelegram() {
   const tb = $('tg_t'); if (tb) tb.onclick = async e => { const b = e.target.closest('[data-tgs]'); if (!b) return; const inp = tb.querySelector(`[data-tgc="${CSS.escape(b.dataset.tgs)}"]`); await api('tooajad/telegram/grupp', { method: 'PUT', body: { id: b.dataset.tgs, nimi: inp.value } }); toast('Objekti nimi salvestatud.'); };
 }
 // ---------- kasutajad (admin) ----------
-const MOD_INFO = { pakkumised: 'Päringud, pakkumised, kaaskirjad', margid: 'Skeemidelt märkide lugemine ja märkide hinnapakkumine', tooajad: 'WhatsAppi ja Telegrami tööaegade arvestus ja Excel', hinnakiri: 'Vahendite hindade vaatamine', logi: 'Päringute analüüside logi', portaal: 'Klientide portaal: tellimused, kliendikontod, dokumendid', toojaotus: 'Haldab kaarti: värvib tänavad, muudab tööliike, autosid, tehnikat ja piirkondi, näeb ajalugu', tookaart: 'Näeb kogu kaarti ja tööjaotust, ei muuda midagi', toojuht: 'Väljatöötaja: näeb ainult oma auto lõike ja märgib need tehtuks (seo konto autoga: Kaart → Import ja eksport → Halda autosid)' };
+const MOD_INFO = { pakkumised: 'Päringud, pakkumised, kaaskirjad', margid: 'Skeemidelt märkide lugemine ja märkide hinnapakkumine', tooajad: 'WhatsAppi ja Telegrami tööaegade arvestus ja Excel', hinnakiri: 'Vahendite hindade vaatamine', logi: 'Päringute analüüside logi', portaal: 'Klientide portaal: tellimused, kliendikontod, dokumendid', toojaotus: 'Haldab kaarti: värvib tänavad, muudab tööliike, autosid, tehnikat ja piirkondi, näeb ajalugu', tookaart: 'Näeb kogu kaarti ja tööjaotust, ei muuda midagi', toojuht: 'Töötaja näeb talle määratud lõike ning saab tööd alustada ja lõpetada', toolinn: 'Näeb valitud piirkondade tööseisu, esitab teateid ja jälgib nende lahendamist' };
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase() || '?';
 const ago = d => { if (!d) return 'pole veel sisse loginud'; const m = (Date.now() - new Date(d)) / 60000; if (m < 2) return 'just praegu'; if (m < 60) return Math.round(m) + ' min tagasi'; if (m < 1440) return Math.round(m / 60) + ' h tagasi'; if (m < 2880) return 'eile'; return fmtDate(d); };
 async function usersView() {
-  const list = await api('kasutajad');
+  const [list, city] = await Promise.all([api('kasutajad'), api('too/linn/piirkonnad')]);
   const smtp = SET.smtpOk;
   const admins = list.filter(u => u.roll === 'admin').length;
   app.innerHTML = `<div class="wrap"><div class="phead"><h1>Kasutajad</h1><button class="pri" id="u_new">+ Lisa kasutaja</button></div>
@@ -1217,9 +1223,10 @@ async function usersView() {
       <div class="dbody">
         <div class="g2"><label>Nimi<input name="nimi" required value="${esc(u ? u.nimi : '')}"></label><label>E-post<input name="email" type="email" required value="${esc(u ? u.email : '')}"></label></div>
         <div class="dsec"><b>Roll</b><div class="seg" role="radiogroup" aria-label="Roll">${[['kasutaja', 'Kasutaja', 'Näeb ainult valitud osi'], ['admin', 'Admin', 'Kõik osad, kasutajad ja seaded']].map(([v, t, h]) => `<label class="segopt"><input type="radio" name="roll" value="${v}"${(u ? u.roll : 'kasutaja') === v ? ' checked' : ''}${self ? ' disabled' : ''}><span><b>${t}</b><small>${h}</small></span></label>`).join('')}</div></div>
-        <div class="dsec" id="u_rights"><b>Ligipääs</b><div class="mods">${MODS.filter(([m]) => !MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div>
-          <b style="display:block;margin:14px 0 2px">Kaart</b><small style="display:block;color:var(--mut);margin-bottom:6px">Kaardi ja tööjaotuse õigus. Vali üks tase: planeerija haldab kõike, vaataja ainult vaatab, juht märgib oma auto lõigud tehtuks.</small>
-          <div class="mods" id="u_map">${MODS.filter(([m]) => MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div></div>
+        <div class="dsec" id="u_rights"><div id="u_main_rights"><b>Ligipääs</b><div class="mods">${MODS.filter(([m]) => !MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div></div>
+          <b style="display:block;margin:14px 0 2px">Kaart</b><small style="display:block;color:var(--mut);margin-bottom:6px">Vali kaardile üks ligipääsutase.</small>
+          <div class="mods" id="u_map">${MODS.filter(([m]) => MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div>
+          <fieldset id="u_city_areas" class="user-city-areas" hidden><legend>Tellija lubatud piirkonnad</legend>${city.piirkonnad.length ? city.piirkonnad.map(p => `<label><input type="checkbox" name="linnapiirkond" value="${esc(p.id)}"${u?.linnapiirkonnad?.includes(p.id) ? ' checked' : ''}> ${esc(p.nimi)}</label>`).join('') : '<p class="hint">Loo piirkond kaardi seadetes.</p>'}</fieldset></div>
         ${isNew ? `<div class="dsec"><b>Parool</b><div class="seg" role="radiogroup" aria-label="Parool">
           <label class="segopt"><input type="radio" name="pw_mode" value="kutse"${smtp ? ' checked' : ' disabled'}><span><b>Saada kutse e-postiga</b><small>${smtp ? 'Kasutaja määrab ise parooli' : 'E-post on seadistamata'}</small></span></label>
           <label class="segopt"><input type="radio" name="pw_mode" value="pw"${smtp ? '' : ' checked'}><span><b>Määra parool ise</b><small>Ütle parool kasutajale ise</small></span></label></div>
@@ -1231,9 +1238,25 @@ async function usersView() {
       </div>
       <div class="dfoot">${!isNew && !self ? '<button type="button" class="dang" id="u_del">Kustuta kasutaja</button>' : ''}<span class="sp"></span><button type="button" class="dclose2">Tühista</button><button class="pri" type="submit">${isNew ? 'Lisa kasutaja' : 'Salvesta'}</button></div></form>`;
     const f = $('uform');
-    const syncRole = () => { const adm = f.roll.value === 'admin'; $('u_rights').classList.toggle('dis', adm); $('u_rights').querySelectorAll('input').forEach(i => { i.disabled = adm; }); };
+    const syncRole = () => {
+      const adm = f.roll.value === 'admin', cityMode = !adm && f.oig_toolinn.checked;
+      $('u_rights').classList.toggle('dis', adm);
+      $('u_main_rights').hidden = cityMode;
+      $('u_city_areas').hidden = !cityMode;
+      $('u_rights').querySelectorAll('input').forEach(i => {
+        i.disabled = adm || (cityMode && $('u_main_rights').contains(i)) || (!cityMode && $('u_city_areas').contains(i));
+      });
+    };
     const syncPw = () => { if (isNew) f.password.hidden = f.pw_mode.value !== 'pw'; };
-    f.addEventListener('change', e => { if (e.target.checked && e.target.name && e.target.name.startsWith('oig_') && MAP_MODS.includes(e.target.name.slice(4))) MAP_MODS.forEach(m => { if ('oig_' + m !== e.target.name && f['oig_' + m]) f['oig_' + m].checked = false; }); if (e.target.name === 'roll') syncRole(); if (e.target.name === 'pw_mode') { syncPw(); if (!f.password.hidden) f.password.focus(); } });
+    f.addEventListener('change', e => {
+      const name = e.target.name;
+      if (name?.startsWith('oig_') && MAP_MODS.includes(name.slice(4))) {
+        if (e.target.checked) MAP_MODS.forEach(m => { if ('oig_' + m !== name) f['oig_' + m].checked = false; });
+        syncRole();
+      }
+      if (name === 'roll') syncRole();
+      if (name === 'pw_mode') { syncPw(); if (!f.password.hidden) f.password.focus(); }
+    });
     syncRole(); syncPw();
     const close = () => d.close();
     d.querySelector('.dclose').onclick = close; d.querySelector('.dclose2').onclick = close;
@@ -1245,14 +1268,15 @@ async function usersView() {
       e.preventDefault();
       const fd = new FormData(f); const roll = self ? u.roll : fd.get('roll');
       const oigused = MODS.map(([m]) => m).filter(m => fd.get('oig_' + m));
+      const cityScope = oigused.includes('toolinn') ? { linnapiirkonnad: fd.getAll('linnapiirkond') } : {};
       try {
         if (isNew) {
           const kutse = fd.get('pw_mode') === 'kutse';
           if (!kutse && String(fd.get('password') || '').length < 8) { toast('Määra vähemalt 8-märgiline parool või saada kutse.'); return; }
-          const r = await api('kasutajad', { method: 'POST', body: { nimi: fd.get('nimi'), email: fd.get('email'), roll, password: kutse ? '' : fd.get('password'), kutse, oigused } });
+          const r = await api('kasutajad', { method: 'POST', body: { nimi: fd.get('nimi'), email: fd.get('email'), roll, password: kutse ? '' : fd.get('password'), kutse, oigused, ...cityScope } });
           toast(r.kiri === 'saadetud' ? 'Kasutaja lisatud, kutse saadetud.' : r.kiri ? 'Kasutaja lisatud. ' + r.kiri : 'Kasutaja lisatud.');
         } else {
-          const body = { nimi: fd.get('nimi'), email: fd.get('email'), roll, oigused };
+          const body = { nimi: fd.get('nimi'), email: fd.get('email'), roll, oigused, ...cityScope };
           if (!self) body.aktiivne = !!fd.get('aktiivne');
           const pw = $('u_pw') && $('u_pw').value; if (pw) body.password = pw;
           await api('kasutajad/' + u.id, { method: 'PUT', body }); toast('Salvestatud.');
@@ -3119,7 +3143,7 @@ async function boot() {
   if (tm) return showReset(tm[1]);
   if (!m.kasutaja) return showLogin();
   ME = m.kasutaja;
-  [SET, PRICES] = await Promise.all([api('seaded'), can('hinnakiri') || can('pakkumised') ? api('hinnakiri').catch(() => []) : []]);
+  [SET, PRICES] = await Promise.all([cityOnly() ? {} : api('seaded'), can('hinnakiri') || can('pakkumised') ? api('hinnakiri').catch(() => []) : []]);
   navUser();
   route();
 }

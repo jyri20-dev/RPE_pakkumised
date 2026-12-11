@@ -194,6 +194,7 @@ button.stg-ar-del:hover{background:var(--red);filter:brightness(.92)}
             <button type="button" data-a="ren" aria-expanded="false">Nimeta ümber</button>
             <button type="button" data-a="frame" title="Salvesta kaardil praegu nähtav ala selle piirkonna kaadriks">Salvesta praegune kaader</button>
             <button type="button" data-a="desc" aria-expanded="false">Töö kirjeldus</button>
+            <button type="button" data-a="avalik" aria-expanded="false">${p.avalik ? 'Avalik kaart: nähtav' : 'Avalik kaart: peidetud'}</button>
             <button type="button" class="stg-dang stg-ar-sp" data-a="del" aria-expanded="false">Kustuta</button>
           </div>
           <div class="stg-ar-pn" role="region" aria-live="polite"></div></article>`;
@@ -245,6 +246,17 @@ button.stg-ar-del:hover{background:var(--red);filter:brightness(.92)}
           await ctx.J('piirkond', { id, nimi: p.nimi, kirjeldus: ta.value }); ctx.toast('Kirjeldus salvestatud'); await refreshAll();
         });
         el.querySelector('[data-c]').onclick = () => { closePanel(); btn('desc').focus(); };
+      };
+
+      btn('avalik').onclick = () => {
+        const p = P(), pane = toggle('avalik', `<p>Piirkonna töölõike ja nende olekut näeb avalikul kaardil igaüks, kellel on link.</p><div class="stg-actions"><button type="button" class="pri" data-publish>${p.avalik ? 'Peida avalikult kaardilt' : 'Kuva avalikul kaardil'}</button></div>`);
+        if (!pane) return;
+        const button = pane.querySelector('[data-publish]');
+        button.onclick = () => run(button, async () => {
+          await ctx.J('piirkond', { id, nimi: p.nimi, avalik: !p.avalik });
+          ctx.toast(p.avalik ? 'Piirkond peidetud avalikult kaardilt' : 'Piirkond avalikul kaardil nähtav');
+          await refreshAll();
+        });
       };
 
       btn('del').onclick = () => {

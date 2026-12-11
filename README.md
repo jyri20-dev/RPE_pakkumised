@@ -38,7 +38,7 @@ Menüüst **Kaart** avad tööjaotuse kaardi (Maa-ameti ortofoto, Maa-ameti kaar
 
 Piirkonna nupud on kaardi vasakul tööriistapaneelil; **+** avab piirkondade haldamise (oma piirkonna lisamine nime järgi või kaadrist, ümbernimetamine, kaadri uuendamine, kustutamine; kiirvalikus on Keila ja Viimsi vald). **Impordi nimekiri…** loeb objektide nimekirja (`nr; tänav; masin; laius; märkus`, Keila PDF-i 58 objekti on sisseehitatud): masin „Džiip“ → roheline, „Hako / Avant“ → punane, küsimärk, kaks masinat või labidas → segatöö (kollane); objektid on ⚠ märgiga, kuni need kaardil tänavaga siduda. Piirkonnal on oma töökirjeldus.
 
-Õigused (Seaded → Kasutajad): **Tööjaotus: planeerija** muudab kõike, **vaataja** näeb kogu kaarti ja ajalugu, **juht** näeb ainult talle seotud auto lõike (telefonis) ja märgib need linnukesega tehtuks. Iga muudatus läheb ajalukku (kes, mida, millal). **PDF väljavõte**: legend, värviline skeem ja nimekiri (nr, lõik, töö, auto, laius, staatus).
+Õigused (Seaded → Kasutajad): **Kaart: planeerija** muudab tööjaotust, **Kaart: vaataja** näeb kogu töökaarti ja ajalugu, **Kaart: juht** avab oma töölõigud ning **Kaart: linn / tellija** avab ainult kontole lubatud piirkonnad. Iga muudatus läheb ajalukku (kes, mida, millal). **PDF väljavõte** sisaldab legendi, värvilist skeemi ja lõikude nimekirja.
 
 ## Mida see teeb
 
@@ -166,6 +166,14 @@ Planeerija saab käsuga **Vali tänav** siduda tänava tööga või käsuga **Jo
 - **Kaart → Kaardi seaded → Tööliigid.** Vali tööliigi **Hooldusrühm** tegeliku hooldusplaani järgi. Seisunditaseme kihid kasutavad neid tööliike. Hooldusrühma järgi saab tööde ülevaadet filtreerida.
 - **Kaart → Ilm ja teeolud.** Kaardil on kohe näha õhutemperatuur, tuul, sadu ja lumi. TarkTee värske lume- või libedushoiatus ilmub ilmapaneelis koos mõõtejaama nimega ja vastava kaamera pildi all. Lisa piirkonna kaamerad valikus **Kaamerate seaded → Impordi teekaamerad**. Nupp **Ilm ja teeolud** avab 48 tunni prognoosi, päevavaate, kuni 93-päevase ajaloo väljavõtte ja **Teeilmajaamad** koos mõõteaegadega.
 
-**Auto asukoht juhi telefonist.** Ava **Kaart → Kaardi seaded → Autod**, märgi auto juht ja vali väljal **GPS-allikas kaardil** tema telefon. Juhi kontol peab olema ligipääs kaardile. Juht avab telefonis RPE Halduse HTTPS-aadressi, vajutab kaardi all **Jaga GPS-i**, valib auto ja lubab brauserile asukoha. Planeerija ja kogu töökaardi vaataja näevad autot kihis **Autod reaalajas (GPS)**. Juht saab jagamise lõpetada samast kohast. Hoia kaart jagamise ajal avatuna. Server hoiab jagamise ajal mälus ainult viimast asukohta, mis aegub minutiga, kui telefon enam asukohta ei saada.
+**Auto asukoha jagamine ilma tööseansita.** Ava **Kaart → Kaardi seaded → Autod**, märgi auto juht ja vali väljal **GPS-allikas kaardil** tema telefon. Ilma määratud töölõikudeta juht saab HTTPS-aadressil vajutada **Jaga GPS-i**, valida auto ja lubada asukoha. Planeerija ja töökaardi vaataja näevad autot kihis **Autod reaalajas (GPS)**. Viimane asukoht aegub minutiga, kui telefon lõpetab asukoha saatmise.
 
-**Avalik kaart:** `/kaart` (ehk `/kaart.html`) näitab piirkonna tänavaid ja värve ilma sisselogimiseta, ainult lugemiseks. Avalikus andmes ei ole autosid, töötajaid ega märkusi (`GET /api/kaart/avalik`).
+### Tellija kaart ja töökäik
+
+- **Tellija konto.** Ava **Seaded → Kasutajad**, vali **Kaart: linn / tellija** ja märgi **Tellija lubatud piirkonnad**. Tellija saab kaardil lõigu valida, saata probleemi, märkuse või soovituse ning jälgida enda teate olekut. **Teehoiatused** näitavad teateid planeerijale ja vastava lõigu töötajale. Planeerija märgib teate töösse või lahendatuks.
+- **Töötaja määramine.** Anna kontole õigus **Kaart: juht**. Vali lõigu muutmisel või mitme lõigu korraga muutmisel **Töötaja**. Isiklik määrang lubab tööd ka ilma autota. Valik **Auto järgi** kasutab autole määratud töötajaid.
+- **Töö telefonis.** Ava kaart HTTPS-aadressilt, vali punane töölõik ja vajuta **Alusta tööd**. Asukohaõigusega telefon saadab GPS-punkte aktiivse töö ajal. Viie minuti jooksul ühes kohas seismisel vali **Labidatöö**, **Puhkepaus** või **Muu**. Lõpus vajuta **Lõpeta töö** ja vali, kas lõik sai valmis. Hoia kaart GPS-i edastamiseks esiplaanil.
+- **Planeerija Töökäik.** Kaardi all avab **Töökäik** aktiivsed ja lõpetatud tööseansid, ajad, seisaku põhjused ning kaardijäljed. Lõpetatud tööseansse koos jälgedega säilitatakse kuni 30 päeva, maksimaalselt 500 seanssi.
+- **Android.** Test-APK ja ehitusjuhend kasutavad sama HTTPS-aadressi ja RPE Halduse kontot. Rakenduse lähtekood on kaustas [android](android/README.md).
+
+**Avalik kaart:** `/kaart` näitab ilma sisselogimiseta ainult piirkondi, mille planeerija on **Kaardi seaded → Piirkonnad → Avalik kaart** all eraldi avaldanud. Avalikus vaates on lõigu asukoht ja töö olek.
