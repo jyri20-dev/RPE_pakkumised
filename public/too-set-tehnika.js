@@ -59,7 +59,7 @@
   }
 
   (window.RPETOO_SETTINGS = window.RPETOO_SETTINGS || {}).tehnika = {
-    title: 'Tehnika ja värvid', icon: '🎨',
+    title: 'Kategooriad ja värvid', icon: '◈',
     desc: 'Tehnika (nt Džiip, Hako / Avant) määrab lõigu värvi kaardil, legendis ja avalikus kaardivaates. Siin lisad tehnikat, muudad värvi ja nime ning seod töötajad ja autod.',
     count: ctx => ctx.D().tehnika.length,
     render(box, ctx) {
@@ -103,7 +103,7 @@
 
       // ---- ülemine „Lisa tehnika“ kaart ----
       const addCard = `<form class="stg-card add stg-th-add" id="stg_th_add" novalidate aria-labelledby="stg_th_addh">
-        <h3 id="stg_th_addh">Lisa tehnika</h3>
+        <h3 id="stg_th_addh">Lisa kategooria</h3>
         <div class="stg-th-form">
           <div class="stg-th-addrow">
             <label class="stg-field"><span>Nimi</span><input type="text" id="stg_th_nimi" maxlength="60" placeholder="nt Džiip või Hako / Avant" autocomplete="off" required></label>
@@ -120,8 +120,8 @@
           <div class="stg-th-head"><div><h3>${E(t.nimi)}</h3>${t.kirjeldus ? `<p class="stg-th-desc">${E(t.kirjeldus)}</p>` : ''}
             <div class="stg-th-stats"><span class="stg-chip"><span class="stg-sw" style="background:${E(t.varv)}"></span>${E(t.varv)}</span><span class="stg-chip">${plural(n, 'lõik', 'lõiku')}</span><span class="stg-chip">${plural(myCars.length, 'auto', 'autot')}</span></div></div>
             <div class="stg-actions"><button type="button" data-act="edit" aria-label="Muuda tehnikat ${E(t.nimi)}">✎ Muuda</button><button type="button" class="stg-dang" data-act="del" aria-label="Kustuta tehnika ${E(t.nimi)}">Kustuta</button></div></div>
-          <div class="stg-th-two"><div class="stg-th-sec"><span class="stg-lbl">Töötajad</span>${users.length || ws.length ? `<div class="stg-th-chips">${ws.map(u => `<span class="stg-chip">👤 ${E(u.nimi)}</span>`).join('') || '<span class="stg-th-none">Töötajaid pole seotud</span>'}</div>` : '<span class="stg-th-none">Kasutajate nimekiri pole saadaval</span>'}</div>
-          <div class="stg-th-sec"><span class="stg-lbl">Autod</span><div class="stg-th-chips">${myCars.map(a => `<span class="stg-chip">🚜 ${E(carLbl(a))}</span>`).join('') || '<span class="stg-th-none">Autosid pole seotud</span>'}</div></div></div>
+          <div class="stg-th-two"><div class="stg-th-sec"><span class="stg-lbl">Töötajad</span>${users.length || ws.length ? `<div class="stg-th-chips">${ws.map(u => `<span class="stg-chip">${E(u.nimi)}</span>`).join('') || '<span class="stg-th-none">Töötajaid pole seotud</span>'}</div>` : '<span class="stg-th-none">Kasutajate nimekiri pole saadaval</span>'}</div>
+          <div class="stg-th-sec"><span class="stg-lbl">Autod</span><div class="stg-th-chips">${myCars.map(a => `<span class="stg-chip">${E(carLbl(a))}</span>`).join('') || '<span class="stg-th-none">Autosid pole seotud</span>'}</div></div></div>
         </div>`;
       }
 

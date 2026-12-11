@@ -70,7 +70,7 @@
         <label class="stg-field"><span>Registrinumber</span><input name="number" maxlength="20" placeholder="123 ABC" autocomplete="off" style="text-transform:uppercase" value="${E(v.number)}"></label>
         <label class="stg-field"><span>Mark</span><input name="mark" maxlength="40" placeholder="Suzuki, Hako…" autocomplete="off" value="${E(v.mark)}"></label>
         <label class="stg-field"><span>Masina liik</span><input name="liik" maxlength="40" placeholder="maastur, traktor…" autocomplete="off" value="${E(v.liik)}"></label>
-        <label class="stg-field stg-car-color"><span>Tehnika</span><select name="tehnikaId"><option value="">– määramata –</option>${(D.tehnika || []).map(t => `<option value="${E(t.id)}"${v.tehnikaId === t.id ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select></label>
+        <label class="stg-field stg-car-color"><span>Kategooria</span><select name="tehnikaId"><option value="">– määramata –</option>${(D.tehnika || []).map(t => `<option value="${E(t.id)}"${v.tehnikaId === t.id ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select></label>
         <div class="stg-field stg-car-color"><span id="stg-car-vl-${px}">Värv kaardil</span>
           <div class="stg-car-colorrow" role="group" aria-labelledby="stg-car-vl-${px}">
             <input type="color" name="varv" value="${E(v.varv)}" aria-label="Vali värv">
@@ -144,7 +144,7 @@
     const nLoik = (D.loigud || []).filter(l => l.autoId === a.id).length;
     const sub = [a.mark, a.liik].filter(Boolean).map(E).join(' · ');
     return `<div class="stg-card stg-car-card" data-car="${E(a.id)}">
-      <div class="stg-car-badge" style="background:${E(a.varv)}" aria-hidden="true">🚜</div>
+      <div class="stg-car-badge" style="background:${E(a.varv)}" aria-hidden="true"></div>
       <div class="stg-car-main">
         <div class="stg-car-title"><h3 class="stg-car-name">${E(a.nimi)}</h3>${a.number ? `<span class="stg-car-nr" title="Registrinumber">${E(a.number)}</span>` : '<span class="stg-car-nr none">number puudub</span>'}</div>
         ${sub ? `<p class="stg-car-sub">${sub}</p>` : ''}
@@ -219,7 +219,7 @@
   }
 
   (window.RPETOO_SETTINGS = window.RPETOO_SETTINGS || {}).autod = {
-    title: 'Autod', icon: '🚜',
+    title: 'Autod ja juhid', icon: '▰',
     desc: 'Masinad ja autod: nimi, number, tehnika ja juhid, kes autot kaardil näevad.',
     count: ctx => (ctx.D().autod || []).length,
     render

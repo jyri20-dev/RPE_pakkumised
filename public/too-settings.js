@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const REG = root.RPETOO_SETTINGS = root.RPETOO_SETTINGS || {};
-  const GROUPS = [['Haldus', ['toolaadid', 'tehnika', 'autod', 'piirkonnad', 'kaamerad', 'gps']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
+  const GROUPS = [['Haldus', ['toolaadid', 'tehnika', 'autod', 'tootajad', 'piirkonnad', 'kaamerad', 'gps']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let host = null, cur = '', ctxG = null, prevFocus = null;
 
@@ -48,5 +48,30 @@
     show(REG[start] ? start : first);
     const b = host.querySelector('.stg-ni[aria-selected=true]'); if (b) b.focus();
   }
+  REG.tootajad = {
+    title: 'Töötajad', icon: '♙',
+    desc: 'Kaardi juhid ning nende seosed kategooriate, autode ja töölõikudega.',
+    count: ctx => ctx.D().kasutajad.filter(u => u.juht).length,
+    render(box, ctx) {
+      const { kasutajad, autod, tehnika, loigud } = ctx.D(), E = ctx.E;
+      const workers = kasutajad.filter(u => u.juht).sort((a, b) => a.nimi.localeCompare(b.nimi, 'et'));
+      box.innerHTML = `<div class="stg-actions">
+        ${ctx.X.me?.roll === 'admin' ? '<a href="#/kasutajad" class="btn pri" data-accounts>Halda kasutajakontosid</a>' : ''}
+        <button type="button" data-sec-go="autod">Seo juhid autodega</button>
+        <button type="button" data-sec-go="tehnika">Seo töötajad kategooriatega</button>
+      </div>
+      <p class="stg-note">Töölõigule saab määrata aktiivse kasutaja, kellel on õigus „Kaart: juht“.</p>
+      <div class="fleet-roster">${workers.map(u => {
+        const cars = autod.filter(a => a.kasutajad?.includes(u.id)).map(a => [a.nimi, a.number].filter(Boolean).join(' '));
+        const categories = tehnika.filter(t => t.tootajad?.includes(u.id)).map(t => t.nimi);
+        const count = loigud.filter(l => l.juhtId === u.id).length;
+        return `<article class="stg-card"><h3>${E(u.nimi)}</h3><p>${E(u.email)}</p>
+          <p>Autod · ${E(cars.join(', ') || 'Määramata')}</p>
+          <p>Kategooriad · ${E(categories.join(', ') || 'Määramata')}</p><small>Nimeliselt määratud töölõike ${count}</small></article>`;
+      }).join('') || '<p class="stg-empty">Ühelgi aktiivsel kasutajal pole veel juhi kaardiõigust.</p>'}</div>`;
+      box.querySelector('[data-accounts]')?.addEventListener('click', ctx.close);
+      box.querySelectorAll('[data-sec-go]').forEach(b => b.onclick = () => ctx.go(b.dataset.secGo));
+    }
+  };
   root.RPETOO_SHELL = { open, close, isOpen: () => !!host, current: () => cur, refreshNav: () => { if (host) { host.querySelector('.stg-nav').innerHTML = navHtml(ctxG); bindNav(); } } };
 })(window);

@@ -1,0 +1,25 @@
+/* Planeerija kaardipaneel */
+.map-tools .fleet-plan { display: grid; gap: 12px; margin-bottom: 4px; }
+.map-tools .fleet-plan fieldset { display: grid; gap: 5px; min-inline-size: 0; margin: 0; padding: 8px; border: 1px solid var(--stroke); border-radius: 4px; }
+.map-tools .fleet-plan legend { padding: 0 4px; font-size: 13px; font-weight: 680; color: var(--text); }
+.map-tools .fleet-plan label { margin: 2px 0 0; color: var(--subtle); font-size: 12px; }
+.map-tools .fleet-plan select { width: 100%; margin: 0; min-height: 36px; border-radius: 4px; }
+.fleet-category { position: relative; }
+.fleet-category i { position: absolute; inset: 50% auto auto 9px; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 2px; background: var(--fleet-color); border: 1px solid rgb(0 0 0 / 18%); pointer-events: none; }
+.map-tools .fleet-category select { padding-inline-start: 28px; }
+.fleet-plan small, .fleet-readonly { color: var(--subtle); line-height: 1.4; }
+.map-tools .fleet-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.tw .map-tools .fleet-modes button { white-space: nowrap; min-width: 0; padding-inline: 3px; border-radius: 4px; font-size: 12px; }
+.map-tools .fleet-modes button[aria-pressed=true] { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); font-weight: 700; }
+.map-tools .map-work > summary > .map-command-icon { flex: 0 0 16px; margin-inline: 5px; color: var(--accent-strong); }
+.fleet-admin { display: grid; gap: 4px; }
+.map-tools .fleet-admin button { display: flex; justify-content: space-between; align-items: center; border-radius: 4px; text-align: left; }
+.fleet-roster { display: grid; gap: 8px; }
+.fleet-roster p { margin: 4px 0; overflow-wrap: anywhere; }
+#t_draw_open { display: none; }
+@media (max-width: 800px) {
+  .map-tools .fleet-plan :is(select, button), .map-tools .fleet-admin button { min-height: 42px; }
+  .tw.fold #t_draw_open:not([hidden]) { display: block; position: absolute; z-index: 450; inset: auto auto 45px 8px; min-height: 42px; border-radius: 4px; }
+}
+.map-tools .fleet-filter { display: grid; gap: 4px; margin: 8px 0; color: var(--subtle); }
+.map-tools .fleet-filter select { margin: 0; border-radius: 4px; }
