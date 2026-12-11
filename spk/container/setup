@@ -24,8 +24,20 @@ PORT="${PORT:-8573}"
 
 printf '%s\n' "$SHARE" | awk 'NR != 1 || $0 !~ /^\/volume[1-9][0-9]*\/[A-Za-z0-9][A-Za-z0-9._ -]*$/ { bad=1 } END { exit bad || !NR }' ||
   fail 'Vali viisardis NAS-i jagatud kaust või sisesta täielik tee, näiteks /volume2/RpeHaldus.'
-[ -d "$SHARE" ] && [ "$(cd "$SHARE" && pwd -P)" = "$SHARE" ] ||
-  fail 'Valitud jagatud kaust peab olema olemas ja asuma NAS-i kohalikul kettal.'
+VOLUME="${SHARE%/*}"
+RIGHTS="DSM → Control Panel → Shared Folder → ${SHARE##*/} → Edit → Permissions → System internal user → $PKG → Read/Write."
+[ -d "$VOLUME" ] || fail "NAS-i köide $VOLUME ei ole paigaldajale saadaval. Kontrolli Storage Managerit."
+[ -x "$VOLUME" ] || fail "Paigaldajal puudub ligipääs köitele $VOLUME. $RIGHTS"
+[ -d "$SHARE" ] || fail "Kausta $SHARE ei leitud või see pole paketikontole nähtav. Kontrolli kausta täpset nime ja köidet. $RIGHTS"
+[ -x "$SHARE" ] || fail "Paigaldaja ei saa kausta $SHARE avada. $RIGHTS"
+VOLUME_REAL="$(cd "$VOLUME" 2>/dev/null && pwd -P)" ||
+  fail "Köite $VOLUME tegelikku teed ei saanud lugeda. $RIGHTS"
+SHARE_REAL="$(cd "$SHARE" 2>/dev/null && pwd -P)" ||
+  fail "Kausta $SHARE tegelikku teed ei saanud lugeda. $RIGHTS"
+[ "$SHARE_REAL" = "$VOLUME_REAL/${SHARE##*/}" ] ||
+  fail "Kaust $SHARE viitab mujale. Vali NAS-i köitelt eraldi kohalik jagatud kaust."
+printf '%s\n' "$SHARE_REAL" | awk 'NR != 1 || $0 !~ /^[/][A-Za-z0-9._@ /-]+$/ { bad=1 } END { exit bad || !NR }' ||
+  fail "Kausta $SHARE tegelikku teed ei saa konteinerile edastada."
 case "$PORT" in ''|*[!0-9]*) fail 'Vigane port.' ;; esac
 [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ] || fail 'Port peab olema vahemikus 1024–65535.'
 for net in "$IP" "$SUBNET" "$GATEWAY"; do
@@ -83,7 +95,7 @@ copy_tree() {
 copied=
 if [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ]; then
   stage="$(mktemp -d "$SHARE/.rpe-migratsioon.XXXXXX")" ||
-    fail 'RPEPakkumised vajab jagatud kaustas kirjutamisõigust. Lisa DSM-is süsteemi sisekasutajale lugemis- ja kirjutamisõigus.'
+    fail "Paigaldaja ei saa luua andmekausta kausta $SHARE. $RIGHTS"
   trap 'rm -rf -- "$stage"' EXIT
   mkdir "$stage/data" "$stage/varukoopiad"
   copy_tree "$SOURCE" "$stage/data"
@@ -129,10 +141,10 @@ services:
       RPE_BACKUP_DIR: /varukoopiad
     volumes:
       - type: bind
-        source: "$ROOT/data"
+        source: "$SHARE_REAL/rpe-haldus/data"
         target: /data
       - type: bind
-        source: "$ROOT/varukoopiad"
+        source: "$SHARE_REAL/rpe-haldus/varukoopiad"
         target: /varukoopiad
     networks:
       rpe_lan:
