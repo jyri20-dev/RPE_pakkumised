@@ -50,22 +50,41 @@ if command -v ip >/dev/null 2>&1 && ip -o -4 addr show | awk -v ip="$IP" '{split
   fail 'See IP-aadress kuulub juba NAS-ile. Vali konteinerile vaba aadress.'
 fi
 
+# Validate the package and read both sources before creating the destination.
+uid="$(id -u)"; gid="$(id -g)"
+[ "$uid" -ne 0 ] || fail 'Pakett peab käivituma DSM-i RPEPakkumised sisekasutajana.'
+IMAGE="$(cat "$DEST/container/image-name" 2>/dev/null)" || fail 'SPK-s puudub kaasapandud konteineripilt.'
+case "$IMAGE" in rpe-haldus:*) ;; *) fail 'SPK-s puudub kaasapandud konteineripilt.' ;; esac
+
 ROOT="$SHARE/rpe-haldus"
 OLD_SHARE="$(old share)"
 SOURCE="$VAR/data"
-[ -z "$OLD_SHARE" ] || SOURCE="$OLD_SHARE/rpe-haldus/data"
+BACKUPS="$VAR/varukoopiad"
+if [ -n "$OLD_SHARE" ]; then
+  SOURCE="$OLD_SHARE/rpe-haldus/data"
+  BACKUPS="$OLD_SHARE/rpe-haldus/varukoopiad"
+  [ -d "$SOURCE" ] && [ ! -L "$SOURCE" ] && [ -r "$SOURCE" ] && [ -x "$SOURCE" ] ||
+    fail 'Eelmise paigalduse andmekaust puudub või sellele pole ligipääsu. Ühenda varasem jagatud kaust ja proovi uuesti.'
+fi
+
+copy_tree() {
+  src="$1"; dst="$2"
+  [ -e "$src" ] || return 0
+  [ -d "$src" ] && [ ! -L "$src" ] || fail 'Kolimise allikas peab olema tavaline kaust.'
+  unusual="$(find "$src" ! -type d ! -type f -print -quit)" || fail 'Lähtekausta ei saanud kontrollida.'
+  [ -z "$unusual" ] || fail 'Lähtekaustas on viit või erifail. Kontrolli kausta enne kolimist.'
+  cp -Rp "$src/." "$dst/" || fail 'Kopeerimine ebaõnnestus. Algne kaust jäi alles.'
+  diff -qr "$src" "$dst" >/dev/null || fail 'Koopia kontroll ebaõnnestus. Algne kaust jäi alles.'
+}
 copied=
 if [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ]; then
   stage="$(mktemp -d "$SHARE/.rpe-migratsioon.XXXXXX")" ||
     fail 'RPEPakkumised vajab jagatud kaustas kirjutamisõigust. Lisa DSM-is süsteemi sisekasutajale lugemis- ja kirjutamisõigus.'
   trap 'rm -rf -- "$stage"' EXIT
   mkdir "$stage/data" "$stage/varukoopiad"
-  if [ -d "$SOURCE" ]; then
-    [ -z "$(find "$SOURCE" ! -type d ! -type f -print -quit)" ] || fail 'Andmekaustas on viit või erifail. Kontrolli kausta enne kolimist.'
-    cp -Rp "$SOURCE/." "$stage/data/" || fail 'Andmete kopeerimine ebaõnnestus. Algne andmekaust jäi alles.'
-    diff -qr "$SOURCE" "$stage/data" >/dev/null || fail 'Andmete kontroll ebaõnnestus. Algne andmekaust jäi alles.'
-    copied=1
-  fi
+  copy_tree "$SOURCE" "$stage/data"
+  copy_tree "$BACKUPS" "$stage/varukoopiad"
+  copied=1
   printf '%s\n' "$PKG" > "$stage/.rpe-owner"
   [ ! -e "$ROOT" ] && mv -T "$stage" "$ROOT" || fail 'Sihtkaust loodi vahepeal. Kontrolli sihtkausta.'
   trap - EXIT
@@ -77,17 +96,14 @@ for dir in "$ROOT" "$ROOT/data" "$ROOT/varukoopiad"; do
   [ -d "$dir" ] && [ ! -L "$dir" ] && [ "$(stat -c %u "$dir")" = "$(id -u)" ] && [ -w "$dir" ] ||
     fail 'RPE andmekaust peab kuuluma paketi sisekasutajale ja olema kirjutatav.'
 done
-if [ -d "$SOURCE" ] && [ "$SOURCE" != "$ROOT/data" ] && [ -z "$copied" ] && [ -n "$(ls -A "$SOURCE")" ]; then
-  diff -qr "$SOURCE" "$ROOT/data" >/dev/null ||
+if [ "$SOURCE" != "$ROOT/data" ] && [ -z "$copied" ]; then
+  same_or_empty() { [ ! -d "$1" ] || [ -z "$(ls -A "$1")" ] || diff -qr "$1" "$2" >/dev/null; }
+  same_or_empty "$SOURCE" "$ROOT/data" && same_or_empty "$BACKUPS" "$ROOT/varukoopiad" ||
     fail 'Selles sihtkaustas on juba teised RPE andmed. Vali tühi jagatud kaust või jäta uuendamisel kaust muutmata.'
 fi
 chmod 700 "$ROOT" "$ROOT/data" "$ROOT/varukoopiad"
 
-# Same DSM service identity inside and outside the container. Only the two RPE directories are mounted.
-uid="$(id -u)"; gid="$(id -g)"
-[ "$uid" -ne 0 ] || fail 'Pakett peab käivituma DSM-i RPEPakkumised sisekasutajana.'
-IMAGE="$(cat "$DEST/container/image-name")"
-case "$IMAGE" in rpe-haldus:*) ;; *) fail 'SPK-s puudub kaasapandud konteineripilt.' ;; esac
+# Only the two RPE directories are mounted.
 mkdir -p "$DEST/container"
 cat > "$DEST/container/compose.yaml.tmp" <<COMPOSE
 services:
