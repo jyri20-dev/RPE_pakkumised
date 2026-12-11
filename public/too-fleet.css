@@ -13,12 +13,10 @@
 .map-tools .fleet-modes button[aria-pressed=true] { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); font-weight: 700; }
 .map-tools .map-work > summary > .map-command-icon { flex: 0 0 16px; margin-inline: 5px; color: var(--accent-strong); }
 .fleet-admin { display: grid; gap: 4px; }
-.map-tools .fleet-admin button { display: flex; justify-content: space-between; align-items: center; border-radius: 4px; text-align: left; }
-.fleet-roster { display: grid; gap: 8px; }
-.fleet-roster p { margin: 4px 0; overflow-wrap: anywhere; }
+.map-tools .fleet-admin :is(button, a) { display: flex; justify-content: space-between; align-items: center; border-radius: 4px; text-align: left; }
 #t_draw_open { display: none; }
 @media (max-width: 800px) {
-  .map-tools .fleet-plan :is(select, button), .map-tools .fleet-admin button { min-height: 42px; }
+  .map-tools .fleet-plan :is(select, button), .map-tools .fleet-admin :is(button, a) { min-height: 42px; }
   .tw.fold #t_draw_open:not([hidden]) { display: block; position: absolute; z-index: 450; inset: auto auto 45px 8px; min-height: 42px; border-radius: 4px; }
 }
 .map-tools .fleet-filter { display: grid; gap: 4px; margin: 8px 0; color: var(--subtle); }

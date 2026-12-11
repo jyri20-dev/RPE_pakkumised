@@ -53,24 +53,90 @@
     desc: 'Kaardi juhid ning nende seosed kategooriate, autode ja töölõikudega.',
     count: ctx => ctx.D().kasutajad.filter(u => u.juht).length,
     render(box, ctx) {
-      const { kasutajad, autod, tehnika, loigud } = ctx.D(), E = ctx.E;
+      const { kasutajad, autod, tehnika, loigud, piirkonnad } = ctx.D(), E = ctx.E;
       const workers = kasutajad.filter(u => u.juht).sort((a, b) => a.nimi.localeCompare(b.nimi, 'et'));
-      box.innerHTML = `<div class="stg-actions">
-        ${ctx.X.me?.roll === 'admin' ? '<a href="#/kasutajad" class="btn pri" data-accounts>Halda kasutajakontosid</a>' : ''}
-        <button type="button" data-sec-go="autod">Seo juhid autodega</button>
-        <button type="button" data-sec-go="tehnika">Seo töötajad kategooriatega</button>
-      </div>
-      <p class="stg-note">Töölõigule saab määrata aktiivse kasutaja, kellel on õigus „Kaart: juht“.</p>
-      <div class="fleet-roster">${workers.map(u => {
-        const cars = autod.filter(a => a.kasutajad?.includes(u.id)).map(a => [a.nimi, a.number].filter(Boolean).join(' '));
-        const categories = tehnika.filter(t => t.tootajad?.includes(u.id)).map(t => t.nimi);
-        const count = loigud.filter(l => l.juhtId === u.id).length;
-        return `<article class="stg-card"><h3>${E(u.nimi)}</h3><p>${E(u.email)}</p>
-          <p>Autod · ${E(cars.join(', ') || 'Määramata')}</p>
-          <p>Kategooriad · ${E(categories.join(', ') || 'Määramata')}</p><small>Nimeliselt määratud töölõike ${count}</small></article>`;
-      }).join('') || '<p class="stg-empty">Ühelgi aktiivsel kasutajal pole veel juhi kaardiõigust.</p>'}</div>`;
-      box.querySelector('[data-accounts]')?.addEventListener('click', ctx.close);
-      box.querySelectorAll('[data-sec-go]').forEach(b => b.onclick = () => ctx.go(b.dataset.secGo));
+      const admin = ctx.X.me?.roll === 'admin';
+      const carName = a => [a.nimi, a.number].filter(Boolean).join(' ');
+      const cats = new Map(tehnika.map(t => [t.id, t])), areas = new Map(piirkonnad.map(p => [p.id, p.nimi]));
+      const employeeData = new Map(workers.map(u => {
+        const cars = autod.filter(a => a.kasutajad?.includes(u.id));
+        const carIds = new Set(cars.map(a => a.id));
+        const categories = tehnika.filter(t => t.tootajad?.includes(u.id));
+        const sections = loigud.filter(l => l.juhtId ? l.juhtId === u.id : carIds.has(l.autoId));
+        return [u.id, { u, cars, carIds, categories, sections }];
+      }));
+      const chip = (label, color = '') => `<span class="people-tag">${color ? `<i style="--people-color:${E(color)}" aria-hidden="true"></i>` : ''}${E(label)}</span>`;
+      box.innerHTML = `<div class="people-toolbar people-roster-tools"><label>Nimi või e-post<input type="search" data-worker-search placeholder="Otsi töötajat" value="${E(box.dataset.query || '')}"></label>
+        <label>Auto<select data-worker-car><option value="">Kõik autod</option><option value="-">Ilma autota</option>${autod.map(a => `<option value="${E(a.id)}">${E(carName(a))}</option>`).join('')}</select></label>
+        <p role="status" data-worker-count></p>${admin ? '<a href="#/kasutajad/uus-tootaja" class="btn pri" data-accounts>Lisa töötaja</a>' : ''}</div>
+      <div class="people-roster">${[...employeeData.values()].map(({ u, cars, categories, sections }) => `<details class="people-worker" data-worker="${E(u.id)}"><summary>
+        <div class="people-person"><span class="people-avatar" aria-hidden="true">${E(u.nimi.trim().split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase())}</span><div><strong>${E(u.nimi)}</strong><span>${E(u.email)}</span></div></div>
+        <div class="people-worker-cars">${cars.length ? cars.map(car => chip(carName(car), car.varv)).join('') : '<small>Autot pole määratud</small>'}</div>
+        <span class="people-worker-count">${sections.length} töölõiku</span></summary>
+        <div class="people-worker-body">
+          <div class="people-worker-title"><div>${categories.length ? categories.map(t => chip(t.nimi, t.varv)).join('') : '<small>Kategooriat pole määratud</small>'}</div>
+          <div class="people-actions"><a href="#/toojaotus/tootaja/${E(u.id)}" class="btn" data-accounts>Määra töö kaardil</a>
+          ${admin ? `<a href="#/kasutajad/${E(u.id)}/tootajad" class="btn" data-accounts>Muuda kontot ja õigusi</a>` : ''}</div></div>
+          <div data-worker-fields></div>
+          ${sections.length ? `<details class="people-worker-sections"><summary>Töölõigud (${sections.length})</summary><ul>${sections.map(l => `<li><strong>${E(l.nimi)}</strong><small>${E([areas.get(l.piirkondId), l.juhtId ? 'Nimeline määrang' : 'Auto kaudu', l.staatus === 'tehtud' ? 'Tehtud' : 'Ootel'].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul></details>` : ''}
+        </div></details>`).join('')}</div>
+      <p class="stg-empty" data-worker-empty hidden>${workers.length ? 'Valikule ei vasta ükski töötaja.' : 'Lisa kasutajakonto õigusega „Kaart: juht“.'}</p>`;
+      const search = box.querySelector('[data-worker-search]'), carFilter = box.querySelector('[data-worker-car]');
+      carFilter.value = [...carFilter.options].some(o => o.value === box.dataset.car) ? box.dataset.car : '';
+      function filter() {
+        box.dataset.query = search.value; box.dataset.car = carFilter.value;
+        const term = search.value.trim().toLocaleLowerCase('et');
+        let shown = 0;
+        box.querySelectorAll('[data-worker]').forEach(row => {
+          const { u, carIds } = employeeData.get(row.dataset.worker), selected = carFilter.value;
+          const matchesCar = !selected || (selected === '-' ? carIds.size === 0 : carIds.has(selected));
+          row.hidden = !matchesCar || !`${u.nimi} ${u.email}`.toLocaleLowerCase('et').includes(term);
+          if (!row.hidden) shown++;
+        });
+        box.querySelector('[data-worker-count]').textContent = `${shown} / ${workers.length} töötajat`;
+        box.querySelector('[data-worker-empty]').hidden = shown > 0;
+      }
+      search.oninput = carFilter.onchange = filter;
+      filter();
+      box.querySelectorAll('[data-accounts]').forEach(a => a.addEventListener('click', ctx.close));
+      box.querySelectorAll('[data-worker]').forEach(row => {
+        row.ontoggle = () => {
+          const target = row.querySelector('[data-worker-fields]');
+          if (!row.open || target.firstElementChild) return;
+          const { u, carIds, categories } = employeeData.get(row.dataset.worker);
+          const categoryIds = new Set(categories.map(t => t.id));
+          const field = (name, id, label, checked) => `<label class="people-check"><input type="checkbox" name="${name}" value="${E(id)}"${checked ? ' checked' : ''}><span>${E(label)}</span></label>`;
+          target.innerHTML = `<form class="people-worker-form">
+            <fieldset><legend>Autod, mida töötaja juhib</legend>${autod.length ? autod.map(a => field('autod', a.id, [carName(a), cats.get(a.tehnikaId)?.nimi].filter(Boolean).join(' · '), carIds.has(a.id))).join('') : '<small>Lisa esmalt auto.</small>'}</fieldset>
+            <fieldset><legend>Tehnika kategooriad</legend>${tehnika.length ? tehnika.map(t => field('kategooriad', t.id, t.nimi, categoryIds.has(t.id))).join('') : '<small>Lisa esmalt kategooria.</small>'}</fieldset>
+            <p class="people-description">Auto kaudu näeb juht selle auto töölõike, kui lõigul pole nimeliselt määratud teist töötajat.</p>
+            <div class="people-worker-save"><button type="submit" class="pri" disabled>Salvesta seosed</button><span data-worker-status role="status"></span></div>
+          </form>`;
+          const form = target.firstElementChild, submit = form.querySelector('button'), status = form.querySelector('[data-worker-status]');
+          const changes = (name, before) => [...form.querySelectorAll(`input[name="${name}"]`)].filter(input => input.checked !== before.has(input.value)).map(input => ({ id: input.value, seotud: input.checked }));
+          form.onchange = () => { submit.disabled = !changes('autod', carIds).length && !changes('kategooriad', categoryIds).length; status.textContent = ''; };
+          form.onsubmit = async e => {
+            e.preventDefault();
+            if (submit.disabled) return;
+            const body = { autod: changes('autod', carIds), kategooriad: changes('kategooriad', categoryIds) };
+            submit.disabled = true;
+            form.querySelectorAll('fieldset').forEach(f => f.disabled = true);
+            try {
+              await ctx.J('tootaja-seosed/' + u.id, body);
+              await ctx.changed();
+              if (!box.isConnected) return;
+              ctx.rerender();
+              const updated = [...box.querySelectorAll('[data-worker]')].find(item => item.dataset.worker === u.id);
+              if (updated && !updated.hidden) { updated.open = true; updated.querySelector('summary').focus(); }
+              ctx.toast('Töötaja seosed salvestatud');
+            } catch (error) {
+              status.textContent = error.message;
+              submit.disabled = false;
+              form.querySelectorAll('fieldset').forEach(f => f.disabled = false);
+            }
+          };
+        };
+      });
     }
   };
   root.RPETOO_SHELL = { open, close, isOpen: () => !!host, current: () => cur, refreshNav: () => { if (host) { host.querySelector('.stg-nav').innerHTML = navHtml(ctxG); bindNav(); } } };

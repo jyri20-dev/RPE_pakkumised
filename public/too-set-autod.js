@@ -61,8 +61,8 @@
   // Vormi väljad (sama nii lisamisel kui muutmisel). v = praegused väärtused, ed = auto id (muutmisel) või ''.
   function formHtml(ctx, v, ed) {
     const E = ctx.E, D = ctx.D(), pal = D.palett || [];
-    const users = D.kasutajad || [];
     const sel = new Set(v.kasutajad || []);
+    const users = (D.kasutajad || []).filter(u => u.juht || sel.has(u.id));
     const px = ed ? 'e' : 'a';
     return `<form class="stg-car-form" novalidate>
       <div class="stg-grid">
@@ -76,9 +76,10 @@
             <input type="color" name="varv" value="${E(v.varv)}" aria-label="Vali värv">
             ${pal.map(c => `<button type="button" class="stg-car-pal" data-c="${E(c)}" style="background:${E(c)}" aria-label="Värv ${E(c)}" aria-pressed="${c.toLowerCase() === norm(v.varv).toLowerCase()}"></button>`).join('')}
           </div></div>
-        <div class="stg-field stg-wide"><span id="stg-car-jl-${px}">Juhid, kes seda autot näevad <em class="stg-car-cnt" data-cnt></em></span>
-          ${users.length ? `<div class="stg-car-users" role="group" aria-labelledby="stg-car-jl-${px}">${users.map(u => `<label class="stg-car-u"><input type="checkbox" name="u" value="${E(u.id)}"${sel.has(u.id) ? ' checked' : ''}><span>${E(u.nimi)}<small>${E(u.email)}</small></span></label>`).join('')}</div>`
-            : '<p class="stg-note" style="margin:0">Kasutajaid pole. Lisa kasutaja kontode haldusest, siis saad neid siin autoga siduda.</p>'}</div>
+        <div class="stg-field stg-wide"><span id="stg-car-jl-${px}">Auto juhid <em class="stg-car-cnt" data-cnt></em></span>
+          ${users.length ? `<div class="stg-car-users" role="group" aria-labelledby="stg-car-jl-${px}">${users.map(u => `<label class="stg-car-u"><input type="checkbox" name="u" value="${E(u.id)}"${sel.has(u.id) ? ' checked' : ''}><span>${E(u.nimi)}<small>${u.juht ? E(u.email) : 'Varasem seos · juhiõigus puudub'}</small></span></label>`).join('')}</div>`
+            : '<p class="stg-note" style="margin:0">Juhtide valimiseks lisa töötaja, kellel on õigus „Kaart: juht“.</p>'}
+          <button type="button" data-drivers>Vaata töötajaid</button></div>
         <div class="stg-field stg-wide stg-car-gps">
           <label for="stg-car-gps-${px}">GPS-allikas kaardil</label>
           <select id="stg-car-gps-${px}" name="gpsJuhtId" data-driver="${E(v.gpsJuhtId || '')}" aria-describedby="stg-car-gps-help-${px}"></select>
@@ -100,6 +101,7 @@
   function wireForm(f, ctx, onDraft) {
     const cnt = f.querySelector('[data-cnt]'), color = f.elements.varv;
     const gps = f.elements.gpsJuhtId;
+    f.querySelector('[data-drivers]').onclick = () => ctx.go('tootajad');
     const users = () => [...f.querySelectorAll('input[name=u]')];
     const upd = () => { const n = users().filter(x => x.checked).length; if (cnt) cnt.textContent = users().length ? `(valitud ${n}/${MAX_JUHID})` : ''; };
     const gpsDrivers = selected => {

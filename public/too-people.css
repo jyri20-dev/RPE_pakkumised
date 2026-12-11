@@ -1,0 +1,76 @@
+/* Kontode ja kaarditöötajate haldus */
+.people-admin { max-width: 1340px; }
+.people-admin > .phead { gap: 12px; }
+.people-actions, .people-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.people-tabs { margin: 0 0 14px; padding: 4px; background: var(--toolbar); border: 1px solid var(--stroke); border-radius: 6px; }
+.people-tabs a { display: inline-flex; align-items: center; min-height: 38px; padding: 4px 12px; border-radius: 4px; color: var(--text); font-weight: 650; text-decoration: none; }
+.people-tabs a:hover, .people-tabs a[aria-current=page] { background: var(--accent-soft); color: var(--accent-strong); }
+.people-tabs a[aria-current=page] { box-shadow: inset 0 -2px var(--accent); }
+.people-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.people-stats > div, .people-panel { background: var(--surface); border: 1px solid var(--stroke); border-radius: 6px; }
+.people-stats > div { display: grid; gap: 2px; padding: 9px 13px; }
+.people-stats span, .people-description, .people-login { color: var(--subtle); }
+.people-stats strong { font-size: 23px; font-variant-numeric: tabular-nums; }
+.people-panel { padding: clamp(8px, 2vw, 18px); }
+.people-panel > h2 { margin: 0 0 4px; font-size: 20px; }
+.people-description { margin: 0 0 12px; font-size: 13px; }
+.people-toolbar { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(3, auto); align-items: end; gap: 8px 12px; margin-bottom: 12px; }
+.people-toolbar label { display: grid; gap: 4px; margin: 0; color: var(--subtle); font-size: 13px; }
+.people-toolbar :is(input, select) { margin: 0; min-height: 40px; }
+.people-toolbar p { color: var(--subtle); margin: 0 2px 8px; font-size: 13px; white-space: nowrap; }
+.people-table { width: 100%; border-collapse: collapse; }
+.people-table th { background: var(--toolbar); font-size: 12px; text-align: left; }
+.people-table :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--stroke); vertical-align: middle; }
+.people-table td:last-child, .people-table th:last-child { text-align: right; }
+.people-table button { min-height: 38px; }
+.people-person { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.people-person strong, .people-person div > span { display: block; overflow-wrap: anywhere; }
+.people-person div > span, .people-person strong small { font-size: 12px; color: var(--subtle); }
+.people-avatar { display: grid; flex: 0 0 34px; min-height: 34px; place-content: center; border-radius: 5px; background: var(--accent-soft); color: var(--accent-strong); font-size: 12px; font-weight: 700; }
+.people-tag { display: inline-flex; align-items: center; gap: 5px; margin: 1px 3px 1px 0; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--stroke); font-size: 12px; }
+.people-tag i { width: 9px; height: 9px; border-radius: 2px; background: var(--people-color); }
+.people-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.people-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #8792a2; }
+.people-state[data-state=active]::before { background: #218255; }
+.people-state[data-state=pending]::before { background: #c07819; }
+.people-dialog { width: min(760px, calc(100vw - 24px)); }
+.people-form-heading { margin: 6px 0; font-size: 15px; }
+.people-dialog #u_map { margin-top: 6px; }
+.people-roster { display: grid; gap: 6px; }
+.people-worker { border: 1px solid var(--stroke); border-radius: 5px; background: var(--surface); }
+.people-worker > summary { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(100px, 1fr) auto; align-items: center; gap: 6px 10px; cursor: pointer; list-style: none; padding: 8px 10px; }
+.people-worker > summary::-webkit-details-marker { display: none; }
+.people-worker > summary::after { content: '›'; grid-column: 3; grid-row: 1; justify-self: end; font-size: 20px; }
+.people-worker[open] > summary::after { transform: rotate(90deg); }
+.people-worker-count { grid-column: 3; grid-row: 1; margin-right: 21px; color: var(--subtle); font-size: 12px; }
+.people-worker-body { border-top: 1px solid var(--stroke); padding: 10px; }
+.people-worker-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.people-worker-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.people-worker-form fieldset { display: grid; align-content: start; gap: 2px; min-inline-size: 0; max-height: 220px; overflow: auto; margin: 0; padding: 5px 8px; border: 1px solid var(--stroke); border-radius: 4px; }
+.people-worker-form legend { font-weight: 650; }
+.people-worker-form > p, .people-worker-save { grid-column: 1 / -1; margin: 0; }
+.people-check { display: flex; gap: 5px; align-items: center; margin: 0; min-height: 34px; overflow-wrap: anywhere; }
+.people-check input { flex: none; margin: 0; }
+.people-worker-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.people-worker-sections ul { display: grid; gap: 4px; list-style: none; padding: 0; max-height: 260px; overflow: auto; }
+.people-worker-sections li { display: grid; gap: 1px; border-bottom: 1px solid var(--stroke); padding: 4px 0; }
+.people-worker-sections small { color: var(--subtle); }
+
+@media (max-width: 760px) {
+  .people-admin > .phead { align-items: flex-start; }
+  .people-tabs, .people-stats, .people-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .people-tabs a { padding-inline: 8px; min-height: 44px; }
+  .people-toolbar > label:first-child { grid-column: 1 / -1; }
+  .people-toolbar p { margin: 0; }
+  .people-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .people-table tr[data-id] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; padding: 8px 2px; border-bottom: 1px solid var(--stroke); }
+  .people-table tr[hidden] { display: none; }
+  .people-table td { min-width: 0; border: 0; padding: 0; }
+  .people-table td:first-child { grid-column: 1 / -1; }
+  .people-table button { min-height: 42px; }
+  .people-worker > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .people-worker-cars { grid-column: 1 / -1; }
+  .people-worker > summary::after, .people-worker-count { grid-column: 2; }
+  .people-worker-form { grid-template-columns: minmax(0, 1fr); }
+  .people-check { min-height: 40px; }
+}

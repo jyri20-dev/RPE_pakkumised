@@ -116,6 +116,32 @@ const { startApp, t, done } = require('./_w4abi');
     assert.strictEqual(car1.number, '123 ABC'); assert.strictEqual(car1.varv, '#16a34a'); assert.match(car2.varv, /^#[0-9a-f]{6}$/);
     assert.strictEqual((await P('auto', 'POST', { nimi: '' })).status, 400);
   });
+  await t('töötaja seosed: auto ja kategooria koos, ülejäänud juhid säilivad', async () => {
+    const driver = await mkUser('Haldustesti juht', 'haldus-juht@example.test', ['toojuht']);
+    const other = await mkUser('Haldustesti teine juht', 'haldus-teine@example.test', ['toojuht']);
+    const tech = (await P('tehnika', 'POST', { nimi: 'Haldustesti kategooria' })).data.tehnika;
+    const car = (await P('auto', 'POST', { nimi: 'Haldustesti auto', tehnikaId: tech.id, kasutajad: [other.id] })).data.auto;
+    const path = 'tootaja-seosed/' + driver.id;
+    const fields = seotud => ({ autod: [{ id: car.id, seotud }], kategooriad: [{ id: tech.id, seotud }] });
+    const read = async () => {
+      const d = (await P('andmed')).data;
+      return { car: d.autod.find(a => a.id === car.id), tech: d.tehnika.find(t => t.id === tech.id) };
+    };
+    assert.strictEqual((await driver.call(path, 'POST', fields(true))).status, 403);
+    assert.strictEqual((await P(path, 'POST', fields(true))).status, 200);
+    assert.strictEqual((await P(path, 'POST', fields(true))).status, 200);
+    const invalid = fields(false); invalid.kategooriad[0].id = 'ffffffffff';
+    assert.strictEqual((await P(path, 'POST', invalid)).status, 400);
+    const saved = await read();
+    assert.deepStrictEqual(saved.car.kasutajad, [other.id, driver.id]);
+    assert.deepStrictEqual(saved.tech.tootajad, [driver.id]);
+    assert.strictEqual((await P(path, 'POST', fields(false))).status, 200);
+    const removed = await read();
+    assert.deepStrictEqual(removed.car.kasutajad, [other.id]);
+    assert.deepStrictEqual(removed.tech.tootajad, []);
+    assert.strictEqual((await P('auto/' + car.id, 'DELETE')).status, 200);
+    assert.strictEqual((await P('tehnika/' + tech.id, 'DELETE')).status, 200);
+  });
   await t('telefoni GPS: määratud juht, sisselogitud vaatajad ja jagamise lõpetamine', async () => {
     const driver = await mkUser('GPS juht', 'gps-juht@example.test', ['toojuht']);
     const other = await mkUser('Teine juht', 'gps-teine@example.test', ['toojuht']);

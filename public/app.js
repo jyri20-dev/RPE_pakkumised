@@ -196,14 +196,14 @@ async function routeOnce() {
     if (view === 'statistika') return await statsView();
     if (view === 'margid') return await signsView();
     if (view === 'seaded') return id ? await settingsView(id) : settingsHome();
-    if (view === 'kasutajad') return await usersView();
+    if (view === 'kasutajad') return await usersView(id, {}, part === 'tootajad');
     if (view === 'abi') return helpView(id);
     if (view === 'konto') return await accountView();
     if (view === 'tooajad') return await workView(id);
     if (view === 'toojaotus') {
       if (cityOnly()) return await RPETOO_CITY.view(extCtx());
       document.body.classList.add('too-top');
-      return await RPETOO.view(extCtx());
+      return await RPETOO.view(extCtx(), id === 'tootaja' ? part : '');
     }
     if (view === 'portaal') return await RPEPortaal.view(extCtx(), id, part);
     return await listView();
@@ -832,6 +832,7 @@ async function workView(id) {
       <select id="tt_m" aria-label="Kuu">${all.map(k => `<option value="${k}"${k === kuu ? ' selected' : ''}>${esc(kuuNimi(k))}</option>`).join('')}</select>
       <button type="button" id="tt_next" aria-label="Järgmine kuu" title="${esc(kuuNimi(newer))}">›</button>
     </div>
+    ${isAdmin() ? '<a href="#/kasutajad/tootajad" class="btn">Töötajate haldus</a>' : ''}
     <button type="button" class="pri" id="tt_export" hidden>Laadi Excel</button>
   </div><div id="tt_body"></div></div>`;
   const openMonth = k => { location.hash = '#/tooajad/' + k; };
@@ -1180,56 +1181,98 @@ async function workTelegram() {
 const MOD_INFO = { pakkumised: 'Päringud, pakkumised, kaaskirjad', margid: 'Skeemidelt märkide lugemine ja märkide hinnapakkumine', tooajad: 'WhatsAppi ja Telegrami tööaegade arvestus ja Excel', hinnakiri: 'Vahendite hindade vaatamine', logi: 'Päringute analüüside logi', portaal: 'Klientide portaal: tellimused, kliendikontod, dokumendid', toojaotus: 'Haldab kaarti: värvib tänavad, muudab tööliike, autosid, tehnikat ja piirkondi, näeb ajalugu', tookaart: 'Näeb kogu kaarti ja tööjaotust, ei muuda midagi', toojuht: 'Töötaja näeb talle määratud lõike ning saab tööd alustada ja lõpetada', toolinn: 'Näeb valitud piirkondade tööseisu, esitab teateid ja jälgib nende lahendamist' };
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase() || '?';
 const ago = d => { if (!d) return 'pole veel sisse loginud'; const m = (Date.now() - new Date(d)) / 60000; if (m < 2) return 'just praegu'; if (m < 60) return Math.round(m) + ' min tagasi'; if (m < 1440) return Math.round(m / 60) + ' h tagasi'; if (m < 2880) return 'eile'; return fmtDate(d); };
-async function usersView() {
-  const [list, city] = await Promise.all([api('kasutajad'), api('too/linn/piirkonnad')]);
+const PEOPLE_TABS = [['', 'Kontod ja õigused'], ['tootajad', 'Töötajad'], ['tehnika', 'Kategooriad ja värvid'], ['autod', 'Autod ja juhid']];
+function peopleShell(tab, content) {
+  app.innerHTML = `<div class="wrap people-admin"><header class="phead"><h1>Inimeste ja tehnika haldus</h1>
+    <div class="people-actions"><a class="btn" href="#/toojaotus">Ava kaart</a>${tab === '' ? '<button type="button" class="pri" id="u_new">Lisa kasutaja</button>' : ''}</div></header>
+    <nav class="people-tabs" aria-label="Haldusjaotised">${PEOPLE_TABS.map(([id, title]) => `<a href="#/kasutajad${id ? '/' + id : ''}"${tab === id ? ' aria-current="page"' : ''}>${title}</a>`).join('')}</nav>
+    ${content}</div>`;
+}
+async function peopleSection(tab) {
+  const section = window.RPETOO_SETTINGS[tab], X = extCtx();
+  let data = await api('too/andmed');
+  peopleShell(tab, `<section class="people-panel" aria-labelledby="people_title"><h2 id="people_title">${esc(section.title)}</h2><p class="people-description">${esc(section.desc)}</p><div id="people_body"></div></section>`);
+  const body = $('people_body');
+  const ctx = {
+    X, E: esc, toast, D: () => data, close: () => {},
+    J: (path, body, method) => api('too/' + path, { method: method || (body === undefined ? 'GET' : 'POST'), body }),
+    changed: async () => { data = await api('too/andmed'); },
+    rerender: () => { if (body.isConnected) section.render(body, ctx); },
+    go: id => { location.hash = '#/kasutajad/' + id; }
+  };
+  ctx.rerender();
+}
+const accountMapRole = u => u.roll === 'admin' ? 'admin' : (u.oigused || []).find(id => MAP_MODS.includes(id)) || '';
+const accountState = u => !u.aktiivne ? 'disabled' : u.paroolita ? 'pending' : 'active';
+async function usersView(id, filters = {}, returnToWorkers = false) {
+  if (id && PEOPLE_TABS.some(([tab]) => id === tab)) return peopleSection(id);
+  const [accounts, city] = await Promise.all([api('kasutajad'), api('too/linn/piirkonnad')]);
+  const list = accounts.sort((a, b) => a.nimi.localeCompare(b.nimi, 'et') || a.email.localeCompare(b.email));
   const smtp = SET.smtpOk;
-  const admins = list.filter(u => u.roll === 'admin').length;
-  app.innerHTML = `<div class="wrap"><div class="phead"><h1>Kasutajad</h1><button class="pri" id="u_new">+ Lisa kasutaja</button></div>
-  <p class="hint lead">${list.length} kasutajat · ${admins} admin${admins === 1 ? '' : 'i'}. Admin pääseb kõikjale; tavakasutajale vali, milliseid osi ta näeb.${smtp ? '' : ' <a href="#/seaded/epost">Seadista e-post</a>, et saata kutseid ja parooli taastamise linke.'}</p>
-  <div class="filter-toolbar user-filter"><label>Otsi kasutajat<input id="u_search" type="search" placeholder="Nimi või e-post"></label><p class="hint" id="u_count" role="status"></p></div>
-  <div class="ulist">${list.map(u => `<div class="ucard${u.aktiivne ? '' : ' off'}" data-id="${esc(u.id)}">
-      <div class="av${u.roll === 'admin' ? ' adm' : ''}">${esc(initials(u.nimi))}</div>
-      <div class="uinfo"><div class="uname">${esc(u.nimi)}${u.id === ME.id ? ' <span class="hint" style="margin:0">(sina)</span>' : ''}</div><div class="umail">${esc(u.email)}</div>
-        <div class="utags"><span class="badge ${u.roll === 'admin' ? 'b-adm' : 'b-mustand'}">${u.roll === 'admin' ? 'Admin' : 'Kasutaja'}</span>${!u.aktiivne ? '<span class="badge b-kaotatud">Välja lülitatud</span>' : u.paroolita ? '<span class="badge b-saadetud">Ootab parooli</span>' : ''}
-        ${u.roll === 'admin' ? '<span class="mod all">Kõik osad</span>' : MODS.map(([m, t]) => (u.oigused || []).includes(m) ? `<span class="mod">${t}</span>` : '').join('') || '<span class="mod none">Ligipääs puudub</span>'}</div></div>
-      <div class="umeta">${esc(ago(u.viimati))}</div>
-      <button class="uedit" data-edit="${esc(u.id)}">Muuda</button></div>`).join('')}</div></div>
-  <p class="empty" id="u_empty" hidden>Otsingule ei vasta ükski kasutaja.</p>
-  <dialog id="udlg" class="dlg"></dialog>`;
-  const byId = id => list.find(u => u.id === id);
-  const userList = app.querySelector('.ulist');
+  const states = { active: 'Aktiivne', pending: 'Ootab parooli', disabled: 'Välja lülitatud' };
+  const roles = { admin: 'Administraator', toojaotus: 'Planeerija', tookaart: 'Vaataja', toojuht: 'Juht', toolinn: 'Tellija', none: 'Kaardiõigus puudub' };
+  const counts = [['Kõik kontod', list.length], ['Aktiivsed', list.filter(u => accountState(u) === 'active').length], ['Kaardi juhid', list.filter(u => accountMapRole(u) === 'toojuht' && u.aktiivne).length], ['Ootavad parooli', list.filter(u => accountState(u) === 'pending').length]];
+  peopleShell('', `<div class="people-stats">${counts.map(([label, count]) => `<div><span>${label}</span><strong>${count}</strong></div>`).join('')}</div>
+    <section class="people-panel" aria-label="Kasutajakontod">
+      <div class="people-toolbar">
+        <label>Nimi või e-post<input id="u_search" type="search" placeholder="Otsi kasutajat" value="${esc(filters.query || '')}"></label>
+        <label>Kaardiõigus<select id="u_role"><option value="">Kõik</option>${Object.entries(roles).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+        <label>Konto olek<select id="u_state"><option value="">Kõik</option>${Object.entries(states).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+        <p id="u_count" role="status"></p>
+      </div>
+      <table class="people-table"><thead><tr><th scope="col">Kasutaja</th><th scope="col">Kaardiõigus</th><th scope="col">Konto olek</th><th scope="col">Viimane sisselogimine</th><th scope="col"><span class="people-desktop-action">Toiming</span></th></tr></thead>
+      <tbody>${list.map(u => {
+        const role = accountMapRole(u), state = accountState(u);
+        return `<tr data-id="${esc(u.id)}"><td><div class="people-person"><span class="people-avatar" aria-hidden="true">${esc(initials(u.nimi))}</span><div><strong>${esc(u.nimi)}${u.id === ME.id ? ' <small>(sina)</small>' : ''}</strong><span>${esc(u.email)}</span></div></div></td>
+          <td><span class="people-tag">${roles[role || 'none']}</span></td><td><span class="people-state" data-state="${state}">${states[state]}</span></td>
+          <td class="people-login">${esc(ago(u.viimati))}</td><td><button type="button" data-edit="${esc(u.id)}" aria-label="Muuda kasutajat ${esc(u.nimi)}">Muuda</button></td></tr>`;
+      }).join('')}</tbody></table>
+      <p class="empty" id="u_empty" hidden>Valikule ei vasta ükski kasutaja.</p>
+    </section>
+    <dialog id="udlg" class="dlg people-dialog"></dialog>`);
+  const byId = new Map(list.map(u => [u.id, u]));
+  const search = $('u_search'), roleSelect = $('u_role'), stateSelect = $('u_state');
+  roleSelect.value = filters.role || ''; stateSelect.value = filters.state || '';
+  const readFilters = () => ({ query: search.value, role: roleSelect.value, state: stateSelect.value });
   const filterUsers = () => {
-    const query = $('u_search').value.trim().toLocaleLowerCase('et');
+    const { query, role, state } = readFilters();
+    const term = query.trim().toLocaleLowerCase('et');
     let shown = 0;
-    for (const card of userList.querySelectorAll('.ucard')) {
-      const user = byId(card.dataset.id);
-      card.hidden = ![user.nimi, user.email].join(' ').toLocaleLowerCase('et').includes(query);
-      if (!card.hidden) shown++;
+    for (const row of app.querySelectorAll('.people-table tr[data-id]')) {
+      const user = byId.get(row.dataset.id);
+      row.hidden = ![user.nimi, user.email].join(' ').toLocaleLowerCase('et').includes(term)
+        || Boolean(role && (accountMapRole(user) || 'none') !== role)
+        || Boolean(state && accountState(user) !== state);
+      if (!row.hidden) shown++;
     }
-    $('u_count').textContent = query ? `Näidatud ${shown} / ${list.length}` : `${shown} kasutajat`;
+    $('u_count').textContent = `${shown} / ${list.length} kontot`;
     $('u_empty').hidden = shown > 0;
   };
-  $('u_search').oninput = filterUsers;
+  search.oninput = roleSelect.onchange = stateSelect.onchange = filterUsers;
   filterUsers();
-  userList.onclick = e => { const c = e.target.closest('.ucard'); if (c) openUser(byId(c.dataset.id)); };
+  app.querySelector('.people-table').onclick = e => { const b = e.target.closest('[data-edit]'); if (b) openUser(byId.get(b.dataset.edit)); };
   $('u_new').onclick = () => openUser(null);
-  function openUser(u) {
+  if (id === 'uus-tootaja' || byId.has(id)) {
+    history.replaceState(null, '', '#/kasutajad');
+    openUser(byId.get(id) || null, id === 'uus-tootaja', returnToWorkers);
+  }
+  function openUser(u, employee = false, goBack = false) {
     const isNew = !u; const self = u && u.id === ME.id;
     const d = $('udlg');
-    const rights = isNew ? ['pakkumised', 'margid', 'hinnakiri', 'logi'] : (u.oigused || []);
+    const rights = isNew ? (employee ? ['toojuht'] : ['pakkumised', 'margid', 'hinnakiri', 'logi']) : (u.oigused || []);
     d.setAttribute('aria-labelledby', 'udlg_t');
     d.innerHTML = `<form method="dialog" id="uform">
-      <div class="dhead">${isNew ? '<h2 id="udlg_t">Uus kasutaja</h2>' : `<div class="av${u.roll === 'admin' ? ' adm' : ''}" aria-hidden="true">${esc(initials(u.nimi))}</div><div><h2 id="udlg_t" style="margin:0">${esc(u.nimi)}</h2><div class="hint" style="margin:0">${esc(u.email)}</div></div>`}<button type="button" class="dclose" aria-label="Sulge" title="Sulge (Esc)">✕</button></div>
+      <div class="dhead">${isNew ? `<h2 id="udlg_t">${employee ? 'Lisa töötaja' : 'Lisa kasutajakonto'}</h2>` : `<div class="av${u.roll === 'admin' ? ' adm' : ''}" aria-hidden="true">${esc(initials(u.nimi))}</div><div><h2 id="udlg_t" style="margin:0">${esc(u.nimi)}</h2><div class="hint" style="margin:0">${esc(u.email)}</div></div>`}<button type="button" class="dclose" aria-label="Sulge" title="Sulge (Esc)">✕</button></div>
       <div class="dbody">
-        <div class="g2"><label>Nimi<input name="nimi" required value="${esc(u ? u.nimi : '')}"></label><label>E-post<input name="email" type="email" required value="${esc(u ? u.email : '')}"></label></div>
-        <div class="dsec"><b>Roll</b><div class="seg" role="radiogroup" aria-label="Roll">${[['kasutaja', 'Kasutaja', 'Näeb ainult valitud osi'], ['admin', 'Admin', 'Kõik osad, kasutajad ja seaded']].map(([v, t, h]) => `<label class="segopt"><input type="radio" name="roll" value="${v}"${(u ? u.roll : 'kasutaja') === v ? ' checked' : ''}${self ? ' disabled' : ''}><span><b>${t}</b><small>${h}</small></span></label>`).join('')}</div></div>
-        <div class="dsec" id="u_rights"><div id="u_main_rights"><b>Ligipääs</b><div class="mods">${MODS.filter(([m]) => !MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div></div>
-          <b style="display:block;margin:14px 0 2px">Kaart</b><small style="display:block;color:var(--mut);margin-bottom:6px">Vali kaardile üks ligipääsutase.</small>
+        <h3 class="people-form-heading">Isikuandmed</h3><div class="g2"><label>Nimi<input name="nimi" required value="${esc(u ? u.nimi : '')}"></label><label>E-post<input name="email" type="email" required value="${esc(u ? u.email : '')}"></label></div>
+        <div class="dsec"><h3 class="people-form-heading">Konto roll</h3><div class="seg" role="radiogroup" aria-label="Roll">${[['kasutaja', 'Kasutaja', 'Näeb ainult valitud osi'], ['admin', 'Admin', 'Kõik osad, kasutajad ja seaded']].map(([v, t, h]) => `<label class="segopt"><input type="radio" name="roll" value="${v}"${(u ? u.roll : 'kasutaja') === v ? ' checked' : ''}${self ? ' disabled' : ''}><span><b>${t}</b><small>${h}</small></span></label>`).join('')}</div></div>
+        <div class="dsec" id="u_rights"><div id="u_main_rights"><h3 class="people-form-heading">Rakenduse õigused</h3><div class="mods">${MODS.filter(([m]) => !MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div></div>
+          <h3 class="people-form-heading">Kaardiõigus</h3><small class="people-description">Planeerija haldab kaarti. Juht näeb talle määratud töid.</small>
           <div class="mods" id="u_map">${MODS.filter(([m]) => MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div>
           <fieldset id="u_city_areas" class="user-city-areas" hidden><legend>Tellija lubatud piirkonnad</legend>${city.piirkonnad.length ? city.piirkonnad.map(p => `<label><input type="checkbox" name="linnapiirkond" value="${esc(p.id)}"${u?.linnapiirkonnad?.includes(p.id) ? ' checked' : ''}> ${esc(p.nimi)}</label>`).join('') : '<p class="hint">Loo piirkond kaardi seadetes.</p>'}</fieldset></div>
         ${isNew ? `<div class="dsec"><b>Parool</b><div class="seg" role="radiogroup" aria-label="Parool">
-          <label class="segopt"><input type="radio" name="pw_mode" value="kutse"${smtp ? ' checked' : ' disabled'}><span><b>Saada kutse e-postiga</b><small>${smtp ? 'Kasutaja määrab ise parooli' : 'E-post on seadistamata'}</small></span></label>
-          <label class="segopt"><input type="radio" name="pw_mode" value="pw"${smtp ? '' : ' checked'}><span><b>Määra parool ise</b><small>Ütle parool kasutajale ise</small></span></label></div>
+          <label class="segopt"><input type="radio" name="pw_mode" value="kutse"${!smtp ? ' disabled' : employee ? '' : ' checked'}><span><b>Saada kutse e-postiga</b><small>${smtp ? 'Kasutaja määrab ise parooli' : 'E-post on seadistamata'}</small></span></label>
+          <label class="segopt"><input type="radio" name="pw_mode" value="pw"${smtp && !employee ? '' : ' checked'}><span><b>Määra parool ise</b><small>Ütle parool kasutajale ise</small></span></label></div>
           <input name="password" type="password" minlength="8" placeholder="Parool (vähemalt 8 märki)" aria-label="Parool" autocomplete="new-password" style="margin-top:8px"></div>`
         : `<div class="dsec"><b>Konto</b>
           <label class="modopt"><input type="checkbox" name="aktiivne"${u.aktiivne ? ' checked' : ''}${self ? ' disabled' : ''}><span class="sw"></span><span><b>Aktiivne</b><small>Välja lülitatud kasutaja ei saa sisse logida</small></span></label>
@@ -1240,7 +1283,7 @@ async function usersView() {
     const f = $('uform');
     const syncRole = () => {
       const adm = f.roll.value === 'admin', cityMode = !adm && f.oig_toolinn.checked;
-      $('u_rights').classList.toggle('dis', adm);
+      $('u_rights').hidden = adm;
       $('u_main_rights').hidden = cityMode;
       $('u_city_areas').hidden = !cityMode;
       $('u_rights').querySelectorAll('input').forEach(i => {
@@ -1259,16 +1302,20 @@ async function usersView() {
     });
     syncRole(); syncPw();
     const close = () => d.close();
+    if (goBack) d.addEventListener('close', () => { if (location.hash === '#/kasutajad' && d.isConnected) location.hash = '#/kasutajad/tootajad'; }, { once: true });
     d.querySelector('.dclose').onclick = close; d.querySelector('.dclose2').onclick = close;
     d.onclick = e => { if (e.target === d) close(); };
     if ($('u_pwb')) $('u_pwb').onclick = () => { $('u_pwrow').hidden = false; $('u_pw').focus(); };
     if ($('u_mail')) $('u_mail').onclick = async () => { $('u_mail').disabled = true; try { await api('kasutajad/' + u.id + '/kutse', { method: 'POST' }); toast('Kiri saadetud: ' + u.email); } finally { $('u_mail').disabled = false; } };
-    if ($('u_del')) $('u_del').onclick = async () => { const b = $('u_del'); if (!b.dataset.ok) { b.dataset.ok = 1; b.classList.add('armed'); b.textContent = 'Jah, kustuta ' + u.nimi; return; } await api('kasutajad/' + u.id, { method: 'DELETE' }); close(); toast('Kasutaja kustutatud.'); usersView(); };
+    if ($('u_del')) $('u_del').onclick = async () => { const b = $('u_del'); if (!b.dataset.ok) { b.dataset.ok = 1; b.classList.add('armed'); b.textContent = 'Jah, kustuta ' + u.nimi; return; } await api('kasutajad/' + u.id, { method: 'DELETE' }); close(); toast('Kasutaja kustutatud.'); await usersView('', readFilters()); };
     f.onsubmit = async e => {
       e.preventDefault();
+      const submit = f.querySelector('[type=submit]');
+      if (submit.disabled) return;
       const fd = new FormData(f); const roll = self ? u.roll : fd.get('roll');
       const oigused = MODS.map(([m]) => m).filter(m => fd.get('oig_' + m));
       const cityScope = oigused.includes('toolinn') ? { linnapiirkonnad: fd.getAll('linnapiirkond') } : {};
+      submit.disabled = true;
       try {
         if (isNew) {
           const kutse = fd.get('pw_mode') === 'kutse';
@@ -1282,8 +1329,12 @@ async function usersView() {
           await api('kasutajad/' + u.id, { method: 'PUT', body }); toast('Salvestatud.');
           if (self) { ME = (await api('mina')).kasutaja; navUser(); }
         }
-        close(); usersView();
+        if (!d.isConnected) return;
+        close();
+        if (goBack || (employee && accountMapRole({ roll, oigused }) === 'toojuht')) location.hash = '#/kasutajad/tootajad';
+        else await usersView('', readFilters());
       } catch (er) { if (er.message !== 'login') toast(er.message); }
+      finally { submit.disabled = false; }
     };
     d.showModal();
     setTimeout(() => f.nimi.focus(), 30);

@@ -42,7 +42,7 @@
   const fmtM = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m';
   let viewGeneration = 0, leafletLoad = null, stopDensity = null;
   let weatherTimer = 0, weatherRequest = 0;
-  async function view(ctx) {
+  async function view(ctx, workerId) {
     destroy();
     X = ctx;
     const generation = viewGeneration;
@@ -55,7 +55,14 @@
     try { await ensureLeaflet(); }
     catch (e) { if (generation === viewGeneration) X.app.innerHTML = '<p class="pad" role="alert">Kaardiraamatukogu laadimine ebaõnnestus. Värskenda lehte.</p>'; return; }
     if (generation !== viewGeneration) return;
+    const worker = canEdit() && D.kasutajad.find(u => u.id === workerId && u.juht);
+    if (worker) S.brushWorker = worker.id;
     drawShell(); initMap(); refreshMap(true);
+    if (worker) {
+      if (el('t_tools').hidden) el('t_fold').click();
+      el('t_work').open = true;
+      el('t_brush_worker')?.focus({ preventScroll: true });
+    }
     if (!D.roll.juht) applyLayers();
     mountHeaderBtn(); cityAlerts();
   }
@@ -830,7 +837,7 @@
           return `<div class="li${done ? ' done' : ''}${S.pick.has(l.id) ? ' sel' : ''}${l.geom.length ? '' : ' nogeom'}" data-l="${l.id}" data-s="${E((l.nimi + ' ' + (l.nr || '')).toLowerCase())}">${S.pickMode && ed ? `<input type="checkbox" class="li_p" data-lp="${l.id}" ${S.pick.has(l.id) ? 'checked' : ''} aria-label="Vali lõik: ${E(ttl)}">` : ''}${ed ? `<button type="button" class="li_c" data-lc="${l.id}" title="Muuda värvi (tehnikat)" aria-label="Muuda värvi: ${E(ttl)}"><span class="cw" style="background:${colorOf(l)}"></span></button>` : `<span class="cw" style="background:${colorOf(l)}"></span>`}<span class="li_t"><b title="${E(ttl)}">${E(ttl)}</b><small title="${E([m1, m2].filter(Boolean).join(' · '))}">${l.geom.length ? '' : '<span class="li_w" title="Kaardil määramata – klõpsa ja seejärel kaardil tänaval">⚠ kaardil määramata</span>'}${m1 ? `<span class="li_m">${E(m1)}</span>` : ''}${m2 ? `<span class="li_n">${m1 ? '· ' : ''}${E(m2)}</span>` : ''}</small></span><label class="li_d" title="${done ? 'Tehtud' : 'Märgi tehtuks'}"><input type="checkbox" class="t_done" data-l="${l.id}" ${done ? 'checked' : ''} ${(ed || D.roll.juht) ? '' : 'disabled'} aria-label="Tehtud: ${E(ttl)}"><span class="li_ck" aria-hidden="true"></span></label>${ed ? `<button type="button" class="li_x" data-lx="${l.id}" title="Kustuta lõik" aria-label="Kustuta lõik: ${E(ttl)}">✕</button>` : ''}</div>`; }).join('') || '<p class="muted tj-none">Lõike pole.</p>'}<p class="muted tj-none tj-nores" hidden>Otsingule ei vasta ükski lõik.</p></div>
       </section>
     </details>${ed ? `<details class="map-work" id="t_admin"${el('t_admin')?.open ? ' open' : ''}><summary>${commandIcon('M3 4h10M3 8h10M3 12h10M6 2v4m4 0v4m-4 0v4')}<span class="mt-t">Haldus</span></summary>
-      <div class="fleet-admin">${[['tehnika', 'Kategooriad ja värvid'], ['autod', 'Autod ja juhid'], ['tootajad', 'Töötajad'], ['toolaadid', 'Tööliigid'], ['piirkonnad', 'Piirkonnad']].map(([id, name]) => `<button type="button" data-map-admin="${id}" aria-haspopup="dialog">${name}<span aria-hidden="true">›</span></button>`).join('')}</div>
+      <div class="fleet-admin">${X.me?.roll === 'admin' ? '<a class="btn" href="#/kasutajad/tootajad">Inimeste ja tehnika haldus <span aria-hidden="true">›</span></a>' : ''}${[['tehnika', 'Kategooriad ja värvid'], ['autod', 'Autod ja juhid'], ['tootajad', 'Töötajad'], ['toolaadid', 'Tööliigid'], ['piirkonnad', 'Piirkonnad']].map(([id, name]) => `<button type="button" data-map-admin="${id}" aria-haspopup="dialog">${name}<span aria-hidden="true">›</span></button>`).join('')}</div>
     </details>` : ''}${signsOn() ? signsHtml() : ''}`;
     el('t_pan').innerHTML = editorHtml();
     bindSide(); bindSigns(); exportMenu(); saveView();
