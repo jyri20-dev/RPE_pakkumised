@@ -33,12 +33,7 @@ if [ "$MODE" = "--container" ]; then
   printf '%s\n' "rpe-haldus:$APP_VER-$PLATFORM" > "$B/pkg/container/image-name"
   cp spk/container/resource "$B/conf/resource"
   cp spk/container/start-stop-status "$B/scripts/start-stop-status"
-  for hook in postinst postupgrade; do
-    cat > "$B/scripts/$hook" <<'HOOK'
-#!/bin/sh
-exec "${SYNOPKG_PKGDEST:-/var/packages/RPEPakkumised/target}/container/setup"
-HOOK
-  done
+  cp spk/container/preinst spk/container/postinst "$B/scripts/"
   sed -i -e 's/^os_min_ver=.*/os_min_ver="7.2.1-69057"/' \
     -e 's/^install_dep_packages=.*/install_dep_packages="ContainerManager>=20.10.23-1432"/' \
     -e "s/^arch=.*/arch=\"$SYN_ARCH\"/" -e '/^dsmuidir=/d' -e '/^dsmappname=/d' -e 's/^silent_upgrade=.*/silent_upgrade="no"/' "$B/INFO"

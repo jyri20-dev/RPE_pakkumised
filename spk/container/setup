@@ -4,9 +4,11 @@ set -eu
 umask 077
 PKG=RPEPakkumised
 VAR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
-DEST="${SYNOPKG_PKGDEST:-/var/packages/$PKG/target}"
+DEST="${1:?DSM-i ajutine paketikaust puudub}"
+if [ ! -d "$VAR" ] && [ -n "${SYNOPKG_PKGDEST_VOL:-}" ] && [ -d "$SYNOPKG_PKGDEST_VOL/@appdata/$PKG" ]; then
+  VAR="$SYNOPKG_PKGDEST_VOL/@appdata/$PKG"
+fi
 CONFIG="$VAR/container.conf"
-mkdir -p "$VAR"
 fail() {
   printf '%s\n' "$*" >&2
   if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then printf '%s\n' "$*" > "$SYNOPKG_TEMP_LOGFILE"; fi
@@ -159,6 +161,7 @@ networks:
         - subnet: "$SUBNET"
           gateway: "$GATEWAY"
 COMPOSE
+chmod 644 "$DEST/container/compose.yaml.tmp"
 mv -f "$DEST/container/compose.yaml.tmp" "$DEST/container/compose.yaml"
 
 if [ -n "${wizard_admin_email:-}" ] && [ -n "${wizard_admin_pass:-}" ]; then
@@ -167,5 +170,4 @@ if [ -n "${wizard_admin_email:-}" ] && [ -n "${wizard_admin_pass:-}" ]; then
 fi
 
 printf 'share=%s\nip=%s\nsubnet=%s\ngateway=%s\nparent=%s\nport=%s\n' \
-  "$SHARE" "$IP" "$SUBNET" "$GATEWAY" "$PARENT" "$PORT" > "$CONFIG.tmp"
-mv -f "$CONFIG.tmp" "$CONFIG"
+  "$SHARE" "$IP" "$SUBNET" "$GATEWAY" "$PARENT" "$PORT" > "$DEST/container/install.conf"
