@@ -1,0 +1,6 @@
+{
+  "docker-project": {
+    "preload-image": "rpe-image.tar.gz",
+    "projects": [{"name": "rpe-haldus", "path": "container", "build_params": {"build": false}}]
+  }
+}

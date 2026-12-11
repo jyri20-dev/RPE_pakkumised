@@ -4,7 +4,6 @@
   'use strict';
   let X = null, D = null, map = null, segLbl = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, mkLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
   const S = { piirkond: '', toolaad: '', varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, margid: true, gps: false, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', brushCar: '', brushWorker: '', sidewalks: true, thFilter: '', ootel: false, warn: '', pickMode: false, tq: '', pick: new Set(), bulkUndo: null, myI: 0, myUndo: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
-  Object.assign(S.lay, { tee2: false, tee3: false });
   // Vaate eelistused (kihid, värvi alus, ainult ootel, piirkond) jäävad selles brauseris meelde
   try { const v = JSON.parse(localStorage.getItem('rpe_kaart_vaade') || '{}'); if (v.lay) for (const k of Object.keys(S.lay)) if (typeof v.lay[k] === 'boolean') S.lay[k] = v.lay[k]; if (['tehnika', 'auto', 'tootaja', 'toolaad', 'staatus'].includes(v.varvi)) S.varvi = v.varvi; S.ootel = !!v.ootel; if (typeof v.piirkond === 'string') S.piirkond = v.piirkond; } catch (e) { /* Privaatrežiim. */ }
   const saveView = () => { try { localStorage.setItem('rpe_kaart_vaade', JSON.stringify({ lay: S.lay, varvi: S.varvi, ootel: S.ootel, piirkond: S.piirkond })); } catch (e) { /* Privaatrežiim. */ } };
@@ -303,16 +302,12 @@
   }
   // Liiklusmärkide osa (külgriba sektsioon, kaardikiht, märkide joonistus) on vaikimisi peidus; lüliti: Seaded → Kaart
   const signsOn = () => { try { return localStorage.getItem('rpe_kaart_margid') === '1'; } catch (e) { return false; } };
-  const classLayers = ['tee2', 'tee3'];
   const roadClass = l => D.toolaadid.find(t => t.id === l.toolaadId)?.hooldusklass;
-  const workLineColor = l => !S.lay.tood && S.mode !== 'vali' ? layerColors[roadClass(l)] || colorOf(l) : colorOf(l);
   const LAYERS = [
     { k: 'tood', t: 'Töölõigud', c: '#16a34a', ic: 'line' },
     { k: 'margid', t: 'Liiklusmärgid', c: '#d52b1e', mk: 'sg', mark: '' },
     { k: 'gps', t: 'Autod reaalajas (GPS)', c: '#0284c7', mk: 'gp', mark: '▲' },
     { k: 'sõidu', t: 'Sõiduteed', c: '#335b91', ic: 'line' },
-    { k: 'tee2', t: root.RPETOO_HOOLDUS.tee2, c: '#774e91', ic: 'line' },
-    { k: 'tee3', t: root.RPETOO_HOOLDUS.tee3, c: '#106d73', ic: 'line' },
     { k: 'kõnni', t: 'Kõnni- ja kergliiklusteed', c: '#ac426d', ic: 'dash' },
     { k: 'pk_linn', t: 'Linna parklad', c: '#286e98', ic: 'fill' },
     { k: 'pk_era', t: 'Era parklad', c: '#7762a4', ic: 'fill' },
@@ -331,7 +326,6 @@
     if (k === 'margid') return areaSigns().length || '';
     if (k === 'gps') return root.RPETOO_GPS ? root.RPETOO_GPS.count() : '';
     if (k === 'tood') return visible().filter(l => l.geom.length).length || '';
-    if (classLayers.includes(k)) return visible().filter(l => l.geom.length && roadClass(l) === k).length || '';
     if (['sõidu', 'kõnni', 'ülek'].includes(k) && S.teed) { const t = S.teed.teed; return k === 'sõidu' ? t.filter(w => !SIDEW.has(w.h)).length : k === 'ülek' ? t.filter(w => w.k === 'crossing').length + (S.kihid ? S.kihid.items.filter(x => x.t === 'ul').length : 0) : t.filter(w => SIDEW.has(w.h) && w.k !== 'crossing').length; }
     if (!S.kihid) return ''; const it = S.kihid.items;
     return { pk_linn: it.filter(x => x.t === 'pk' && x.a === 'linn').length, pk_era: it.filter(x => x.t === 'pk' && x.a === 'era').length, plats: it.filter(x => x.t === 'pl').length, buss: it.filter(x => x.t === 'bp').length, foor: it.filter(x => x.t === 'fo').length, asut: it.filter(x => x.t === 'as').length }[k] ?? '';
@@ -351,7 +345,6 @@
             <span class="ddt">${l.t}</span><span class="ddc" aria-hidden="true"></span>
           </label>`).join('')}</div>
           <p id="dd_kat_zoom" hidden>Katastripiirid ilmuvad lähemale suumides.</p>
-          <p id="dd_hooldus" hidden>Seisunditase tuleb tööliigi hooldusrühmast.</p>
           <div class="ddf">
             <button type="button" id="dd_off">Peida kõik</button>
             <button type="button" id="dd_leg" aria-controls="t_leg" aria-expanded="false">Legend</button>
@@ -382,7 +375,7 @@
       host.querySelectorAll('[data-ly]').forEach(c => c.onchange = () => {
         S.lay[c.dataset.ly] = c.checked;
         if (c.dataset.ly === 'gps') gpsFilter = null;
-        if (c.dataset.ly === 'tood' || classLayers.includes(c.dataset.ly)) refreshMap();
+        if (c.dataset.ly === 'tood') refreshMap();
         bar();
         return applyLayers(true);
       });
@@ -412,7 +405,6 @@
     const note = el('dd_kat_zoom');
     const minZoom = D.katted?.find(x => x.id === 'kataster')?.kihid?.[0]?.minZoom || 14;
     if (note) note.hidden = !S.lay.kataster || !map || map.getZoom() >= minZoom;
-    if (el('dd_hooldus')) el('dd_hooldus').hidden = !classLayers.some(k => S.lay[k]);
   }
   const areaKey = () => JSON.stringify(curArea()?.bbox || []);
   const wideArea = () => !!curArea() && root.RPETOO_ALA.large(curArea().bbox);
@@ -589,7 +581,7 @@
   }
   function legend(show, silent, trigger) {
     const b = el('t_leg'); if (!b) return;
-    const rows = LAYERS.filter(l => S.lay[l.k] && (l.k !== 'margid' || signsOn()) && (!S.lay.tood || !classLayers.includes(l.k)));
+    const rows = LAYERS.filter(l => S.lay[l.k] && (l.k !== 'margid' || signsOn()));
     const old = !b.hidden, focusWasInside = b.contains(document.activeElement);
     const visible = (show === undefined ? !old : show) && rows.length > 0;
     if (trigger) legendTrigger = trigger;
@@ -1179,7 +1171,7 @@
       if (!bnd.contains(p)) continue;
       const pt = map.latLngToContainerPoint(p), k = Math.round(pt.x / 34) + ':' + Math.round(pt.y / 20);
       if (seen.has(k) || ++n > 150) continue; seen.add(k);
-      L.marker(p, { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: 'seg-lbl', html: `<b style="--c:${E(workLineColor(l))}">${E(l.nr || l.jrk)}</b>`, iconSize: [0, 0] }) }).addTo(segLbl);
+      L.marker(p, { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: 'seg-lbl', html: `<b style="--c:${E(colorOf(l))}">${E(l.nr || l.jrk)}</b>`, iconSize: [0, 0] }) }).addTo(segLbl);
     }
   }
   // Kaardil joonistatavad värvitud lõigud (tänava valimisel kõik piirkonna lõigud, muidu filtrite järgi)
@@ -1187,7 +1179,7 @@
     if (!map || !D) return [];
     if (D.roll.juht) return inArea().filter(row => row.geom.length);
     if (S.mode === 'vali') return D.loigud.filter(x => x.piirkondId === S.piirkond && x.geom.length && (!S.thFilter || (thOf(x) || {}).id === S.thFilter));
-    return visible().filter(x => x.geom.length && (S.lay.tood || classLayers.some(k => S.lay[k] && roadClass(x) === k)));
+    return visible().filter(x => x.geom.length && S.lay.tood);
   }
   // Värvitud tänava nimi jääb alati loetavaks: silt on joone peal (nimede paan on joonte kohal)
   function loikNames(placed, named) {
@@ -1241,7 +1233,7 @@
     for (const l of list) { const sel = S.pick.has(l.id); L.polyline(l.geom, { color: sel ? '#0ea5e9' : '#fff', weight: wOf(l) + (sel ? 7 : 3), opacity: sel ? .9 : .85, lineCap: 'round', interactive: false }).addTo(segLayer); }
     for (const l of list) {
       const done = l.staatus === 'tehtud', w = wOf(l), o = done ? 0.6 : 0.95;
-      const pl = L.polyline(l.geom, { color: workLineColor(l), weight: w, opacity: o, lineCap: 'round', interactive: inspect }).addTo(segLayer);
+      const pl = L.polyline(l.geom, { color: colorOf(l), weight: w, opacity: o, lineCap: 'round', interactive: inspect }).addTo(segLayer);
       pl._base = { weight: w, opacity: o }; S.segPl.set(l.id, pl);
       if (done) L.polyline(l.geom, { color: '#fff', weight: Math.max(1, w * .3), opacity: .95, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(segLayer);
       if (inspect) {

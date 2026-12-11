@@ -11,13 +11,14 @@ const sent = []; let meteo = { current: { temperature_2m: -1, precipitation: 0, 
 let tt = { objectid: 389, site_name: 'Ääsmäe', image_path: '17/17_1.jpg', road_status: 'DRY', road_temp: -2.9, air_temp: -2.8 }; let imgHits = 0, ai = null, aiOut = { tee: 'kuiv', lumi_sajab: false, nahtavus: 'hea', kommentaar: '' };
 let station = { objectid: 17, site_name: 'Ääsmäe mõõtejaam', precipitation_type: 'SNOW', precipitation_intensity: 0 };
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+let frame = JPG;
 const fakeFetch = async (url, o = {}) => {
   url = String(url); const J = v => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => v });
   if (url.includes('open-meteo') || url.includes('/meteo')) return J(meteo);
   if (url.includes('road_cameras/MapServer/0/query')) { const u = new URL(url); if (u.searchParams.get('returnGeometry') === 'true') return J({ features: [{ attributes: { objectid: 389, site_name: 'Ääsmäe' }, geometry: { x: 24.40, y: 59.30 } }, { attributes: { objectid: 400, site_name: 'Kanama' }, geometry: { x: 24.41, y: 59.31 } }, { attributes: { objectid: 5, site_name: 'Mujal' }, geometry: { x: 5, y: 5 } }] }); return J({ features: [{ attributes: tt }] }); }
   if (url.includes('road_weather_stations/MapServer/0/query')) return J({ features: [{ attributes: station }] });
   if (url.includes('/images/')) { imgHits++; return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => JPG }; }
-  if (url.includes('cam.example/foto.jpg')) { imgHits++; return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => JPG }; }
+  if (url.includes('cam.example/foto.jpg')) { imgHits++; return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => frame }; }
   if (url.includes('cam.example/html')) return { ok: true, status: 200, headers: { get: () => 'text/html' }, arrayBuffer: async () => Buffer.from('<html>') };
   if (url.includes('/v1/messages')) { ai = JSON.parse(o.body); return J({ content: [{ text: JSON.stringify(aiOut) }] }); }
   throw new Error('võrk: ' + url);
@@ -106,10 +107,21 @@ const call = async (method, parts, body, rights = { muuda: true }) => { let out;
   tt.road_status = 'DRY'; await call('POST', ['kaamerad', 'seaded'], { ai: true, tee: false }); aiOn = { key: 'k', model: 'm' };
   tick(2); await K.kontrolli({}); assert.ok(ai && ai.messages[0].content[0].source.data === JPG.toString('base64')); assert.strictEqual(ai.model, 'm');
   const n1 = sent.length; aiOut = { tee: 'jaine', lumi_sajab: true, nahtavus: 'halb', kommentaar: 'Tuisk.' };
-  tick(2); await K.kontrolli({}); assert.ok(sent.length > n1); assert.ok(sent.slice(n1).some(m => /Tee olud halvenesid – Keskväljak/.test(m.subject)));
+  tick(2);
+  assert.strictEqual((await call('POST', ['kaamerad', c1.id, 'analuusi'], {}, { kaik: true })).code, 403);
+  const oldFrame = await call('POST', ['kaamerad', c1.id, 'analuusi'], {});
+  assert.notStrictEqual(oldFrame.b.ai.tee, 'jäine / libe', 'sama kaadrit ei analüüsita uuesti enne intervalli');
+  frame = Buffer.concat([JPG, Buffer.from('new frame')]);
+  tick(4);
+  await K.kontrolli({}); assert.ok(sent.length > n1); assert.ok(sent.slice(n1).some(m => /Tee olud halvenesid – Keskväljak/.test(m.subject)));
   assert.ok(sent.slice(n1).some(m => /nähtavus/i.test(m.subject)));
   { const L = (await call('GET', ['kaamerad'], null, { kaik: true })).b, o = L.kaamerad.find(x => x.id === c1.id).olek;
     assert.strictEqual(o.ai.tee, 'jäine / libe'); assert.strictEqual(o.ai.lumi, true); assert.ok(o.hoiatus.includes('lumi')); assert.strictEqual(L.seire.ai, true); assert.strictEqual(L.hoiatused, undefined); }
+  tt.image_time = T;
+  tick(6);
+  const vision = await call('POST', ['kaamerad', aas.id, 'analuusi'], {});
+  assert.strictEqual(vision.code, 200);
+  assert.strictEqual(vision.b.ai.tee, 'jäine / libe');
   // test-kiri ja kustutamine
   assert.strictEqual((await call('POST', ['kaamerad', 'test'], {})).code, 200);
   assert.strictEqual((await call('DELETE', ['kaamerad', c1.id])).code, 200); assert.strictEqual((await call('DELETE', ['kaamerad', c1.id])).code, 404);

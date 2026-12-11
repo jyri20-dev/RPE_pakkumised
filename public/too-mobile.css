@@ -1,4 +1,4 @@
-#map_nav_toggle, #t_mobile_options, #wx_mobile_toggle, #t_cam .cm-mobile-label { display: none; }
+#map_nav_toggle, #t_mobile_options, #wx_mobile_toggle { display: none; }
 
 @media (max-width: 800px) {
   body:has(.tw) .app-header {
@@ -65,10 +65,9 @@
   }
   .tw #wx_mobile_toggle { justify-self: end; }
   .tw #wx_mobile_value.has-alert { color: light-dark(#a02628, #ffb9b8); font-weight: 700; }
-  .tw #t_cam .cm-mobile-label { display: inline; }
-  .tw #t_cam .cm-h > b, .tw #t_cam.fold .cm-h > :not(#cm_fold) { display: none; }
+  .tw #t_cam .cm-h > b, .tw #t_cam.fold .cm-h > :not(#cm_fold, #cm_gallery) { display: none; }
   .tw #t_cam .cm-h { flex-wrap: wrap; }
-  .tw #t_cam .cm-h #cm_fold { order: -1; margin-inline-end: auto; }
+  .tw #t_cam .cm-h #cm_fold { order: 1; }
   .tw #t_cam .cm-g { gap: 4px; }
   .tw #t_cam .cm-t .im { aspect-ratio: 16/10; }
   .tw #t_wx .wx > span b { padding-inline: 0; }

@@ -100,7 +100,8 @@ function nextNr(offset) {
 }
 
 // ---------- kasutajad ----------
-const users = makeUsers(DATA_DIR);
+const storage = process.env.RPE_SQLITE === '1' ? require('./lib/storage').openStorage(DATA_DIR) : null;
+const users = makeUsers(DATA_DIR, storage);
 // ---------- tegevuste logi (kes, mida, millal) ----------
 const AUDIT = path.join(DATA_DIR, 'tegevused.jsonl');
 function audit(u, ip, act, info) {
@@ -180,7 +181,7 @@ const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, sm
 
 // ---------- tööportaal: tööjaotus kaardil (lib/too.js) ----------
 const { makeToo } = require('./lib/too');
-const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON });
+const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON, storage });
 const cityFeedback = require('./lib/city-feedback').makeCityFeedback({ dataDir: DATA_DIR, too, readJSON, writeJSON });
 const cityAreas = input => {
   if (input === undefined) return undefined;
@@ -1062,6 +1063,17 @@ async function api(req, res, parts) {
       if (method === 'DELETE') { const od = readJSON(f, {}); A('Pakkumine kustutatud', (od.nr || id) + ' ' + (od.nm || '')); const tf = id + '-' + Date.now() + '.json'; fs.renameSync(f, path.join(TRASH_DIR, tf)); idx.remove(id, tf, od); return send(res, 200, { ok: true }); }
     }
   }
+  if (parts[0] === 'varukoopia' && parts[1] === 'kasutajad' && method === 'GET') {
+    const disk = path.join(DATA_DIR, 'kasutajad.json');
+    const list = storage ? storage.read('kasutajad.json', () => readJSON(disk, [])) : readJSON(disk, readJSON(disk + '.bak', []));
+    const files = new Map([
+      ['kasutajad.json', Buffer.from(JSON.stringify(list))],
+      ['VARUKOOPIA.txt', Buffer.from('RPE Haldus. Kasutajakontode varukoopia sisaldab parooliräsisid. Hoia turvaliselt.')]
+    ]);
+    A('Kasutajate varukoopia alla laaditud', list.length + ' kontot');
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="rpe-kasutajad.zip"', 'Cache-Control': 'no-store' });
+    return res.end(writeZip(files));
+  }
   // Täielik varukoopia: kogu andmekaust zip-failina (pakkumised, kliendi failid, kasutajad, tööajad, märkide mälu, põhjad, seaded)
   if (parts[0] === 'varukoopia' && method === 'GET') {
     const files = backup.collect(DATA_DIR, require('./package.json').version); // sama sisu mis öisel varukoopial (lib/backup.js)
@@ -1076,10 +1088,17 @@ async function api(req, res, parts) {
     if (!z.has('VARUKOOPIA.txt') || !names.some(n => /^(seaded|kasutajad|hinnakiri)\.json$/.test(n))) return send(res, 400, { error: 'See ei ole RPE Pakkumiste varukoopia.' });
     if (names.some(n => n.startsWith('/') || n.split('/').some(x => x === '..' || x === '') || /\\/.test(n))) return send(res, 400, { error: 'Varukoopias on lubamatu failitee.' });
     if (names.includes('kasutajad.json')) { try { const u = JSON.parse(z.get('kasutajad.json').toString('utf8')); if (!Array.isArray(u) || !u.some(x => x.roll === 'admin')) throw 0; } catch (e) { return send(res, 400, { error: 'Varukoopia kasutajate fail on vigane (admin puudub).' }); } }
+    if (storage && names.includes('too/andmed.json')) {
+      try {
+        const d = JSON.parse(z.get('too/andmed.json').toString('utf8'));
+        if (!d || !Array.isArray(d.piirkonnad) || !Array.isArray(d.loigud)) throw new Error('puudulik kaardiandmestik');
+      } catch (e) { return send(res, 400, { error: 'Varukoopia kaardiandmed on vigased.' }); }
+    }
     // enne taastamist jäetakse praegune seis kõrvale
     const keep = path.join(DATA_DIR, '..', 'enne-taastamist-' + Date.now());
     try { fs.mkdirSync(keep, { recursive: true }); for (const n of ['kasutajad.json', 'seaded.json', 'hinnakiri.json']) if (fs.existsSync(path.join(DATA_DIR, n))) fs.copyFileSync(path.join(DATA_DIR, n), path.join(keep, n)); } catch (e) { /* NAS-i õigused: jätka */ }
-    for (const n of names) { const fp = path.join(DATA_DIR, ...n.split('/')); if (!fp.startsWith(DATA_DIR + path.sep)) continue; fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(fp + '.tmp', z.get(n)); fs.renameSync(fp + '.tmp', fp); }
+    if (storage) storage.restore(z);
+    for (const n of names) { if (/^rpe\.sqlite3(?:-wal|-shm)?$/.test(n)) continue; const fp = path.join(DATA_DIR, ...n.split('/')); if (!fp.startsWith(DATA_DIR + path.sep)) continue; fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(fp + '.tmp', z.get(n)); fs.renameSync(fp + '.tmp', fp); }
     idx.rebuild();
     try { tooajad.telegram.reload(); } catch (e) { /* bot käivitub järgmisel kontrollil */ } // taastatud telegram.json (token, sees/väljas) kohe kasutusse
     console.log(new Date().toISOString(), 'Varukoopia taastatud,', names.length, 'faili, taastaja', me.email); A('Varukoopia taastatud', names.length + ' faili');
@@ -1145,10 +1164,10 @@ const handler = async (req, res) => {
     return serveStatic(req, res, u.pathname);
   } catch (e) {
     // oodatud kasutajavead (400/403/404/409/413) ei ole serveri vead – logisse ainult ootamatud
-    if (![400, 403, 404, 409, 413].includes(e.code)) console.error(new Date().toISOString(), req.method, req.url, e);
+    if (![400, 403, 404, 409, 413, 429].includes(e.code)) console.error(new Date().toISOString(), req.method, req.url, e);
     if (res.headersSent) { try { res.end(); } catch (er) { /* */ } return; }
     if (e.code === 413) { res.setHeader('Connection', 'close'); return send(res, 413, { error: e.message }); }
-    if ([400, 403, 404, 409, 500].includes(e.code)) return send(res, e.code, { error: e.message });
+    if ([400, 403, 404, 409, 429, 500].includes(e.code)) return send(res, e.code, { error: e.message });
     send(res, 500, { error: 'Serveri viga: ' + e.message });
   }
 };
@@ -1170,7 +1189,7 @@ const portalHandler = async (req, res) => {
     if (u.pathname === '/portaal' || u.pathname.startsWith('/portaal/') || u.pathname === '/desktop.css') { if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Keelatud', 'text/plain'); return serveStatic(req, res, u.pathname); }
     return send(res, 404, 'Ei leitud', 'text/plain');
   } catch (e) {
-    if (![400, 403, 404, 409, 413].includes(e.code)) console.error(new Date().toISOString(), req.method, req.url, e);
+    if (![400, 403, 404, 409, 413, 429].includes(e.code)) console.error(new Date().toISOString(), req.method, req.url, e);
     if (res.headersSent) { try { res.end(); } catch (er) { /* */ } return; }
     send(res, [400, 403, 404, 409, 413, 429, 500].includes(e.code) ? e.code : 500, { error: [400, 403, 404, 409, 413, 429, 500].includes(e.code) ? e.message : 'Serveri viga' });
   }

@@ -1,9 +1,9 @@
 {
   "name": "rpe-pakkumised",
-  "version": "0.57.3",
+  "version": "0.58.0",
   "description": "RPE Liikluskorraldus OÜ hinnapakkumiste koostaja (NAS veebirakendus)",
   "main": "server.js",
   "private": true,
-  "scripts": { "start": "node server.js", "spk": "sh build-spk.sh" },
+  "scripts": { "start": "node server.js", "spk": "sh build-spk.sh", "spk:container": "sh build-spk.sh --container" },
   "engines": { "node": ">=18" }
 }

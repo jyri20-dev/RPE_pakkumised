@@ -1,0 +1,5 @@
+#!/bin/sh
+# Built together with the existing admin setup steps.
+cat > "$SYNOPKG_TEMP_LOGFILE" <<'JSON'
+__WIZARD_CONTENT__
+JSON

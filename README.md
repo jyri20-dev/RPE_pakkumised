@@ -177,3 +177,19 @@ Planeerija saab käsuga **Vali tänav** siduda tänava tööga või käsuga **Jo
 - **Android.** Test-APK ja ehitusjuhend kasutavad sama HTTPS-aadressi ja RPE Halduse kontot. Rakenduse lähtekood on kaustas [android](android/README.md).
 
 **Avalik kaart:** `/kaart` näitab ilma sisselogimiseta ainult piirkondi, mille planeerija on **Kaardi seaded → Piirkonnad → Avalik kaart** all eraldi avaldanud. Avalikus vaates on lõigu asukoht ja töö olek.
+
+### Synology konteiner eraldi IP-aadressiga
+
+Kasuta oma NAS-i protsessorile vastavat `RPEHaldus-Container-…spk` paketti. `amd64` sobib 64-bitisele Intelile või AMD-le, `arm64` 64-bitisele ARM-ile. Vaja on DSM 7.2.1 või uuemat ning Container Managerit (vähemalt 20.10.23-1432). SPK sisaldab nii rakenduse kui ka Node.js 22 konteineripilti. DS214+ saab kasutada varukoopiate sihtseadmena.
+
+1. Tee praeguses rakenduses **Seaded → Varukoopiad ja uuendused → Laadi varukoopia alla**.
+2. Loo DSM-is eraldi jagatud kaust, näiteks `/volume1/RPE`. Anna ainult sellele kaustale süsteemi sisekasutaja **RPEPakkumised** lugemis- ja kirjutamisõigus. Samal NAS-il uuendamisel kasuta **Manual Install** olemasoleva paketi peal. Värskel paigaldusel peab valitud kaust olema paketikontole kirjutatav.
+3. Sisesta viisardisse vaba IPv4 väljaspool DHCP-vahemikku, alamvõrk CIDR-kujul, võrgulüüs, NAS-i aktiivne võrguliides ja jagatud kausta tee. Näidis `192.168.10.110`, `192.168.10.0/24`, `192.168.10.1`, `eth0`, `/volume1/RPE`. Asenda näidisväärtused enda võrgu omadega. Vaikimisi port on 8573.
+4. Rakendus kopeerib eelmise paigalduse andmed alamkausta `rpe-haldus/data` ja kontrollib koopiat. Kui sihtkaust sisaldab juba teisi andmeid, paigaldus peatub. Algne andmekaust jääb alles. Konteiner töötab DSM-i paketikonto UID all ning näeb ainult oma andmete ja varukoopiate katalooge.
+5. Ava `http://<konteineri-IP>:8573/` teisest kohalikus võrgus olevast seadmest. Macvlan annab konteinerile oma IP ning samal NAS-il töötav pöördproksi ei pruugi selle aadressini pääseda. Võrgu seadistus eeldab, et NAS-i liides ja kohtvõrk lubavad konteineri MAC-aadressi.
+
+Konteiner salvestab kasutajakontod ja töökaardi põhiandmed SQLite'i. Olemasolevad JSON-andmed imporditakse nende esimesel lugemisel. Pakkumised ja dokumendid säilivad rakenduse andmekaustas. Varukoopiad valmivad kausta `rpe-haldus/varukoopiad` ning sisaldavad ka SQL-is olevaid andmeid. Kasutajakontosid saab salvestada ka eraldi ZIP-failina. Allalaetavatele varukoopiatele kehtivad rakenduse administraatori õigused. Paketi uuesti paigaldamisel vali sama jagatud kaust, et säilinud andmed uuesti kasutusele võtta.
+
+Kaameragalerii avamiseks vajuta kaardil **Kaamerad**. Kaamerapildid uuenevad galeriis iga minuti järel. Pildianalüüsiks seadista tehisaru võti ja lülita pildianalüüs sisse **Kaart → Seaded → Teavitused**. Analüüs kasutab perioodilisi kaadreid ja seda saab ka käsitsi käivitada. TarkTee mõõtmised kuvatakse eraldi. Pildihinnang ei kinnita mõõdetud libedust.
+
+Konteineri SPK ehitamiseks loo oma arhitektuuri pilt sildiga `rpe-haldus:<versioon>-<amd64|arm64>`, paki see käsuga `docker image save … | gzip > rpe-image.tar.gz` ja anna käsule `npm run spk:container -- <amd64|arm64> rpe-image.tar.gz`.

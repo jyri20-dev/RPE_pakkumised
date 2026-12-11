@@ -7,7 +7,7 @@
 #t_cam{position:absolute;right:12px;z-index:1000;width:300px;max-width:calc(100% - 24px);box-sizing:border-box;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 3px 14px #19293620;color:var(--ink);font-size:13px}
 #t_cam[hidden]{display:none}
 #t_cam .cm-h{display:flex;align-items:center;gap:4px}
-#t_cam .cm-h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t_cam .cm-h #cm_gallery{flex:1;min-width:0;text-align:left;background:none;border-color:transparent;font-weight:700}
 #t_cam .cm-h button{min-height:28px;padding:2px 7px;font-size:12.5px;white-space:nowrap}
 #t_cam .cm-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
 #t_cam.fold .cm-g,#t_cam.fold .cm-pl,#t_cam.fold .cm-em{display:none}
@@ -72,8 +72,52 @@
   }
 
   // ---------- suur vaade ----------
-  function closeModal() { if (!modal) return; clearInterval(modalT); document.removeEventListener('keydown', onKey, true); const prev = modal.prev; modal.remove(); modal = null; if (prev && prev.isConnected && prev.focus) prev.focus(); }
-  function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeModal(); } else if (e.key === 'ArrowRight') nav(1); else if (e.key === 'ArrowLeft') nav(-1); }
+  function galleryStatus(c, node) {
+    fillSt(c, node, null, true);
+    return api.J('kaamerad/' + encodeURIComponent(c.id) + '/info').then(r => {
+      if (node.isConnected) fillSt(c, node, r.info, true);
+    }).catch(() => {});
+  }
+  function openGallery(cams, focus = document.activeElement) {
+    closeModal();
+    const d = document.createElement('dialog');
+    modal = d; d.prev = focus; d.className = 'cm-gallery'; d.setAttribute('aria-labelledby', 'cm_gallery_title');
+    d.innerHTML = `<header><div><h2 id="cm_gallery_title">Kaamerad</h2><p>${E(api.area()?.nimi || '')}</p></div><button type="button" class="cm-close" autofocus aria-label="Sulge kaamerad">✕</button></header>
+      <div class="cm-wall">${cams.map(c => `<article data-cam="${E(c.id)}"><button type="button" aria-label="Ava suurelt: ${E(c.nimi)}"><img alt="${E(c.nimi)}" loading="lazy" src="${imgUrl(c, true)}"></button><h3>${E(c.nimi)}</h3><div class="st" aria-live="polite"></div>${api.canEdit() && data?.seire?.ai ? '<button type="button" class="cm-analyse">Analüüsi värsket pilti</button><small class="cm-result" role="status"></small>' : ''}</article>`).join('') || '<p>Selles piirkonnas pole pildiga kaameraid.</p>'}</div>`;
+    document.body.appendChild(d); d.showModal();
+    d.querySelector('.cm-close').onclick = closeModal;
+    d.addEventListener('cancel', e => { e.preventDefault(); closeModal(); });
+    const refresh = () => {
+      if (modal !== d || document.hidden) return;
+      d.querySelectorAll('[data-cam]').forEach((row, i) => {
+        const c = areaCams(api.area()).find(x => x.id === cams[i].id) || cams[i];
+        galleryStatus(c, row.querySelector('.st'));
+      });
+    };
+    d.querySelectorAll('[data-cam]').forEach((row, i) => {
+      row.querySelector('button').onclick = () => openModal(cams[i], cams, () => openGallery(cams, focus));
+      const analyse = row.querySelector('.cm-analyse');
+      if (analyse) analyse.onclick = async () => {
+        analyse.disabled = true; const status = row.querySelector('.cm-result');
+        status.textContent = 'Analüüsin…';
+        try {
+          const result = await api.J('kaamerad/' + encodeURIComponent(cams[i].id) + '/analuusi', {});
+          await galleryStatus({ ...cams[i], olek: { ai: result.ai } }, row.querySelector('.st'));
+          status.textContent = 'Pildihinnang värskendatud';
+        } catch (e) { status.textContent = e.message; }
+        finally { analyse.disabled = false; }
+      };
+      row.querySelector('img').onerror = e => { e.target.alt = 'Pilti ei saanud laadida'; };
+    });
+    refresh();
+    modalT = setInterval(async () => {
+      if (modal !== d || document.hidden) return;
+      d.querySelectorAll('img').forEach((img, i) => { img.src = imgUrl(cams[i], true); });
+      await load(true); refresh();
+    }, 60000);
+  }
+  function closeModal(restore = true) { if (!modal) return; clearInterval(modalT); document.removeEventListener('keydown', onKey, true); const prev = modal.prev; modal.remove(); modal = null; if (restore && prev?.isConnected) prev.focus(); }
+  function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); const back = modal?.back; closeModal(); back?.(); } else if (e.key === 'ArrowRight') nav(1); else if (e.key === 'ArrowLeft') nav(-1); }
   let modalCams = [], modalIdx = 0;
   function nav(d) { if (!modal || modalCams.length < 2) return; modalIdx = (modalIdx + d + modalCams.length) % modalCams.length; paintModal(); }
   function paintModal() {
@@ -82,16 +126,16 @@
     const im = modal.querySelector('.im'); im.innerHTML = `<img alt="Kaamera „${E(c.nimi)}“ pilt" src="${imgUrl(c, true)}">`;
     im.querySelector('img').onerror = () => { im.innerHTML = '<p style="padding:30px;color:#9aa7b5">Pilti ei saanud laadida. Proovi hiljem uuesti.</p>'; };
     modal.querySelector('.cm-pg').textContent = modalCams.length > 1 ? `${modalIdx + 1} / ${modalCams.length}` : '';
-    const inf = modal.querySelector('.cm-in'); inf.textContent = ''; infoHtml(c, inf);
+    const inf = modal.querySelector('.cm-in'); galleryStatus(c, inf);
   }
-  function openModal(c, list) {
-    closeModal(); const prev = document.activeElement;
+  function openModal(c, list, back) {
+    closeModal(!back); const prev = document.activeElement;
     modalCams = (list && list.length ? list : [c]); modalIdx = Math.max(0, modalCams.findIndex(x => x.id === c.id));
-    modal = document.createElement('div'); modal.className = 'cm-modal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Kaamera pilt'); modal.prev = prev;
+    modal = document.createElement('div'); modal.className = 'cm-modal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Kaamera pilt'); modal.prev = prev; modal.back = back;
     modal.innerHTML = `<div class="cm-box"><header><h2></h2><span class="cm-pg"></span><button type="button" id="cm_pv" aria-label="Eelmine kaamera">‹</button><button type="button" id="cm_nx" aria-label="Järgmine kaamera">›</button><button type="button" id="cm_x" aria-label="Sulge">✕</button></header><div class="im"></div><footer><span class="cm-in"></span><span>Pilt uueneb ise ~30 s järel</span></footer></div>`;
     document.body.appendChild(modal);
     modal.onclick = e => { if (e.target === modal) closeModal(); };
-    modal.querySelector('#cm_x').onclick = closeModal; modal.querySelector('#cm_pv').onclick = () => nav(-1); modal.querySelector('#cm_nx').onclick = () => nav(1);
+    modal.querySelector('#cm_x').onclick = () => { closeModal(); back?.(); }; modal.querySelector('#cm_pv').onclick = () => nav(-1); modal.querySelector('#cm_nx').onclick = () => nav(1);
     modal.querySelectorAll('#cm_pv,#cm_nx').forEach(b => { b.hidden = modalCams.length < 2; });
     document.addEventListener('keydown', onKey, true);
     paintModal(); modal.querySelector('#cm_x').focus();
@@ -131,12 +175,13 @@
     const sel = picks(a, cams), foldPreference = ls.get(FOLD), marks = ls.get(MARKS) !== '0';
     const folded = phone.matches ? !mobileOpen : foldPreference === '1';
     box.hidden = false; box.className = folded ? 'fold' : '';
-    box.innerHTML = `<div class="cm-h"><b>📷 Kaamerad <small style="font-weight:400;color:var(--mut)">${sel.length}/${cams.length}</small></b>${cams.length > 3 ? `<button type="button" id="cm_pick" aria-expanded="${picking}">Vali</button>` : ''}<button type="button" id="cm_mk" aria-pressed="${marks}" title="Näita või peida kaamerate märgid kaardil">${marks ? 'Märgid ✓' : 'Märgid'}</button><button type="button" id="cm_fold" aria-expanded="${!folded}" aria-label="Peida või näita kaameraid"><span class="cm-mobile-label">Kaamerad <small>${sel.length}</small></span><span aria-hidden="true">${folded ? '⌄' : '⌃'}</span></button></div>
+    box.innerHTML = `<div class="cm-h"><button type="button" id="cm_gallery" aria-haspopup="dialog">Kaamerad <small>${cams.length}</small></button>${cams.length > 3 ? `<button type="button" id="cm_pick" aria-expanded="${picking}">Vali</button>` : ''}<button type="button" id="cm_mk" aria-pressed="${marks}" title="Näita või peida kaamerate märgid kaardil">${marks ? 'Märgid ✓' : 'Märgid'}</button><button type="button" id="cm_fold" aria-expanded="${!folded}" aria-label="Peida või näita kaameraid"><span aria-hidden="true">${folded ? '⌄' : '⌃'}</span></button></div>
 <div class="cm-g">${sel.map(c => `<button type="button" class="cm-t" data-cam="${E(c.id)}" title="${E(c.nimi)} – ava suurelt"><span class="im">${c.pilt ? `<img alt="" src="${imgUrl(c, true)}" data-id="${E(c.id)}">` : 'pilti pole'}</span><span class="nm">${E(c.nimi)}</span><span class="st" data-st="${E(c.id)}"></span></button>`).join('')}</div>
 ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">${cams.map(c => `<label><input type="checkbox" data-pk="${E(c.id)}"${sel.some(s => s.id === c.id) ? ' checked' : ''}${c.pilt ? '' : ' disabled'}> ${E(c.nimi)}${c.pilt ? '' : ' <small>(pilti pole)</small>'}</label>`).join('')}<small>Korraga kuni 3.</small></div>` : ''}`;
     box.querySelectorAll('.cm-t').forEach(b => { b.onclick = () => openModal(cams.find(c => c.id === b.dataset.cam), cams.filter(c => c.pilt)); });
     box.querySelectorAll('.cm-t img').forEach(i => { i.onerror = () => { i.parentNode.textContent = 'pilt puudub'; }; });
     const q = id => document.getElementById(id);
+    q('cm_gallery').onclick = () => openGallery(cams.filter(c => c.pilt), q('cm_gallery'));
     q('cm_fold').onclick = () => {
       if (phone.matches) {
         mobileOpen = folded;
@@ -155,17 +200,23 @@ ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">$
     });
     paintSt(sel); drawMarkers(cams); api.place && api.place();
   }
-  function fillSt(c, node, info) {
+  function fillSt(c, node, info, detailed = false) {
     if (!node) return;
     const raw = c.olek?.ai, age = Date.now() - Date.parse(raw?.aeg);
     const ai = age >= -5 * 60e3 && age <= 45 * 60e3 ? raw : null;
     const rows = [];
     if (info?.teeHoiatus) rows.push([info.teeHoiatus, true, 'TarkTee']);
-    else if (info?.tee && info.tee !== 'teadmata') rows.push([`Tee ${info.tee}${info.teeTemp != null ? ' · ' + String(info.teeTemp).replace('.', ',') + ' °C' : ''}`, false, `TarkTee · ${fmtAeg(info.ilmaAeg)}`]);
-    else if (ai?.tee) rows.push([`Tee ${ai.tee}`, /jäine|lumine|lörts/.test(ai.tee), 'Pildianalüüs']);
-    if (info?.lumeAeg || ai?.lumi) rows.push(['Lumesadu tuvastatud', true, info?.lumeAeg ? `TarkTee · ${info.jaam || ''}` : 'Pildianalüüs']);
+    else if (info?.tee && info.tee !== 'teadmata') {
+      const measured = typeof info.ilmaAeg === 'number' ? info.ilmaAeg : Date.parse(info.ilmaAeg);
+      if (Date.now() - measured <= 60 * 60e3) rows.push([`Tee ${info.tee}${info.teeTemp != null ? ' · ' + String(info.teeTemp).replace('.', ',') + ' °C' : ''}`, false, `TarkTee · ${fmtAeg(info.ilmaAeg)}`]);
+      else if (detailed) rows.push(['TarkTee värske mõõtmine puudub', false, info.ilmaAeg ? 'Viimane mõõtmine · ' + fmtAeg(info.ilmaAeg) : 'TarkTee']);
+    }
+    if (ai?.tee && (detailed || !info?.tee || info.tee === 'teadmata')) rows.push([/jäine/.test(ai.tee) ? 'Võimalik jää · pildihinnang' : `Tee ${ai.tee} · pildihinnang`, /jäine|lumine|lörts/.test(ai.tee), 'Pildianalüüs']);
+    if (detailed && ai?.kommentaar) rows.push([ai.kommentaar, false, 'Pildianalüüs · ' + fmtAeg(ai.aeg)]);
+    if (info?.lumeAeg || ai?.lumi) rows.push([info?.lumeAeg ? 'Lumesadu tuvastatud' : 'Võimalik lumesadu · pildihinnang', true, info?.lumeAeg ? `TarkTee · ${info.jaam || ''}` : 'Pildianalüüs']);
     if (ai?.nahtavus === 'halb') rows.push(['Halb nähtavus', true, 'Pildianalüüs']);
-    node.innerHTML = rows.map(([text, alert, title]) => `<span${alert ? ' class="w"' : ''} title="${E(title)}">${E(text)}</span>`).join('');
+    if (detailed && !rows.length) rows.push(['Värskeid teeolude andmeid pole', false, '']);
+    node.innerHTML = rows.map(([text, alert, title]) => `<span${alert ? ' class="w"' : ''} title="${E(title)}">${E(text)}${detailed && title ? ` <small>${E(title)}</small>` : ''}</span>`).join('');
     node.title = rows.map(([text, , title]) => text + ' · ' + title).join('\n');
   }
   function paintSt(cams) {
@@ -191,7 +242,7 @@ ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">$
 
   function sync(a) {
     const areaId = a.area()?.id;
-    if (!api || mobileAreaId !== areaId) mobileOpen = false;
+    if (!api || mobileAreaId !== areaId) { mobileOpen = false; closeModal(); }
     mobileAreaId = areaId;
     api = a; clearInterval(timer); const g = ++gen;
     load().then(() => { if (g !== gen || !api) return; render(); timer = setInterval(tick, 60000); });
