@@ -1,0 +1,75 @@
+#map_nav_toggle, #t_mobile_options, #wx_mobile_toggle, #t_cam .cm-mobile-label { display: none; }
+
+@media (max-width: 800px) {
+  body:has(.tw) .app-header {
+    position: relative; grid-template-areas: "brand account";
+    grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 2px 8px;
+  }
+  body:has(.tw) .app-header .brand { min-height: 46px; gap: 5px; }
+  body:has(.tw) .app-header .brand-mark { width: 43px; height: 32px; border-radius: 5px; }
+  body:has(.tw) .app-header .brand img { height: 14px; }
+  body:has(.tw) .app-header .brand-name { font-size: 13px; }
+  body:has(.tw) .app-header :is(#nav, #sub) { display: none; }
+  body:has(.tw) .app-header:has(#map_nav_toggle[aria-expanded=true]) #nav {
+    position: absolute; inset: 100% 6px auto; z-index: 3;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px;
+    background: var(--surface); border: 1px solid var(--stroke); border-radius: 5px; box-shadow: var(--window-shadow);
+  }
+  body:has(.tw) .app-header #nav a:not([hidden]) { min-height: 44px; }
+  body:has(.tw) .app-header .me { gap: 4px; }
+  #map_nav_toggle { display: inline-flex; align-items: center; min-height: 42px; padding: 4px 7px; font-size: 12px; }
+
+  .tw, .tw.fold {
+    --map-mobile-height: max(240px, calc(100dvh - 163px));
+    position: relative; isolation: isolate; padding: 0 0 max(3px, env(safe-area-inset-bottom));
+    grid-template-areas: "ribbon" "stage" "status"; grid-template-rows: auto auto auto;
+  }
+  .tw.tw-driver { --map-mobile-height: max(205px, calc(100dvh - 225px)); }
+  .tw .map-toolbar.map-cover, .tw.compact .map-toolbar.map-cover {
+    position: relative; z-index: 1010; display: flex; padding: 2px 6px; gap: 4px;
+    min-height: 48px; border-radius: 0; background: #192e43;
+  }
+  .tw .map-heading { flex: 1 1 auto; gap: 6px; }
+  .tw .map-toolbar h1 { font-size: 15px; }
+  .tw .map-toolbar h1 span { font-size: 12px; }
+  .tw .map-cover .fold-label-short { display: inline; font-size: 12px; }
+  .tw #t_density { display: none; }
+  .tw .map-commands { display: flex; margin: 0; }
+  .tw-driver .map-commands { display: none; }
+  .tw .map-cover #t_mobile_options { display: inline-flex; min-height: 42px; font-size: 12px; }
+  .tw .map-cover #t_bar {
+    display: none; position: absolute; inset: 100% 6px auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr)); background: #192e43;
+  }
+  .tw .map-cover #t_mobile_options[aria-expanded=true] + #t_density + #t_bar { display: grid; }
+  .tw .map-cover #t_bar .map-dd { position: static; }
+  .tw .map-cover #t_bar .ddpanel { max-height: 56dvh; overflow-y: auto; }
+  .tw .map-tools {
+    position: absolute; z-index: 1005; inset: 49px auto auto 6px; width: min(335px, calc(100% - 12px));
+    max-height: min(58dvh, calc(var(--map-mobile-height) - 16px)); box-shadow: var(--window-shadow);
+    border-radius: 5px; overflow-y: auto;
+  }
+  .tw .map-stage, .tw.fold .map-stage { border-radius: 0; }
+  .tw .map-status { min-height: 34px; padding: 3px 6px; }
+
+  .tw #t_wx:not(:empty), .tw .map-stage #t_cam {
+    right: 7px; padding: 5px; max-width: calc(100% - 58px); width: min(312px, calc(100% - 58px));
+    max-height: 40dvh; overflow-y: auto; border-radius: 5px;
+  }
+  .tw #t_wx:not(:empty) { top: 8px; }
+  .tw #t_wx:not(.mobile-wx-open):not(:empty), .tw .map-stage #t_cam.fold { width: max-content; padding: 0; }
+  .tw #t_wx:not(.mobile-wx-open) > :not(#wx_mobile_toggle) { display: none; }
+  .tw #wx_mobile_toggle, .tw #t_cam #cm_fold {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 38px; padding: 3px 8px; margin: 0; border: 0; background: var(--surface); font-size: 12px;
+  }
+  .tw #wx_mobile_toggle { justify-self: end; }
+  .tw #wx_mobile_value.has-alert { color: light-dark(#a02628, #ffb9b8); font-weight: 700; }
+  .tw #t_cam .cm-mobile-label { display: inline; }
+  .tw #t_cam .cm-h > b, .tw #t_cam.fold .cm-h > :not(#cm_fold) { display: none; }
+  .tw #t_cam .cm-h { flex-wrap: wrap; }
+  .tw #t_cam .cm-h #cm_fold { order: -1; margin-inline-end: auto; }
+  .tw #t_cam .cm-g { gap: 4px; }
+  .tw #t_cam .cm-t .im { aspect-ratio: 16/10; }
+  .tw #t_wx .wx > span b { padding-inline: 0; }
+}

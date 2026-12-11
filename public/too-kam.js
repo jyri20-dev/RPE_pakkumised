@@ -39,6 +39,10 @@
   const SEL = a => 'rpe_kaart_kam_' + a.id, FOLD = 'rpe_kaart_kam_peidus', MARKS = 'rpe_kaart_kam_margid';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* privaatrežiim */ } } };
   let api = null, data = null, loading = null, layer = null, layerMap = null, timer = 0, picking = false, modal = null, modalT = 0, gen = 0;
+  const phone = matchMedia('(max-width: 800px)');
+  let mobileOpen = false;
+  let mobileAreaId;
+  phone.addEventListener('change', () => { if (api) render(); });
 
   function css() { if (document.getElementById('cm-css')) return; const s = document.createElement('style'); s.id = 'cm-css'; s.textContent = CSS; document.head.appendChild(s); }
   const E = s => api.E(s);
@@ -125,15 +129,22 @@
       api.place && api.place(); return;
     }
     const sel = picks(a, cams), foldPreference = ls.get(FOLD), marks = ls.get(MARKS) !== '0';
-    const folded = foldPreference === null ? matchMedia('(max-width: 800px)').matches : foldPreference === '1';
+    const folded = phone.matches ? !mobileOpen : foldPreference === '1';
     box.hidden = false; box.className = folded ? 'fold' : '';
-    box.innerHTML = `<div class="cm-h"><b>📷 Kaamerad <small style="font-weight:400;color:var(--mut)">${sel.length}/${cams.length}</small></b>${cams.length > 3 ? `<button type="button" id="cm_pick" aria-expanded="${picking}">Vali</button>` : ''}<button type="button" id="cm_mk" aria-pressed="${marks}" title="Näita või peida kaamerate märgid kaardil">${marks ? 'Märgid ✓' : 'Märgid'}</button><button type="button" id="cm_fold" aria-expanded="${!folded}" aria-label="Peida või näita kaameraid">${folded ? '▸' : '▾'}</button></div>
+    box.innerHTML = `<div class="cm-h"><b>📷 Kaamerad <small style="font-weight:400;color:var(--mut)">${sel.length}/${cams.length}</small></b>${cams.length > 3 ? `<button type="button" id="cm_pick" aria-expanded="${picking}">Vali</button>` : ''}<button type="button" id="cm_mk" aria-pressed="${marks}" title="Näita või peida kaamerate märgid kaardil">${marks ? 'Märgid ✓' : 'Märgid'}</button><button type="button" id="cm_fold" aria-expanded="${!folded}" aria-label="Peida või näita kaameraid"><span class="cm-mobile-label">Kaamerad <small>${sel.length}</small></span><span aria-hidden="true">${folded ? '⌄' : '⌃'}</span></button></div>
 <div class="cm-g">${sel.map(c => `<button type="button" class="cm-t" data-cam="${E(c.id)}" title="${E(c.nimi)} – ava suurelt"><span class="im">${c.pilt ? `<img alt="" src="${imgUrl(c, true)}" data-id="${E(c.id)}">` : 'pilti pole'}</span><span class="nm">${E(c.nimi)}</span><span class="st" data-st="${E(c.id)}"></span></button>`).join('')}</div>
 ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">${cams.map(c => `<label><input type="checkbox" data-pk="${E(c.id)}"${sel.some(s => s.id === c.id) ? ' checked' : ''}${c.pilt ? '' : ' disabled'}> ${E(c.nimi)}${c.pilt ? '' : ' <small>(pilti pole)</small>'}</label>`).join('')}<small>Korraga kuni 3.</small></div>` : ''}`;
     box.querySelectorAll('.cm-t').forEach(b => { b.onclick = () => openModal(cams.find(c => c.id === b.dataset.cam), cams.filter(c => c.pilt)); });
     box.querySelectorAll('.cm-t img').forEach(i => { i.onerror = () => { i.parentNode.textContent = 'pilt puudub'; }; });
     const q = id => document.getElementById(id);
-    if (q('cm_fold')) q('cm_fold').onclick = () => { ls.set(FOLD, folded ? '0' : '1'); render(); q('cm_fold')?.focus(); };
+    q('cm_fold').onclick = () => {
+      if (phone.matches) {
+        mobileOpen = folded;
+        const weather = q('wx_mobile_toggle');
+        if (mobileOpen && weather?.getAttribute('aria-expanded') === 'true') weather.click();
+      } else ls.set(FOLD, folded ? '0' : '1');
+      render(); q('cm_fold')?.focus();
+    };
     if (q('cm_mk')) q('cm_mk').onclick = () => { ls.set(MARKS, ls.get(MARKS) === '0' ? '1' : '0'); render(); };
     if (q('cm_pick')) q('cm_pick').onclick = () => { picking = !picking; render(); };
     box.querySelectorAll('[data-pk]').forEach(cb => cb.onchange = () => {
@@ -179,11 +190,14 @@ ${picking ? `<div class="cm-pl" role="group" aria-label="Vali kuni 3 kaamerat">$
   }
 
   function sync(a) {
+    const areaId = a.area()?.id;
+    if (!api || mobileAreaId !== areaId) mobileOpen = false;
+    mobileAreaId = areaId;
     api = a; clearInterval(timer); const g = ++gen;
     load().then(() => { if (g !== gen || !api) return; render(); timer = setInterval(tick, 60000); });
   }
   function destroy() { gen++; clearInterval(timer); timer = 0; closeModal(); if (layer && layerMap) { try { layerMap.removeLayer(layer); } catch (e) { /* kaart on juba läinud */ } } layer = layerMap = null; picking = false; data = null; api = null; }
   // ridade kõrgus legendi paigutamiseks
   function bottom() { const b = document.getElementById('t_cam'); return b && !b.hidden && b.offsetHeight ? b.offsetTop + b.offsetHeight : 0; }
-  root.RPETOO_KAM = { sync, destroy, bottom, ready: () => !!api, reload: async () => { if (!api) return; await load(true); render(); }, data: () => data };
+  root.RPETOO_KAM = { sync, destroy, bottom, closeMobile: () => { if (mobileOpen && api) { mobileOpen = false; render(); } }, ready: () => !!api, reload: async () => { if (!api) return; await load(true); render(); }, data: () => data };
 })();

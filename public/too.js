@@ -75,6 +75,7 @@
   function unmountHeaderBtn() { const b = document.getElementById('st_b'); if (b) b.remove(); }
   function destroy() {
     viewGeneration++; unmountHeaderBtn();
+    el('map_nav_toggle')?.remove();
     root.RPETOO_PHONE_GPS?.destroy();
     root.RPETOO_SHIFT?.destroy();
     root.RPETOO_CITY?.operatorStop();
@@ -175,6 +176,7 @@
           <h1>${D.roll.juht ? 'Minu tööd' : 'Kaart'} <span id="t_area"></span></h1>
         </div>
         <div class="map-commands">
+          <button type="button" class="map-control" id="t_mobile_options" aria-controls="t_bar" aria-expanded="false">Valikud</button>
           <button type="button" class="map-control" id="t_density" aria-pressed="false" aria-label="Kompaktne vaade" title="Kompaktne vaade">${commandIcon('M2.5 4h11m-11 4h11m-11 4h11')}Kompaktne</button>
           <section id="t_bar" class="map-bar" aria-label="Kaardikihid, taust ja failid"></section>
         </div>
@@ -210,10 +212,32 @@
     if (el('t_report_off')) el('t_report_off').onclick = clearReport;
     if (el('t_shift_ops')) el('t_shift_ops').onclick = shiftOverview;
     if (el('t_shift_off')) el('t_shift_off').onclick = () => drawShiftTrace(null);
+    mobileMapControls();
     side(); bar(); densityInit(); foldInit(); phoneGpsMount();
     if (!D.roll.juht) {
       weather(); weatherTimer = setInterval(() => { if (!document.hidden) weather(true); }, 5 * 60e3);
     }
+  }
+  function mobileMapControls() {
+    const nav = document.querySelector('.app-header .me');
+    if (nav) {
+      const menu = document.createElement('button');
+      menu.id = 'map_nav_toggle'; menu.type = 'button'; menu.textContent = 'Menüü';
+      menu.setAttribute('aria-controls', 'nav'); menu.setAttribute('aria-expanded', 'false');
+      menu.onclick = () => menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') === 'false'));
+      nav.prepend(menu);
+    }
+    const options = el('t_mobile_options');
+    options.onclick = () => {
+      const open = options.getAttribute('aria-expanded') === 'false';
+      if (!open) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      options.setAttribute('aria-expanded', String(open));
+      if (!open) options.focus();
+    };
+    el('tmap').addEventListener('pointerdown', () => {
+      el('map_nav_toggle')?.setAttribute('aria-expanded', 'false');
+      options.setAttribute('aria-expanded', 'false');
+    });
   }
   function resizeMapLayout(w) {
     if (!map) return;
@@ -246,8 +270,9 @@
   function foldInit() {
     const b = el('t_fold'), tools = el('t_tools'), w = tools.parentElement;
     const compact = matchMedia('(max-width: 800px)');
+    const key = () => compact.matches ? 'too_fold_phone' : 'too_fold';
     let preference = null;
-    try { preference = localStorage.getItem('too_fold'); } catch (e) { /* Privaatrežiim. */ }
+    try { preference = localStorage.getItem(key()); } catch (e) { /* Privaatrežiim. */ }
     const set = fold => {
       w.classList.toggle('fold', fold);
       tools.hidden = fold;
@@ -260,7 +285,7 @@
     };
     b.onclick = () => {
       const fold = !tools.hidden;
-      try { localStorage.setItem('too_fold', fold ? '1' : '0'); } catch (e) { /* Privaatrežiim. */ }
+      try { localStorage.setItem(key(), fold ? '1' : '0'); } catch (e) { /* Privaatrežiim. */ }
       set(fold);
     };
     set(preference === null ? compact.matches : preference === '1');
@@ -693,6 +718,9 @@
     if (alerts.innerHTML !== html) alerts.innerHTML = html;
     alerts.hidden = !messages.length;
     const stationAir = !Number.isFinite(j.temp) && latest && wxFresh(latest.ilmaAeg) && Number.isFinite(latest.ohuTemp) ? latest.ohuTemp : null;
+    const chip = el('wx_mobile_value'), temp = j.temp ?? stationAir;
+    chip.textContent = messages[0]?.[0] || (Number.isFinite(temp) ? wxFormat.format(temp) + ' °C' : 'Ilm');
+    chip.classList.toggle('has-alert', messages.length > 0);
     metrics.innerHTML = wxMetric('Õhutemp.', j.temp ?? stationAir, '°C') + wxMetric('Tuul', Number.isFinite(j.tuul) ? Math.round(j.tuul * 36) / 10 : null, 'km/h') +
       wxMetric('Sadu', j.sadu, 'mm', current && j.tugevSadu ? 'Tugev' : '') +
       wxMetric('Lumi', j.lumi, 'cm', current && j.tugevLumesadu ? 'Tugev' : (observedSnow || (current && j.lumesadu)) ? 'Sajab' : '');
@@ -723,11 +751,18 @@
     const key = `${a.id}|${bounds}`;
     if (!refresh || !el('wx_metrics')) {
       if (wxArea !== key) { wxArea = key; wxReading = null; roadReadings.clear(); }
-      w.innerHTML = `<b class="wx-area">${E(a.nimi)}</b><div class="wx" id="wx_metrics"></div><small id="wx_road" hidden></small><div id="wx_alerts" role="status" hidden></div><small id="wx_source"></small>
+      w.classList.remove('mobile-wx-open');
+      w.innerHTML = `<button type="button" id="wx_mobile_toggle" aria-expanded="false" aria-label="Ilma kiirvaade">${commandIcon('M8 1.5v2m0 9v2M1.5 8h2m9 0h2M3.3 3.3l1.4 1.4m6.6 6.6 1.4 1.4m0-9.4-1.4 1.4m-6.6 6.6-1.4 1.4M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z')}<span id="wx_mobile_value">Ilm</span><span aria-hidden="true">⌄</span></button><b class="wx-area">${E(a.nimi)}</b><div class="wx" id="wx_metrics"></div><small id="wx_road" hidden></small><div id="wx_alerts" role="status" hidden></div><small id="wx_source"></small>
         <div class="wxf"><button type="button" id="wx_more" aria-haspopup="dialog">Ilm ja teeolud</button><button type="button" id="wx_help" aria-controls="t_leg">Legend</button></div>`;
       const button = el('wx_help');
       button.setAttribute('aria-expanded', String(!el('t_leg').hidden)); button.onclick = () => legend(undefined, false, button);
       el('wx_more').onclick = () => root.RPETOO_ILM.open({ area: a, E, J, modal });
+      el('wx_mobile_toggle').onclick = () => {
+        const open = w.classList.toggle('mobile-wx-open');
+        el('wx_mobile_toggle').setAttribute('aria-expanded', String(open));
+        if (open) root.RPETOO_KAM?.closeMobile();
+        placeLegend();
+      };
       showWeatherCard();
       root.RPETOO_KAM?.sync(kamApi());
     }
