@@ -203,7 +203,7 @@ async function routeOnce() {
     if (view === 'toojaotus') {
       if (cityOnly()) return await RPETOO_CITY.view(extCtx());
       document.body.classList.add('too-top');
-      return await RPETOO.view(extCtx(), id === 'tootaja' ? part : '');
+      return await RPETOO.view(extCtx(), id === 'tootaja' ? part : '', id === 'demo' && isAdmin());
     }
     if (view === 'portaal') return await RPEPortaal.view(extCtx(), id, part);
     return await listView();
@@ -3177,6 +3177,7 @@ function settingsHome() {
       ['#/seaded/ai', 'Tehisaru', 'Seadista manuste ja päringute analüüs.']
     ]],
     ['Süsteem', [
+      ['#/toojaotus/demo', 'Sõidudemo', 'Käivita kaardil kahe masina näidissõit Keilas.'],
       ['#/haldus', 'Rakenduse seisund', 'Vaata rakenduse seisundit ja halda admini kontot.'],
       ['#/seaded/susteem', 'Varukoopiad ja uuendused', 'Halda varukoopiaid, uuendusi ja ühendusi.'],
       ['#/logi', 'Logid', 'Vaata päringute analüüsi ja rakenduse tegevusi.']

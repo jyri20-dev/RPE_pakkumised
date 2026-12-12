@@ -158,3 +158,34 @@
 .plan-kit .kit-grid .kit-car{margin-left:14px;position:relative}
 .plan-kit .kit-car:before{content:"";position:absolute;left:-15px;top:24px;width:12px;border-bottom:2px solid var(--kit-color)}
 .plan-kit .kit-person:before{content:"";width:12px;margin-left:-12px;border-bottom:1px solid var(--stroke)}
+
+/* Sõidudemo avaneb oma kaardil, et töökaart jääks muutmata. */
+dialog.drive-demo {
+  width:min(1000px,96vw); max-width:none; max-height:96dvh; padding:0;
+  background:#fff; color:#192d42; border:0; border-radius:16px;
+  box-shadow:0 20px 70px #081c344d; overflow:auto;
+}
+.drive-demo::backdrop { background:#0a233a99; }
+.drive-demo header,.drive-demo footer,.drive-status {
+  display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 22px;
+}
+.drive-demo header { justify-content:space-between; background:white; color:inherit; position:static; }
+.drive-demo header small { color:#15673e; font-weight:750; letter-spacing:.09em; }
+.drive-demo h2 { margin:3px 0 0; font-size:clamp(17px,3vw,24px); }
+.drive-demo button,.drive-demo select { width:auto; min-width:0; min-height:38px; padding:6px 12px; border-radius:8px; }
+.drive-demo .drive-map { height:clamp(210px,44dvh,445px); background:#e9efea; }
+.drive-demo .demo-truck { filter:drop-shadow(0 1px 2px #11233080); }
+.drive-status { gap:28px; }
+.drive-status > div { flex:1 1 270px; display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; }
+.drive-status b { display:flex; align-items:center; gap:8px; font-size:14px; }
+.drive-status i { background:#11964c; height:10px; width:35px; border-radius:5px; }
+.drive-status > div+div i { background:repeating-linear-gradient(90deg,#111 0 5px,white 5px 10px) center/100% 4px no-repeat,#11964c; }
+.drive-status span { font-size:13px; font-variant-numeric:tabular-nums; }
+.drive-status progress { grid-row:2; grid-column:1/-1; width:100%; height:9px; accent-color:#11964c; }
+.drive-demo footer { background:#f3f6fa; }
+.drive-demo footer small { margin-left:auto; color:#455a73; }
+@media(max-width:640px) {
+  .drive-demo header,.drive-demo footer,.drive-status { padding:12px; gap:10px; }
+  .drive-demo button,.drive-demo select { padding:5px 8px; font-size:13px; }
+  .drive-demo footer small { margin:0; }
+}

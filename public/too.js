@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   let X = null, D = null, map = null, segLbl = null, featLayer = null, roadsLayer = null, nameLayer = null, zebraLayer = null, mkLayer = null, segLayer = null, selLayer = null, drawLayer = null, baseLayers = null;
-  const S = { piirkond: '', hooaeg: '', toolaad: '', drawSurface: null, varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, margid: true, gps: false, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', brushCar: '', brushWorker: '', sidewalks: true, thFilter: '', ootel: false, warn: '', pickMode: false, tq: '', pick: new Set(), bulkUndo: null, myI: 0, myUndo: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
+  const S = { layerCars: {}, piirkond: '', hooaeg: '', toolaad: '', drawSurface: null, varvi: 'tehnika', mode: 'vaata', sel: null, draw: [], teed: null, edit: null, lay: { tood: true, margid: true, gps: false, sõidu: false, kõnni: false, pk_linn: false, pk_era: false, plats: false, buss: false, ülek: false, foor: false, asut: false, kataster: false }, taust: '', kihid: null, brush: 'auto', brushCar: '', brushWorker: '', sidewalks: true, thFilter: '', ootel: false, warn: '', pickMode: false, tq: '', pick: new Set(), bulkUndo: null, myI: 0, myUndo: '', segPl: new Map(), undo: null, layers: new Map(), prev: [] };
   // Vaate eelistused (kihid, värvi alus, ainult ootel, piirkond) jäävad selles brauseris meelde
   try { const v = JSON.parse(localStorage.getItem('rpe_kaart_vaade') || '{}'); if (v.lay) for (const k of Object.keys(S.lay)) if (typeof v.lay[k] === 'boolean') S.lay[k] = v.lay[k]; S.ootel = !!v.ootel; if (typeof v.piirkond === 'string') S.piirkond = v.piirkond; if (typeof v.hooaeg === 'string') S.hooaeg = v.hooaeg; if (typeof v.toolaad === 'string') S.toolaad = v.toolaad; } catch (e) { /* Privaatrežiim. */ }
   const saveView = () => { try { localStorage.setItem('rpe_kaart_vaade', JSON.stringify({ lay: S.lay, varvi: S.varvi, ootel: S.ootel, piirkond: S.piirkond, hooaeg: S.hooaeg, toolaad: S.toolaad })); } catch (e) { /* Privaatrežiim. */ } };
@@ -46,7 +46,7 @@
   const fmtM = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m';
   let viewGeneration = 0, leafletLoad = null, stopDensity = null;
   let weatherTimer = 0, weatherRequest = 0;
-  async function view(ctx, workerId) {
+  async function view(ctx, workerId, demo) {
     destroy();
     X = ctx;
     const generation = viewGeneration;
@@ -69,6 +69,11 @@
     }
     if (!D.roll.juht) applyLayers();
     mountHeaderBtn(); cityAlerts();
+    if (demo) startDemo();
+  }
+  function startDemo() {
+    if (!map || X.me?.roll !== 'admin' || !canEdit()) return;
+    root.RPETOO_DEMO.start(mkBase().main, stripes);
   }
   // „Seaded“ nupp rakenduse päises (konto menüü kõrval), ainult kaardivaates ja muutmisõigusega
   function mountHeaderBtn() {
@@ -82,6 +87,8 @@
   }
   function unmountHeaderBtn() { const b = document.getElementById('st_b'); if (b) b.remove(); }
   function destroy() {
+    root.RPETOO_DEMO?.stop();
+    S.layerCars = {};
     el('t_modal')?.dispatchEvent(new Event('mapdismiss'));
     root.RPETOO_SHELL?.close();
     viewGeneration++; unmountHeaderBtn();
@@ -972,6 +979,23 @@
       ${S.fleetKind==='team'?teams.map(team).join(''):types.map(type).join('') + cars.filter(a=>!a.tehnikaId).map(car).join('') || empty}
       <button type="button" data-map-admin="planeerimine">Muuda tööplaani</button></div>`;
   }
+  function layerCars() {
+    if (S.team || S.target || S.brushWorker || S.brush === 'auto' ||
+        !['tee','tee2','tee3','konnitee'].includes(surfaceGroup())) return [];
+    return plannedCars().filter(a => a.tehnikaId === S.brush);
+  }
+  function carForLayer(cars) {
+    const id = S.layerCars[surfaceGroup()] ?? S.brushCar;
+    return cars.some(a => a.id === id) ? id : '';
+  }
+  function layerCarHtml() {
+    const cars = layerCars();
+    if (!cars.length) return '';
+    const selected = carForLayer(cars);
+    return `<label for="layerCar">${surfaceGroup()==='konnitee'?'Kõnnitee':'Sõidutee'} masin</label>
+      <select id="layerCar"><option value="">Ainult tehnika</option>${cars.map(a =>
+        `<option value="${E(a.id)}"${selected===a.id?' selected':''}>${E(carName(a))}</option>`).join('')}</select>`;
+  }
   function assignmentHtml() {
     if (S.boundary) return `<p>Märgi tööala piir kaardil. Punkte ${S.boundary.length}</p>
       <button id="pointUndo">Võta tagasi</button><button id="areaCancel">Tühista</button>
@@ -985,7 +1009,7 @@
         <div id="t_str" aria-live="polite"></div>
         <div class="road-pick">${paintGroups().filter(k=>['tee','tee2','tee3','konnitee'].includes(k)).map(k=>`<button type="button" data-road-layer="${k}" aria-pressed="${k===surfaceGroup()}"><i style="--road:${E(D.tehnika.find(t=>t.id===S.brush)?.varv || '#2563eb')}"></i>${({tee:'Sõidutee',konnitee:'Kõnnitee'})[k] || E(root.RPETOO_HOOLDUS[k])}</button>`).join('')}</div>
         <select id="paintLayer" aria-label="Kaardikiht">${paintGroups().map(k=>`<option value="${E(k)}"${k===surfaceGroup()?' selected':''}>${E(root.RPETOO_HOOLDUS[k])}</option>`).join('')}</select>
-        ${foundHtml()}</div>`:''}
+        ${layerCarHtml()}${foundHtml()}</div>`:''}
       ${S.mode==='vaata'?`      <button id="areaDraw">${curArea().piir ? 'Joonista piir uuesti' : 'Joonista piirkonna piir'}</button>`:''}
     </div>`;
   }
@@ -1046,7 +1070,7 @@
     S.draw = []; S.drawSurface = null; S.target = '';
     S.pick.clear();
     S.pickMode = false;
-    S.paintLayer=S.fleetKind=S.filterKind=S.expanded=S.warn = S.thFilter = S.tq = '';
+    S.layerCars={}; S.paintLayer=S.fleetKind=S.filterKind=S.expanded=S.warn = S.thFilter = S.tq = '';
     wayCache.clear();
     selLayer.clearLayers();
     drawTemp();
@@ -1063,7 +1087,7 @@
     if (el('t_th_filter')) el('t_th_filter').onchange = e => { S.thFilter = e.target.value; refreshMap(); side(); };
     const changeWork = () => {
       S.target = ''; S.sel = S.edit = S.undo = S.found = null; S.draw = [];
-      S.mode = 'vaata'; S.streetQuery=''; S.drawSurface = null; S.pick.clear(); S.pickMode = false; S.paintLayer=S.fleetKind=S.filterKind=S.expanded=S.thFilter = S.warn = '';
+      S.mode = 'vaata'; S.streetQuery=''; S.drawSurface = null; S.pick.clear(); S.pickMode = false; S.layerCars={}; S.paintLayer=S.fleetKind=S.filterKind=S.expanded=S.thFilter = S.warn = '';
       S.brush = 'auto'; S.team = S.brushCar = S.brushWorker = '';
       gpsFilter = null; gpsSync(); map.closePopup(); clearPreview(); clearCand(); showSel(); drawTemp(); refreshMap(); side();
     };
@@ -1080,7 +1104,7 @@
     document.querySelectorAll('#t_sections [data-filter]').forEach(b=>b.onclick=()=>
       filter(S.thFilter===b.dataset.filter?'':b.dataset.filter));
     if (el('fleetKind')) el('fleetKind').onchange = e=>{
-      S.paintLayer=''; S.found=null; showSel(); S.fleetKind=e.target.value; S.team=S.brushCar=S.brushWorker=S.expanded=''; S.brush='auto';
+      S.layerCars={}; S.paintLayer=''; S.found=null; showSel(); S.fleetKind=e.target.value; S.team=S.brushCar=S.brushWorker=S.expanded=''; S.brush='auto';
       gpsFilter=null; gpsSync(); side(); applyLayers();
     };
     el('t_pan').querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>{
@@ -1092,6 +1116,7 @@
       if (b.dataset.m==='vali') el('t_st')?.scrollIntoView({block:'nearest'});
     });
     el('t_pan').querySelectorAll('.scope-fleet button[aria-pressed]').forEach(button => button.onclick = () => {
+      S.layerCars={};
       const active = button.getAttribute('aria-pressed')==='true';
       S.brushWorker = '';
       S.team = active ? '' : button.dataset.team || '';
@@ -1127,6 +1152,7 @@
     document.querySelectorAll('[data-road-layer]').forEach(b=>b.onclick=()=>{
       const sel=el('paintLayer'); sel.value=b.dataset.roadLayer; sel.onchange({target:sel});
     });
+    if (el('layerCar')) el('layerCar').onchange = e => { S.layerCars[surfaceGroup()] = e.target.value; };
     if (el('paintLayer')) el('paintLayer').onchange=async e=>{
       const street=S.found?.name;
       S.paintLayer=e.target.value; S.drawSurface=null; S.sel=S.found=null; showSel(); clearPreview();
@@ -1393,7 +1419,7 @@
   const segW = () => Math.max(3, Math.min(9, (map ? map.getZoom() : 14) - 8)) + (D && D.roll.juht ? 2 : 0);
   function hlLoik(id, on, scroll) {
     const e = S.segPl.get(id);
-    if (e) { e.setStyle(on ? { weight: e._base.weight + 3, opacity: 1 } : e._base); if (on) e.bringToFront(); }
+    if (e) { e.setStyle(on ? { weight: e._base.weight + 3, opacity: 1 } : e._base); if (on) { e.bringToFront(); e.stripes?.forEach(line => line.bringToFront()); } }
     const r = document.querySelector(`#t_list .li[data-l="${id}"]`); if (r) { r.classList.toggle('hl', on); if (on && scroll) r.scrollIntoView({ block: 'nearest' }); }
   }
   function drawSegLabels() {
@@ -1455,8 +1481,8 @@
   }
   function stripes(geom,w,opacity,layer) {
     const stripe={smoothFactor:0,weight:Math.max(1.5,w*.38),opacity,lineCap:'butt',interactive:false};
-    L.polyline(geom,{...stripe,color:'#111'}).addTo(layer);
-    L.polyline(geom,{...stripe,color:'#fff',dashArray:'6 6'}).addTo(layer);
+    return [L.polyline(geom,{...stripe,color:'#111'}).addTo(layer),
+      L.polyline(geom,{...stripe,color:'#fff',dashArray:'6 6'}).addTo(layer)];
   }
   function refreshMap(fit) {
     if (!map) return;
@@ -1480,7 +1506,7 @@
       const done = l.staatus === 'tehtud', w = wOf(l), o = done ? 0.6 : 0.95;
       const pl = L.polyline(l.geom, { smoothFactor:0, color: colorOf(l), weight: w, opacity: o, lineCap: 'round', interactive: inspect }).addTo(segLayer);
       pl._base = { weight: w, opacity: o }; S.segPl.set(l.id, pl);
-      if (roadClass(l)==='konnitee') stripes(l.geom,w,o,segLayer); else if (done) L.polyline(l.geom, { smoothFactor:0, color: '#fff', weight: Math.max(1, w * .3), opacity: .95, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(segLayer);
+      if (roadClass(l)==='konnitee') pl.stripes=stripes(l.geom,w,o,segLayer); else if (done) L.polyline(l.geom, { smoothFactor:0, color: '#fff', weight: Math.max(1, w * .3), opacity: .95, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(segLayer);
       if (inspect) {
         pl.bindTooltip(E(`${l.nr || l.jrk}. ${l.nimi}${(thOf(l) ? ' · ' + thOf(l).nimi : '')}${done ? ' ✔' : ''}`), { sticky: true });
         pl.on('click', ev => { L.DomEvent.stopPropagation(ev); if (S.pickMode && canEdit()) { togglePick(l.id); return; } openPopup(l, ev.latlng); });
@@ -1792,7 +1818,10 @@
     clearPreview();
     if (!ways.length) return X.toast('Valitud alal pole sobivaid lõike.');
     if (ways.length>400) return X.toast('Vali väiksem ala, korraga saab märkida kuni 400 lõiku.');
-    const body = {piirkondId:S.piirkond,toolaadId:S.toolaad,...assignment(),ala,read:ways.map(({g,n})=>({g,n,kiht:surfaceGroup()}))};
+    const cars = layerCars();
+    const pick = plan();
+    if (cars.length) pick.car = carForLayer(cars);
+    const body = {piirkondId:S.piirkond,toolaadId:S.toolaad,...assignment(null,pick),ala,read:ways.map(({g,n})=>({g,n,kiht:surfaceGroup()}))};
     return planWrite(async()=>{
       const result = await J('margi',body);
       S.streetQuery='';
@@ -2001,7 +2030,7 @@
   }
   // ---------- Seaded-paneel (too-settings.js + too-set-*.js) ----------
   function settingsCtx() {
-    const fn = { applyLayers, refreshMap, side, loadTeed, setBase, switchBase, diag, drawSigns };
+    const fn = { startDemo, applyLayers, refreshMap, side, loadTeed, setBase, switchBase, diag, drawSigns };
     return {
       D: () => D, S, J, X, E, el, reload, canEdit, curArea, fn, toast: m => X.toast(m),
       signs: { on: signsOn, set: v => { try { localStorage.setItem('rpe_kaart_margid', v ? '1' : '0'); } catch (e) { /* privaatrežiim */ } if (!v) { S.place = null; } if (map) { drawSigns(); bar(); refreshMap(); } side(); } },

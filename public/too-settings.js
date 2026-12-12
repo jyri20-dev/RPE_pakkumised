@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const REG = root.RPETOO_SETTINGS = root.RPETOO_SETTINGS || {};
-  const GROUPS = [['Haldus', ['planeerimine', 'piirkonnad', 'kaamerad', 'gps']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
+  const GROUPS = [['Haldus', ['planeerimine', 'piirkonnad', 'kaamerad', 'gps', 'demo']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let host = null, cur = '', ctxG = null, prevFocus = null;
 
@@ -21,7 +21,7 @@
     }
   }
   function navHtml(ctx) {
-    return GROUPS.map(([g, ids]) => `<div class="stg-ng"><div class="stg-nh">${esc(g)}</div>${ids.filter(id => REG[id]).map(id => {
+    return GROUPS.map(([g, ids]) => `<div class="stg-ng"><div class="stg-nh">${esc(g)}</div>${ids.filter(id => REG[id] && (id !== 'demo' || ctx.X.me?.roll === 'admin')).map(id => {
       const s = REG[id]; let n = ''; try { n = s.count ? s.count(ctx) : ''; } catch (e) { n = ''; }
       return `<button type="button" role="tab" class="stg-ni" data-sec="${id}" aria-selected="${id === cur}" aria-controls="stg_main"><span class="stg-ic" aria-hidden="true">${s.icon || '•'}</span><span class="stg-nt">${esc(s.title)}</span>${n !== '' && n != null ? `<span class="stg-cn">${esc(n)}</span>` : ''}</button>`;
     }).join('')}</div>`).join('');
