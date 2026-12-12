@@ -134,3 +134,27 @@
 .plan-kit .kit-car{border-left-color:var(--kit-color);margin:14px 0 0;padding:8px 12px}
 .plan-kit .kit-person{margin-left:10px;padding-left:12px;border-left:1px solid var(--stroke)}
 .plan-kit select[hidden]{display:none}
+.map-heading .map-version{color:#dbeafe;white-space:nowrap;font-size:11px;letter-spacing:.02em}
+.map-tools #t_sections .vchips{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.map-tools #t_sections .vchips button.vchip{width:100%;padding:8px 10px;justify-content:flex-start;line-height:1.35;min-height:38px;text-align:left}
+#t_sections .vchip[aria-pressed=true]:after{content:"✓";margin-left:auto}
+#t_sections .vchip small{color:inherit}
+.map-tools .street-input,.map-tools .road-pick{display:flex;gap:6px;align-items:stretch}
+.street-input input{min-width:0;flex:1}
+.map-tools .street-input button{width:auto;padding-inline:14px}
+.map-tools .road-pick{margin:10px 0 6px;flex-wrap:wrap}
+.map-tools .road-pick button{flex:1 1 98px;white-space:normal;padding:7px;line-height:1.4;font-size:13px}
+.road-pick button[aria-pressed=true]{color:#164bc1;background:#e6eeff;border-color:#2557d8}
+.road-pick i{display:block;width:52px;margin:2px auto 5px;background:var(--road);height:9px;border-radius:6px;padding:3px;box-sizing:border-box}
+.road-pick [data-road-layer=konnitee] i:after{content:"";display:block;height:3px;background:repeating-linear-gradient(90deg,white 0 6px,#111 6px 12px)}
+.map-tools #t_work #t_fin{width:100%}
+.map-tools #t_work .found{margin:8px 0 0;padding:10px}
+.map-tools #t_work .found .seg{gap:6px;margin-top:8px}
+.map-tools #t_work .found button{padding-inline:9px}
+.plan-kit .kit-grid:empty{display:grid;place-items:center;min-height:110px;border:2px dashed #bbcae6;background:#f7faff;border-radius:9px;color:#496080;font-weight:600}
+.plan-kit .kit-grid:empty:after{content:"＋  Lohista tehnika siia"}
+.plan-kit article h4.kit-row{font-size:18px;border-bottom:1px solid var(--stroke)}
+.plan-kit .kit-grid article{border-color:var(--kit-color);border-top-width:5px}
+.plan-kit .kit-grid .kit-car{margin-left:14px;position:relative}
+.plan-kit .kit-car:before{content:"";position:absolute;left:-15px;top:24px;width:12px;border-bottom:2px solid var(--kit-color)}
+.plan-kit .kit-person:before{content:"";width:12px;margin-left:-12px;border-bottom:1px solid var(--stroke)}

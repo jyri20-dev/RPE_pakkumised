@@ -239,10 +239,10 @@ function serveStatic(req, res, urlPath) {
     if (err) return send(res, 404, 'Ei leitud', 'text/plain');
     // Uuendatud rakenduse ja kaardi varad saavad versioonitud URL-i.
     if (['/index.html', '/portaal/index.html', '/kaart.html'].includes(p)) {
-      data = Buffer.from(data.toString('utf8').replace(/(href|src)="(\/?(?:app|ui|ext|calc|nimekiri|lingid|outlook|portaal-admin|portaal|too(?:-[a-z-]+)?|kaart|shell|map|desktop)\.(?:css|js))"/g,
+      data = Buffer.from(data.toString('utf8').replace('__RPE_VERSION__',APP_VERSION).replace(/(href|src)="(\/?(?:app|ui|ext|calc|nimekiri|lingid|outlook|portaal-admin|portaal|too(?:-[a-z-]+)?|kaart|shell|map|desktop)\.(?:css|js))"/g,
         (m, attr, asset) => `${attr}="${asset}?v=${APP_VERSION}"`));
     }
-    const hdr = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
+    const hdr = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': p==='/index.html'?'no-store':'no-cache', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
     if (p.startsWith('/portaal/')) { hdr['X-Frame-Options'] = 'DENY'; hdr['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"; }
     res.writeHead(200, hdr);
     res.end(data);

@@ -136,7 +136,7 @@
           ${picker('autod',t.id,D.autod.filter(a=>!used.has(a.id)),'Lisa auto')}</article>`;
       };
       return `<section class="plan-kit" data-kit-drop="tehnika"><h3>Tehnika komplekteerimine</h3>
-        <p>Lohista siia tehnika, seejärel auto ja töötajad. Plussist saad lisada mitu hooldusrühma.</p>
+        <p>Lohista auto tehnika alla ja töötaja auto alla. Hooldusrühmi saad lisada plussist.</p>
         <div class="kit-grid">${D.tehnika.filter(t=>kits[t.id]).map(type).join('')}</div>
         ${picker('tehnika','',D.tehnika.filter(t=>!kits[t.id]),'Lisa tehnika')}</section>`;
     };
