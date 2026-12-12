@@ -127,6 +127,16 @@
   const curArea = () => D.piirkonnad.find(p => p.id === S.piirkond);
   const workSeason = tool => tool?.hooaeg || 'aastaring';
   const seasonTools = () => D.toolaadid.filter(t => !S.hooaeg || workSeason(t) === S.hooaeg);
+  function plannedCars() {
+    const plan=planForWork(), kits=plan.komplektid || {};
+    const byCar=new Map();
+    for (const [type,kit] of Object.entries(kits)) {
+      if (!plan.tehnika?.includes(type)) continue;
+      for (const [id,ids] of Object.entries(kit.autod)) byCar.set(id,{tehnikaId:type,kasutajad:ids});
+    }
+    return D.autod.filter(a=>byCar.has(a.id) || (!kits[a.tehnikaId] &&
+      (plan.autod?.includes(a.id) || plan.tehnika?.includes(a.tehnikaId)))).map(a=>({...a,...byCar.get(a.id)}));
+  }
   const planForWork = () => D.toolaadid.find(t => t.id === S.toolaad)?.plaanid?.[S.piirkond] || {};
   function syncSeason() {
     if (!Object.hasOwn(D.hooajad, S.hooaeg)) S.hooaeg = '';
@@ -329,7 +339,7 @@
   const signsOn = () => { try { return localStorage.getItem('rpe_kaart_margid') === '1'; } catch (e) { return false; } };
   const roadClass = l => {
     const tool=D.toolaadid.find(t=>t.id===l.toolaadId);
-    return tool?.plaanid?.[l.piirkondId]?.ryhmad?.[l.tehnikaId] || tool?.hooldusklass;
+    return l.kiht || tool?.plaanid?.[l.piirkondId]?.ryhmad?.[l.tehnikaId] || tool?.hooldusklass;
   };
   const LAYERS = [
     { k: 'tood', t: 'Töölõigud', c: '#16a34a', ic: 'line' },
@@ -402,6 +412,11 @@
         document.addEventListener('keydown', e => { if (e.key === 'Escape') { const open = MENUS.find(k => el(k + '_p') && !el(k + '_p').hidden); if (open) { shut(); el(open + '_b').focus(); } } }); }
       host.querySelectorAll('[data-ly]').forEach(c => c.onchange = () => {
         S.lay[c.dataset.ly] = c.checked;
+        const layerChoice={'sõidu':'tee','kõnni':'konnitee',pk_linn:'pk_linn',pk_era:'pk_era',plats:'plats',buss:'peatus','ülek':'ylekaik',foor:'foor',asut:'asut'}[c.dataset.ly];
+        if (layerChoice && c.checked && !S.draw.length && paintGroups().includes(layerChoice)) {
+          S.paintLayer=layerChoice; S.drawSurface=null;
+          if (S.mode==='vali' || S.mode==='joonista') { S.found=null; showSel(); side(); }
+        }
         if (c.dataset.ly === 'gps') gpsFilter = null;
         if (c.dataset.ly === 'tood') refreshMap();
         bar();
@@ -658,8 +673,8 @@
     const inTeam = b => (b.autoIds || [b.autoId]).includes(id);
     if (S.team) return D.brigaadid.some(b=>b.id===S.team && inTeam(b));
     if (S.brushCar) return id===S.brushCar;
-    if (S.brush!=='auto') return carOf(id)?.tehnikaId===S.brush;
-    return plan.autod?.includes(id) || plan.tehnika?.includes(carOf(id)?.tehnikaId) ||
+    if (S.brush!=='auto') return plannedCars().some(a=>a.id===id && a.tehnikaId===S.brush);
+    return plannedCars().some(a=>a.id===id) ||
       D.brigaadid.some(b=>plan.brigaadid?.includes(b.id) && inTeam(b));
   }
   const gpsApi = () => ({ map: () => map, J, E, trail: D.roll.kaik && !reportLayer, visible: showCar, carIcon: id => carOf(id)?.ikoon, carColor: id => (carOf(id) || {}).varv || '', reload });
@@ -825,7 +840,7 @@
     if (D.roll.juht) { workerSide(); return; }
     const ed = canEdit(), a = curArea(), ls = visible(), all = inArea();
     const bl = base(), wGeom = bl.filter(l => !l.geom.length).length, wTh = bl.filter(l => !thOf(l)).length, wCar = bl.filter(l => !l.autoId).length;
-    const conf = l => { const c = carOf(l.autoId); return !!(c && c.tehnikaId && l.tehnikaId && c.tehnikaId !== l.tehnikaId); };
+    const conf = l => { const c = carOf(l.autoId); return !l.komplektiJuhid && !!(c && c.tehnikaId && l.tehnikaId && c.tehnikaId !== l.tehnikaId); };
     const warnF = l => !S.warn || (S.warn === 'geom' ? !l.geom.length : S.warn === 'th' ? !thOf(l) : S.warn === 'conf' ? conf(l) : !l.autoId), lsl = ls.filter(warnF);
     S.pick = new Set([...S.pick].filter(id => bl.some(l => l.id === id)));
     const chip = (k, n, txt) => (n || S.warn === k) ? `<button type="button" class="wchip${S.warn === k ? ' on' : ''}" data-w="${k}">${txt}</button>` : '';
@@ -850,7 +865,6 @@
         ${ed ? '<button type="button" id="t_manage">Halda piirkondi</button>' : ''}
 
       </div>
-      ${ed && a ? '<div class="stsearch"><label for="t_st">Otsi tänavat</label><input id="t_st" type="search" placeholder="nt Haapsalu mnt" autocomplete="off" aria-controls="t_str"><div id="t_str" aria-live="polite"></div></div>' : ''}
       ${!D.piirkonnad.length ? `<p class="muted map-no-area">${ed ? 'Otsi ülal linn või vald, vali see kaardil ja vajuta „Vali piirkonnaks“.' : 'Piirkondi pole veel lisatud.'}</p>` : ''}`;
     el('t_work_area').innerHTML = `<details class="map-work" id="t_work"${workOpen ? ' open' : ''}><summary>${commandIcon('M2 5h12v8H2zM5 5V3h6v2M2 8h12')}<span class="mt-t">Tööalade haldamine</span></summary>
       <div id="t_pan"></div>
@@ -876,20 +890,28 @@
   }
   // Otsitud tänav: kaart suumib sinna, tänav on esile tõstetud ja ühe klõpsuga saab selle värvida
   const foundHtml = () => !S.found ? '' : `<div class="box found"><b>${E(S.found.name)}</b> <small>${fmtM(S.found.m)}</small>
-        <div class="seg"><button type="button" class="pri" id="t_found_apply">Määra sellele tänavale</button><button type="button" id="t_found_cancel">Tühista</button></div></div>`;
+        <div class="seg"><button type="button" class="pri" id="t_found_apply">Salvesta valik</button><button type="button" id="t_found_cancel">Tühista</button></div></div>`;
   async function focusStreet(name) {
     if (!canEdit()) return;
     if (!S.toolaad) return X.toast('Vali esmalt hooaeg ja tööliik.');
-    if (S.mode !== 'vali') await setMode('vali');
+    if (S.mode !== 'vali') return;
     const ways = S.teed && S.teed.byName.get(name);
     if (!ways || !map) { X.toast('Tänavat ei leitud'); return; }
-    const w = ways[0], g = collect(w); S.found = { name, w, m: g.m };
-    selLayer.clearLayers(); for (const x of g.ways) L.polyline(x.g, { color: '#0ea5e9', weight: 16, opacity: .4, lineCap: 'round', interactive: false }).addTo(selLayer);
+    if (!['sõidu','kõnni','ülek'].includes(surfaceLayer())) {
+      map.fitBounds(L.latLngBounds(ways.flatMap(w=>w.g)),{maxZoom:18,padding:[50,50]});
+      return X.toast('Vali tänava juures kaardilt hooldatav objekt.');
+    }
+    const matching=ways.filter(acceptsWay);
+    if (!matching.length && surfaceLayer()==='kõnni') matching.push(...nearFoot(ways).filter(w=>!w.n && acceptsWay(w)));
+    if (!matching.length) return X.toast('Selle tänava valitud kihti ei leitud.');
+    const g={ways:matching};
+    S.found = {name,ways:matching,m:Math.round(matching.reduce((sum,w)=>sum+lenM(w.g),0))};
+    selLayer.clearLayers(); for (const x of g.ways) L.polyline(x.g, { smoothFactor:0, color: '#0ea5e9', weight: 16, opacity: .4, lineCap: 'round', interactive: false }).addTo(selLayer);
     map.fitBounds(L.latLngBounds(g.ways.flatMap(x => x.g)), { maxZoom: 18, padding: [50, 50] });
     el('t_pan').innerHTML = editorHtml(); bindSide();
   }
   let stTimer = 0;
-  async function stSearch() {
+  async function stSearch(enter=false) {
     const inp = el('t_st'), out = el('t_str'); if (!inp || !out) return;
     const q = inp.value.trim();
     if (q.length < 2) { out.innerHTML = ''; return; }
@@ -903,6 +925,8 @@
     const res = [...S.teed.byName.entries()].filter(([n]) => n.toLowerCase().includes(ql) || (k && norm(n).includes(k)))
       .map(([n, ws]) => ({ n, m: Math.round(ws.reduce((x, w) => x + lenM(w.g), 0)), st: n.toLowerCase().startsWith(ql) ? 0 : 1 }))
       .sort((x, y) => x.st - y.st || x.n.length - y.n.length || x.n.localeCompare(y.n, 'et')).slice(0, 8);
+    if (inp!==el('t_st') || inp.value.trim()!==q) return;
+    if (res.length && (enter || res[0].n.toLowerCase()===ql)) return focusStreet(res[0].n);
     out.innerHTML = res.length ? res.map((r, i) => `<button type="button" class="st_r" data-i="${i}">${E(r.n)} <small>${fmtM(r.m)}</small></button>`).join('') : '<p class="muted">Tänavat ei leitud</p>';
     out.querySelectorAll('.st_r').forEach(b => b.onclick = () => { const n = res[+b.dataset.i].n; out.innerHTML = ''; inp.value = n; focusStreet(n); });
   }
@@ -920,7 +944,7 @@
     const plan = planForWork();
     const teams = D.brigaadid.filter(b => populated(b) && plan.brigaadid?.includes(b.id));
     if (!teams.length) S.fleetKind='type';
-    const cars = D.autod.filter(a => plan.autod?.includes(a.id) || plan.tehnika?.includes(a.tehnikaId));
+    const cars = plannedCars();
     const types = D.tehnika.filter(t => plan.tehnika?.includes(t.id) || cars.some(a => a.tehnikaId === t.id));
     if (!teams.some(b=>b.id===S.team)) S.team = '';
     if (!cars.some(a=>a.id===S.brushCar)) S.brushCar = '';
@@ -947,6 +971,11 @@
     const mode = (id, name) => `<button type="button" data-m="${id}" aria-pressed="${S.mode === id}">${name}</button>`;
     return `<div class="fleet-plan">
       ${S.hooaeg && S.toolaad ? fleet()+`<div class="fleet-modes">${mode('vali','Vali tänav')}${mode('joonista','Joonista')}${mode('vaata','Vaata')}</div>` : '<small>Tehnika ja töölõikude valimiseks vali hooaeg ning tööliik.</small>'}
+      ${S.mode==='vali' ? `<label for="paintLayer">Kaardikiht</label>
+        <select id="paintLayer">${paintGroups().map(k=>`<option value="${E(k)}"${k===surfaceGroup()?' selected':''}>${E(root.RPETOO_HOOLDUS[k])}</option>`).join('')}</select>
+        <div class="stsearch"><label for="t_st">Otsi tänavat</label>
+        <input id="t_st" type="search" placeholder="nt Haapsalu mnt" value="${E(S.found?.name || '')}" autocomplete="off" aria-controls="t_str">
+        <div id="t_str" aria-live="polite"></div>${foundHtml()}</div>`:''}
       <button id="areaDraw">${curArea().piir ? 'Joonista piir uuesti' : 'Joonista piirkonna piir'}</button>
     </div>`;
   }
@@ -968,7 +997,7 @@
     const modes = assignmentHtml();
     let box = '';
     if (S.mode === 'vali') {
-      box = !S.teed ? `<div class="box">${E(scopeMessages[layerScope().reason] || 'Laen tänavaid…')}</div>` : `${foundHtml()}<div class="brush"><button id="t_fin" class="pri">Salvesta ja lõpeta</button></div>`;
+      box = !S.teed ? `<div class="box">${E(scopeMessages[layerScope().reason] || 'Laen tänavaid…')}</div>` : `<div class="brush"><button id="t_fin" class="pri">Salvesta ja lõpeta</button></div>`;
     }
     if (S.sel || S.edit || (S.mode === 'joonista' && S.draw.length > 1 && S.drawMore && !tgt)) {
       const e = S.edit, tools = e ? D.toolaadid : seasonTools(), nm = e ? e.nimi : (S.sel ? S.sel.nimi : ''), tl = e ? e.toolaadId : defaultTool(), au = e ? e.autoId : (S.brushCar === '-' ? '' : S.brushCar);
@@ -984,7 +1013,7 @@
       const col = S.brush !== 'auto' ? S.brush : '', ok = S.draw.length > 1;
       box = `<div class="box brush draw">
         <label for="d_surface">Järgi kaardil</label>
-        <select id="d_surface">${[['', 'Lähim tee või kõnnitee'], ['tee', 'Sõidutee'], ['konnitee', 'Kõnnitee või kergliiklustee']].map(([id, name]) =>
+        <select id="d_surface">${[['', 'Lähim tee või kõnnitee'], ['tee', 'Sõidutee'], ['konnitee', 'Kõnnitee või kergliiklustee']].filter(([id])=>!id || !drawSurface() || id===drawSurface() || paintGroups().some(k=>id==='tee'?['tee','tee2','tee3'].includes(k):k==='konnitee')).map(([id, name]) =>
           `<option value="${id}"${drawSurface() === id ? ' selected' : ''}>${name}</option>`).join('')}</select>
         ${tgt ? '' : `<label for="d_n">Nimi (valikuline)</label><input id="d_n" maxlength="120" placeholder="nt Heina tänav" value="${E(S.drawName || '')}">`}
         <div class="muted"><b>${S.draw.length}</b> punkti${ok ? '' : ' – vaja vähemalt 2'}</div>
@@ -1007,7 +1036,7 @@
     S.draw = []; S.drawSurface = null; S.target = '';
     S.pick.clear();
     S.pickMode = false;
-    S.fleetKind=S.filterKind=S.expanded=S.warn = S.thFilter = S.tq = '';
+    S.paintLayer=S.fleetKind=S.filterKind=S.expanded=S.warn = S.thFilter = S.tq = '';
     wayCache.clear();
     selLayer.clearLayers();
     drawTemp();
@@ -1024,7 +1053,7 @@
     if (el('t_th_filter')) el('t_th_filter').onchange = e => { S.thFilter = e.target.value; refreshMap(); side(); };
     const changeWork = () => {
       S.target = ''; S.sel = S.edit = S.undo = S.found = null; S.draw = [];
-      S.mode = 'vaata'; S.drawSurface = null; S.pick.clear(); S.pickMode = false; S.fleetKind=S.filterKind=S.expanded=S.thFilter = S.warn = '';
+      S.mode = 'vaata'; S.drawSurface = null; S.pick.clear(); S.pickMode = false; S.paintLayer=S.fleetKind=S.filterKind=S.expanded=S.thFilter = S.warn = '';
       S.brush = 'auto'; S.team = S.brushCar = S.brushWorker = '';
       gpsFilter = null; gpsSync(); map.closePopup(); clearPreview(); clearCand(); showSel(); drawTemp(); refreshMap(); side();
     };
@@ -1041,7 +1070,7 @@
     document.querySelectorAll('#t_sections [data-filter]').forEach(b=>b.onclick=()=>
       filter(S.thFilter===b.dataset.filter?'':b.dataset.filter));
     if (el('fleetKind')) el('fleetKind').onchange = e=>{
-      S.fleetKind=e.target.value; S.team=S.brushCar=S.brushWorker=S.expanded=''; S.brush='auto';
+      S.paintLayer=''; S.found=null; showSel(); S.fleetKind=e.target.value; S.team=S.brushCar=S.brushWorker=S.expanded=''; S.brush='auto';
       gpsFilter=null; gpsSync(); side(); applyLayers();
     };
     el('t_pan').querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>{
@@ -1057,7 +1086,8 @@
       S.brushWorker = '';
       S.team = active ? '' : button.dataset.team || '';
       S.brushCar = active ? '' : button.dataset.car || '';
-      S.brush = active ? 'auto' : button.dataset.type || carOf(S.brushCar)?.tehnikaId || 'auto';
+      S.brush = active ? 'auto' : button.dataset.type || plannedCars().find(a=>a.id===S.brushCar)?.tehnikaId || 'auto';
+      S.paintLayer=''; S.found=null; showSel();
       const layer = surfaceLayer();
       if (layer) S.lay[layer]=true;
       if (surfaceGroup()==='parkla') S.lay.pk_linn=S.lay.pk_era=true;
@@ -1084,11 +1114,29 @@
     document.querySelectorAll('#t_list .li').forEach(r => r.onclick = e => { if (e.target.closest('.t_done, .li_d, .li_c, .li_x, .li_p')) return; if (S.pickMode && canEdit()) { togglePick(r.dataset.l); return; } focusLoik(r.dataset.l); });
     document.querySelectorAll('#t_list .li').forEach(r => { r.onmouseenter = () => hlLoik(r.dataset.l, true, false); r.onmouseleave = () => hlLoik(r.dataset.l, false); });
     document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { S.warn = S.warn === b.dataset.w ? '' : b.dataset.w; side(); });
-    if (el('t_st')) { el('t_st').oninput = () => { clearTimeout(stTimer); stTimer = setTimeout(stSearch, 180); }; el('t_st').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const f = document.querySelector('.st_r'); if (f) f.click(); } }; }
+    if (el('paintLayer')) el('paintLayer').onchange=e=>{
+      S.paintLayer=e.target.value; S.drawSurface=null; S.sel=S.found=null; showSel(); clearPreview();
+      const layer=surfaceLayer();
+      if (layer) S.lay[layer]=true;
+      if (surfaceGroup()==='parkla') S.lay.pk_linn=S.lay.pk_era=true;
+      side(); applyLayers();
+    };
+    if (el('t_st')) {
+      el('t_st').oninput=()=>{
+        clearTimeout(stTimer); S.found=null; showSel(); el('t_str').innerHTML='';
+        el('t_found_apply')?.closest('.found')?.remove();
+        stTimer=setTimeout(()=>stSearch(),220);
+      };
+      el('t_st').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); clearTimeout(stTimer); stSearch(true); } };
+    }
     if (el('t_found_cancel')) el('t_found_cancel').onclick = () => { S.found = null; showSel(); el('t_pan').innerHTML = editorHtml(); bindSide(); };
     if (el('t_found_apply')) el('t_found_apply').onclick = () => {
       const found = S.found;
-      if (found) return planWrite(() => paint(found.w));
+      if (!found) return;
+      const target=inArea().find(l=>l.id===S.target);
+      if (target) return planWrite(()=>attach(target,{ways:found.ways},{kiht:surfaceGroup()}));
+      if (!brushReady()) return X.toast('Vali enne salvestamist tehnika, auto või brigaad.');
+      return markWays(found.ways.map(w=>({...w,n:w.n||found.name})),true);
     };
     bindBulk();
     document.querySelectorAll('.li_c').forEach(b => b.onclick = e => { e.stopPropagation(); colorMenu(b, D.loigud.find(x => x.id === b.dataset.lc)); });
@@ -1104,6 +1152,8 @@
     if (el('e_d')) el('e_d').onclick = async () => { if (!confirm('Kustutad lõigu?')) return; try { await J('loik/' + S.edit.id, undefined, 'DELETE'); S.edit = null; await reload(); } catch (er) { X.toast(er.message); } };
     if (el('d_surface')) el('d_surface').onchange = e => {
       S.drawSurface = e.target.value; S.draw = [];
+      if (S.drawSurface==='tee') S.paintLayer=paintGroups().find(k=>['tee','tee2','tee3'].includes(k)) || 'tee';
+      if (S.drawSurface==='konnitee') S.paintLayer='konnitee';
       drawTemp(); drawRoads(); el('t_pan').innerHTML = editorHtml(); bindSide(); el('d_surface')?.focus();
     };
     if (el('d_n')) el('d_n').oninput = e => { S.drawName = e.target.value; };
@@ -1367,16 +1417,21 @@
           if (!best || len > best.len) best = { len, seg };
         }
       }
-      if (best && best.len >= Math.max(30, nm.length * font * .5)) cands.push({ l, nm, ...best });
+      if (best && best.len >= 10) cands.push({ l, nm, ...best });
     }
     cands.sort((x, y) => y.len - x.len);
-    for (const c of cands.slice(0, 80)) {
+    const centers=new Map();
+    for (const c of cands.slice(0, 160)) {
       const [a, b] = c.seg, center = a.add(b).divideBy(2), angle = Math.atan2(b.y - a.y, b.x - a.x);
       const w2 = c.nm.length * font * .3 + 8, h2 = font / 2 + 6;
       const dx = Math.abs(Math.cos(angle)) * w2 + Math.abs(Math.sin(angle)) * h2, dy = Math.abs(Math.sin(angle)) * w2 + Math.abs(Math.cos(angle)) * h2;
       const box = [center.x - dx, center.y - dy, center.x + dx, center.y + dy];
+      if (box[0]<2 || box[1]<2 || box[2]>screen.x-2 || box[3]>screen.y-2) continue;
       if (placed.some(r => r[0] < box[2] && r[2] > box[0] && r[1] < box[3] && r[3] > box[1])) continue;
-      placed.push(box); named.add(norm(c.nm));
+      const key=norm(c.nm), previous=centers.get(key) || [];
+      if (previous.some(pt=>pt.distanceTo(center)<320)) continue;
+      centers.set(key,[...previous,center]);
+      placed.push(box); named.add(key);
       let deg = angle * 180 / Math.PI; if (deg > 90) deg -= 180; if (deg < -90) deg += 180;
       L.marker(map.containerPointToLatLng(center), { pane: 'map-names', interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
         html: `<span class="rn lk" style="font-size:${font}px;transform:translate(-50%,-50%) rotate(${deg.toFixed(1)}deg)">${E(c.nm)}</span>` }) }).addTo(nameLayer);
@@ -1399,12 +1454,16 @@
         }).addTo(segLayer);
       }
     }
-    for (const l of list) { const sel = S.pick.has(l.id); L.polyline(l.geom, { color: sel ? '#0ea5e9' : '#fff', weight: wOf(l) + (sel ? 7 : 3), opacity: sel ? .9 : .85, lineCap: 'round', interactive: false }).addTo(segLayer); }
+    for (const l of list) { const sel = S.pick.has(l.id); L.polyline(l.geom, { smoothFactor:0, color: sel ? '#0ea5e9' : '#fff', weight: wOf(l) + (sel ? 7 : 3), opacity: sel ? .9 : .85, lineCap: 'round', interactive: false }).addTo(segLayer); }
     for (const l of list) {
       const done = l.staatus === 'tehtud', w = wOf(l), o = done ? 0.6 : 0.95;
-      const pl = L.polyline(l.geom, { color: colorOf(l), weight: w, opacity: o, lineCap: 'round', interactive: inspect }).addTo(segLayer);
+      const pl = L.polyline(l.geom, { smoothFactor:0, color: colorOf(l), weight: w, opacity: o, lineCap: 'round', interactive: inspect }).addTo(segLayer);
       pl._base = { weight: w, opacity: o }; S.segPl.set(l.id, pl);
-      if (done) L.polyline(l.geom, { color: '#fff', weight: Math.max(1, w * .3), opacity: .95, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(segLayer);
+      if (roadClass(l)==='konnitee') {
+        const stripe={smoothFactor:0,weight:Math.max(1.5,w*.38),opacity:o,lineCap:'butt',interactive:false};
+        L.polyline(l.geom,{...stripe,color:'#172235'}).addTo(segLayer);
+        L.polyline(l.geom,{...stripe,color:'#fff',dashArray:'6 6'}).addTo(segLayer);
+      } else if (done) L.polyline(l.geom, { smoothFactor:0, color: '#fff', weight: Math.max(1, w * .3), opacity: .95, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(segLayer);
       if (inspect) {
         pl.bindTooltip(E(`${l.nr || l.jrk}. ${l.nimi}${(thOf(l) ? ' · ' + thOf(l).nimi : '')}${done ? ' ✔' : ''}`), { sticky: true });
         pl.on('click', ev => { L.DomEvent.stopPropagation(ev); if (S.pickMode && canEdit()) { togglePick(l.id); return; } openPopup(l, ev.latlng); });
@@ -1421,7 +1480,11 @@
     return [...S.teed.byName.keys()].map(n => { const nk = norm(n); return { n, s: nk === k ? 0 : nk.startsWith(k) || k.startsWith(nk) ? 1 : nk.includes(k) ? 2 : toks.length && toks.every(t => nk.includes(t)) ? 3 : toks.some(t => nk.includes(t)) ? 4 : 9 }; })
       .filter(x => x.s < 9).sort((a, b) => a.s - b.s || a.n.length - b.n.length || a.n.localeCompare(b.n, 'et')).slice(0, limit).map(x => x.n);
   }
-  const waysOfName = n => { const ways = S.teed.byName.get(n).slice(); for (const e of nearFoot(ways)) if (!ways.includes(e)) ways.push(e); return ways; };
+  function waysOfName(name,foot) {
+    const all=S.teed.byName.get(name) || [];
+    const exact=all.filter(w=>w.k!=='crossing' && SIDEW.has(w.h)===foot);
+    return foot && !exact.length ? nearFoot(all).filter(w=>!w.n) : exact;
+  }
   let placeHl = [];
   const clearPlaceHl = () => { placeHl.forEach(x => { if (selLayer) selLayer.removeLayer(x); }); placeHl = []; };
   async function placeFlow(l, q) {
@@ -1431,24 +1494,29 @@
     if (!S.teed) { X.toast('Tänavaid ei saanud laadida – proovi hiljem uuesti'); return; }
     const best = q === undefined ? streetFinder()(l.nimi) : null;
     const cand = [...new Set([...(best ? [best] : []), ...streetsMatching(q === undefined ? l.nimi : q)])].slice(0, 6);
+    let foot=roadClass(l)==='konnitee';
     const show = (name, others, query) => {
       if (map !== viewMap) return; clearPlaceHl(); map.closePopup();
       let ways = null, m = 0, center = map.getCenter();
-      if (name) {
-        ways = waysOfName(name); m = Math.round(ways.reduce((t, x) => t + lenM(x.g), 0)); const bounds = L.latLngBounds(ways.flatMap(x => x.g)); center = bounds.getCenter();
-        for (const x of ways) placeHl.push(L.polyline(x.g, { color: '#0ea5e9', weight: 14, opacity: .45, lineCap: 'round', interactive: false }).addTo(selLayer));
+      if (name) ways=waysOfName(name,foot);
+      if (ways?.length) {
+        m = Math.round(ways.reduce((t, x) => t + lenM(x.g), 0)); const bounds = L.latLngBounds(ways.flatMap(x => x.g)); center = bounds.getCenter();
+        for (const x of ways) placeHl.push(L.polyline(x.g, { smoothFactor:0, color: '#0ea5e9', weight: 14, opacity: .45, lineCap: 'round', interactive: false }).addTo(selLayer));
         map.fitBounds(bounds, { maxZoom: 18, padding: [70, 70] });
       }
       const d = document.createElement('div'); d.className = 'pk pf';
       d.innerHTML = `<b>${l.nr ? E(l.nr) + '. ' : ''}${E(l.nimi)}</b><br>`
-        + (name ? `<small>${l.geom.length ? 'Uus asukoht (praegune asendatakse):' : 'Kaardil asukohta polnud. Leitud tänav:'}</small><br><b>${E(name)}</b> <small>${fmtM(m)}</small><div class="seg" style="margin:6px 0"><button type="button" data-x="ok">✔ Kasuta seda</button><button type="button" data-x="map" title="Klõpsa kaardil tänaval, mis lõiku lisatakse">Vali kaardilt</button></div>`
-          : `<small>Sobivat tänavat nime järgi ei leitud.</small><div class="seg" style="margin:6px 0"><button type="button" data-x="map">Vali kaardilt</button></div>`)
+        + (name ? `<select aria-label="Asukoha kaardikiht" data-place-layer><option value="tee">Sõidutee</option><option value="konnitee"${foot?' selected':''}>Kõnnitee või kergliiklustee</option></select>`:'')
+        + (ways?.length ? `<small>${l.geom.length ? 'Uus asukoht (praegune asendatakse):' : 'Kaardil asukohta polnud. Leitud tänav:'}</small><br><b>${E(name)}</b> <small>${fmtM(m)}</small><div class="seg" style="margin:6px 0"><button type="button" data-x="ok">✔ Kasuta seda</button><button type="button" data-x="map" title="Klõpsa kaardil tänaval, mis lõiku lisatakse">Vali kaardilt</button></div>`
+          : `<small>Sellel kihil sobivat tänavat ei leitud.</small><div class="seg" style="margin:6px 0"><button type="button" data-x="map">Vali kaardilt</button></div>`)
         + (others.length ? `<div class="pf_o"><small>Teised sarnased:</small><div class="seg">${others.map((n, i) => `<button type="button" data-o="${i}">${E(n)}</button>`).join('')}</div></div>` : '')
         + `<form class="pf_f" style="display:flex;gap:4px;margin-top:6px"><input name="q" placeholder="Otsi tänavat nime järgi…" value="${E(query || '')}" autocomplete="off" style="flex:1;min-width:0"><button type="submit">Otsi</button></form>`;
       const pop = L.popup({ maxWidth: 340, minWidth: 250, closeOnClick: false }).setLatLng(center).setContent(d).openOn(map);
       pop.on('remove', clearPlaceHl);
       const ok = d.querySelector('[data-x="ok"]'), mp = d.querySelector('[data-x="map"]');
-      if (ok) ok.onclick = () => planWrite(async () => { map.closePopup(); await attach(l, { ways }); const nl = D.loigud.find(x => x.id === l.id); if (map && nl?.geom.length) focusLoik(nl.id); });
+      const select=d.querySelector('[data-place-layer]');
+      if (select) select.onchange=()=>{ foot=select.value==='konnitee'; show(name,others,query); };
+      if (ok) ok.onclick = () => planWrite(async () => { map.closePopup(); await attach(l, { ways },{kiht:foot?'konnitee':'tee'}); const nl = D.loigud.find(x => x.id === l.id); if (map && nl?.geom.length) focusLoik(nl.id); });
       if (mp) mp.onclick = async () => { map.closePopup(); S.target = l.id; await setMode('vali'); X.toast(`Klõpsa tänaval – see lisatakse lõiku „${l.nimi}“`); };
       d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const i = +b.dataset.o, rest = [name, ...others.filter((_, j) => j !== i)].filter(Boolean); show(others[i], rest, query); });
       d.querySelector('.pf_f').onsubmit = e => { e.preventDefault(); const v = d.querySelector('[name=q]').value.trim(); if (v.length < 2) return; const r = streetsMatching(v); if (!r.length) { X.toast('Tänavat ei leitud'); return; } show(r[0], r.slice(1), v); };
@@ -1587,12 +1655,12 @@
     if (!map) return;
     const placed = [], named = new Set();
     loikNames(placed, named);
-    if (!S.teed || map.getZoom() < 15 || !(S.lay.sõidu || S.mode === 'vali')) return;
+    if (!S.teed || map.getZoom() < 15 || !(S.lay.sõidu || S.lay.kõnni || S.mode === 'vali' || S.mode==='joonista')) return;
     const bounds = map.getBounds(), byName = new Map(), screen = map.getSize();
     const viewport = L.bounds([12, 12], [screen.x - 12, screen.y - 12]);
     const font = map.getZoom() >= 17 ? 12 : 11;
     for (const w of S.teed.teed) {
-      if (!w.n || SIDEW.has(w.h) || w.k === 'crossing' || named.has(norm(w.n)) || !bounds.intersects(L.latLngBounds(w.g))) continue;
+      if (!w.n || w.k === 'crossing' || named.has(norm(w.n)) || !bounds.intersects(L.latLngBounds(w.g))) continue;
       let start = map.latLngToContainerPoint(w.g[0]);
       for (let i = 1; i < w.g.length; i++) {
         const end = map.latLngToContainerPoint(w.g[i]);
@@ -1601,7 +1669,7 @@
         if (!segment) continue;
         const len = segment[0].distanceTo(segment[1]);
         const old = byName.get(w.n);
-        if (len >= Math.max(28, w.n.length * font * .45) && (!old || old.len < len)) byName.set(w.n, { w, len, segment });
+        if (len >= 10 && (!old || old.len < len)) byName.set(w.n, { w, len, segment });
       }
     }
     const labels = [...byName.values()].sort((a, b) => Number(majorRoad(b.w.h)) - Number(majorRoad(a.w.h)) || b.len - a.len);
@@ -1613,6 +1681,7 @@
       const dx = Math.abs(Math.cos(angle)) * w2 + Math.abs(Math.sin(angle)) * h2;
       const dy = Math.abs(Math.sin(angle)) * w2 + Math.abs(Math.cos(angle)) * h2;
       const box = [center.x - dx, center.y - dy, center.x + dx, center.y + dy];
+      if (box[0]<2 || box[1]<2 || box[2]>screen.x-2 || box[3]>screen.y-2) continue;
       if (placed.some(r => r[0] < box[2] && r[2] > box[0] && r[1] < box[3] && r[3] > box[1])) continue;
       placed.push(box);
       let deg = angle * 180 / Math.PI;
@@ -1661,7 +1730,7 @@
       if (vali && !acceptsWay(w)) continue;
       if (drawing && drawSurface() && (SIDEW.has(w.h) ? 'konnitee' : 'tee') !== drawSurface()) continue;
       if (!vali && !drawing) { const foot = SIDEW.has(w.h), cr = w.k === 'crossing'; if (cr || (foot ? !S.lay.kõnni : !S.lay.sõidu)) continue; }
-      const pl = L.polyline(w.g, { ...roadStyle(w), pane: vali ? 'overlayPane' : 'map-roads', lineCap: 'round', interactive: !drawing }).addTo(roadsLayer);
+      const pl = L.polyline(w.g, { smoothFactor:0, ...roadStyle(w), pane: vali ? 'overlayPane' : 'map-roads', lineCap: 'round', interactive: !drawing }).addTo(roadsLayer);
       S.layers.set(w.i, pl); pl._w = w;
       pl.bindTooltip(E(w.n || ({ footway: 'Jalgtee või kõnnitee', cycleway: 'Kergliiklustee', path: 'Rada', pedestrian: 'Jalakäijate tee', steps: 'Trepp' }[w.h] || w.h)), { sticky: true });
       if (vali) { pl.on('mouseover', () => preview(w)); pl.on('mouseout', clearPreview); }
@@ -1671,15 +1740,22 @@
   }
   // Lähim tee klõpsukohale (kuni ~30 px): tänava keskjoonele ei pea täpselt sihtima
   function brushReady() { return !S.target && !S.edit && hasAssignment(assignment()); }
+  function paintGroups() {
+    const plan=planForWork(), kit=plan.komplektid?.[S.brush];
+    if (kit?.kihid.length) return kit.kihid;
+    const group=(!kit && plan.ryhmad?.[S.brush]) || D.toolaadid.find(t=>t.id===S.toolaad)?.hooldusklass;
+    const roads=S.lay.kõnni && !S.lay.sõidu ? ['konnitee','tee'] : ['tee','konnitee'];
+    return group ? [group] : [...roads,'parkla','plats','ylekaik'];
+  }
   function surfaceGroup() {
-    return planForWork().ryhmad?.[S.brush] || D.toolaadid.find(t=>t.id===S.toolaad)?.hooldusklass || '';
+    const groups=paintGroups();
+    return groups.includes(S.paintLayer) ? S.paintLayer : groups[0];
   }
   function surfaceLayer() {
     const group = surfaceGroup();
     return ({tee:'sõidu',tee2:'sõidu',tee3:'sõidu',konnitee:'kõnni',peatus:'buss',ylekaik:'ülek',parkla:''})[group] ?? group;
   }
   function acceptsWay(w) {
-    if (!brushReady()) return true;
     switch (surfaceLayer()) {
       case 'sõidu': return !SIDEW.has(w.h) && w.k!=='crossing';
       case 'kõnni': return SIDEW.has(w.h) && w.k!=='crossing';
@@ -1698,9 +1774,10 @@
     clearPreview();
     if (!ways.length) return X.toast('Valitud alal pole sobivaid lõike.');
     if (ways.length>400) return X.toast('Vali väiksem ala, korraga saab märkida kuni 400 lõiku.');
-    const body = {piirkondId:S.piirkond,toolaadId:S.toolaad,...assignment(),ala,read:ways.map(({g,n})=>({g,n}))};
+    const body = {piirkondId:S.piirkond,toolaadId:S.toolaad,...assignment(),ala,read:ways.map(({g,n})=>({g,n,kiht:surfaceGroup()}))};
     return planWrite(async()=>{
       const result = await J('margi',body);
+      S.found=null; showSel();
       await reload();
       if (ala) X.toast('Lisatud lõike: '+result.added);
     });
@@ -1759,7 +1836,7 @@
     const c = candidates(g.nimi); const l = c.ex.length === 1 ? c.ex[0] : null; return l && thOf(l) ? thOf(l).varv : '#0ea5e9';
   }
   function preview(w) {
-    clearPreview(); if (!canEdit() || !S.teed) return; const g = brushReady()?{ways:[w],nimi:w.n}:collect(w), c = previewColor(g);
+    clearPreview(); if (!canEdit() || !S.teed) return; const g = {ways:[w],nimi:w.n}, c = previewColor(g);
     for (const x of g.ways) { const pl = S.layers.get(x.i); if (pl) { pl.setStyle({ color: c, weight: 7, opacity: 1 }); pl.bringToFront(); S.prev.push(x); } }
   }
   function clearPreview() { for (const x of S.prev) { const pl = S.layers.get(x.i); if (pl) pl.setStyle(roadStyle(x)); } S.prev = []; }
@@ -1834,14 +1911,14 @@
   async function paint(w) {
     tehnikaView();
     const generation = viewGeneration, area = S.piirkond, pick = plan();
-    const g0 = collect(w), nm = g0.nimi || nimetu(), owned = ownedKeys();
+    const g0 = {ways:[w],nimi:w.n}, nm = g0.nimi || nimetu(), owned = ownedKeys();
     const ways = g0.ways.filter(x => !owned.has(wk(x.g)));
     const g = { ways, m: Math.round(ways.reduce((m, x) => m + lenM(x.g), 0)) };
     const own = ownerOfWay(w);
     const target = D.loigud.find(l => l.id === S.target) || (S.edit && !S.edit.geom.length ? S.edit : null);
     if (own && (S.target === 'new' || (target && target.id !== own.id))) return X.toast(`Tänav kuulub juba lõiku „${own.nimi}“. Vali see töölõik.`);
     const row = target || own;
-    if (row) return extend(row, ways.map(x => x.g), assignment(row, pick));
+    if (row) return extend(row, ways.map(x => x.g), {...assignment(row, pick),kiht:surfaceGroup()});
     const fields = assignment(null, pick);
     if (S.target !== 'new' && g0.nimi) {
       const c = candidates(nm), list = c.ex.length ? c.ex : c.pre;
@@ -2239,7 +2316,7 @@
     if (!S.teed?.teed.length) return X.toast('Teeandmed pole saadaval. Suumi tööpiirkonnas lähemale või värskenda kihte.');
     const previous = S.draw.at(-1), ways = S.teed.teed;
     const dist = (a, b) => map.distance(a, b);
-    const anchor = root.RPETOO_SNAP.nearest(ways, event.containerPoint, p => map.latLngToContainerPoint(p),
+    const anchor = root.RPETOO_SNAP.nearest(ways, event.containerPoint, p => map.project(p).subtract(map.getPixelOrigin()).add(map.layerPointToContainerPoint(L.point(0,0))),
       dist, [event.latlng.lat, event.latlng.lng], previous?.type || drawSurface(), matchMedia('(pointer: coarse)').matches ? 24 : 16);
     if (!anchor) return X.toast('Puuduta valitud tee või kõnnitee joone lähedal.');
     if (previous) {
@@ -2262,9 +2339,11 @@
     const line = drawLine(), steps = S.draw.length, area = S.piirkond;
     const target = inArea().find(l => l.id === S.target);
     const generation = viewGeneration;
+    const kiht=S.draw[0].type==='tee' && surfaceLayer()==='sõidu' ? surfaceGroup() : S.draw[0].type;
+    if (target?.kiht && target.kiht!==kiht && !(['tee','tee2','tee3'].includes(target.kiht) && S.draw[0].type==='tee')) return X.toast('Vali sama kaardikiht või salvesta uue lõiguna.');
     const saved = target
-      ? await extend(target, [line], assignment(target))
-      : await create({ ways: [{ g: line }], m: Math.round(lenM(line)) }, (S.drawName || '').trim() || nimetu(), assignment());
+      ? await extend(target, [line], {...assignment(target),kiht})
+      : await create({ ways: [{ g: line }], m: Math.round(lenM(line)) }, (S.drawName || '').trim() || S.draw[0].name || nimetu(), {...assignment(),kiht});
     if (!saved || !map || generation !== viewGeneration || S.piirkond !== area || S.mode !== 'joonista') return;
     S.draw.splice(0, steps); S.drawName = '';
     drawTemp(); el('t_pan').innerHTML = editorHtml(); bindSide();

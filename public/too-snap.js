@@ -18,7 +18,7 @@
         const location = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
         if (dist(origin, location) > 12) continue;
         limit = d;
-        best = { a, b, point: location, type: surface(way) };
+        best = { a, b, point: location, name:way.n, type: surface(way) };
       }
     }
     return best;

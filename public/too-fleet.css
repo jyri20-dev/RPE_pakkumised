@@ -114,3 +114,23 @@
 .plan-kit select{width:100%;margin-top:8px;min-width:0;text-overflow:ellipsis}
 .plan-kit [data-unlink]{margin:3px;padding:3px 8px;min-height:28px}
 .plan-kit.over,[data-receive].over,[data-plan-item].over{outline:2px solid #2557d8;background:#e6eeff}
+.map-tools #t_sections .tj-filters{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+#t_sections #sectionKind{width:100%;height:40px}
+.map-tools #t_sections .vchips{display:flex;flex-wrap:wrap;max-height:none;overflow:visible;margin:0;padding:0;gap:6px;border:0;background:transparent}
+.map-tools #t_sections .vchips:empty{display:none}
+.map-tools #t_sections button.vchip{display:flex;justify-content:flex-start;flex:1 1 124px;gap:8px;min-height:38px;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.map-tools #t_sections button.vchip i{flex:none}
+.map-tools .fleet-plan .stsearch{margin:0;padding:0;border:none}
+.map-tools .fleet-plan .found .seg{flex-wrap:wrap}
+.plan-kit{padding:18px;background:white}
+.plan-kit>.kit-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,315px),1fr));gap:16px}
+.plan-kit>select{max-width:320px}
+.plan-kit article{background:#f7f9fd;border-top:4px solid var(--kit-color);padding:0 14px 14px}
+.plan-kit article h4{margin:0 -14px 12px;padding:8px 14px;background:color-mix(in srgb,var(--kit-color) 12%,white);font-size:17px}
+.plan-kit article h4:before{content:"";width:13px;height:13px;border-radius:4px;background:var(--kit-color);flex:none}
+.plan-kit .kit-row{display:flex;gap:8px;align-items:center;font-size:14px}
+.plan-kit .kit-row button{margin-left:auto;min-width:32px;min-height:32px;padding:2px 6px;font-size:18px}
+.plan-kit .kit-layer{margin-top:5px;padding:2px 6px 2px 10px;background:white;border-radius:6px}
+.plan-kit .kit-car{border-left-color:var(--kit-color);margin:14px 0 0;padding:8px 12px}
+.plan-kit .kit-person{margin-left:10px;padding-left:12px;border-left:1px solid var(--stroke)}
+.plan-kit select[hidden]{display:none}
