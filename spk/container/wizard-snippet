@@ -15,11 +15,11 @@
     "desc": "Vali vaba, DHCP-vahemikust väljas olev IP. Uuendamisel jäta muutmata võrguväljad tühjaks.",
     "subitems": [
       {"key":"wizard_container_network","desc":"Olemasolev Docker-võrk (nimi, tühi = jätka senise valikuga, - = loo uus)"},
-      {"key":"wizard_container_ip","desc":"Konteineri vaba IPv4 (nt 192.168.10.110)"},
+      {"key":"wizard_container_ip","defaultValue":"$WANT_IP","desc":"Konteineri vaba IPv4 (nt 192.168.10.110)"},
       {"key":"wizard_container_subnet","desc":"Uue võrgu alamvõrk CIDR-kujul (nt 192.168.10.0/24)"},
       {"key":"wizard_container_gateway","desc":"Uue võrgu lüüs (nt 192.168.10.1)"},
       {"key":"wizard_container_parent","desc":"NAS-i võrguliides (tühi = leia lüüsi järgi)"},
-      {"key":"wizard_port","desc":"Rakenduse port (vaikimisi 8573)"}
+      {"key":"wizard_port","defaultValue":"$WANT_PORT","desc":"Rakenduse port (vaikimisi 8573)"}
     ]
   }]
 }

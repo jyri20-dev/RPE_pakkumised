@@ -1,6 +1,7 @@
 // Seaded → Autod: masinad/autod (nimi, mark, number, liik, värv, tehnika, juhid). Ülal „Lisa auto“ vorm, all autode kaardid.
 (function () {
   'use strict';
+  const icons = window.rpeCarIcons = { auto:'🚗 Sõiduauto', kaubik:'🚐 Kaubik', maastur:'🚙 Maastur', traktor:'🚜 Traktor', eri:'🚛 Eritehnika' };
   const MAX_JUHID = 10; // server salvestab kuni 10 juhti auto kohta
   let lastBox = null, editId = '', draft = null, busy = false;
 
@@ -71,11 +72,7 @@
         <label class="stg-field"><span>Mark</span><input name="mark" maxlength="40" placeholder="Suzuki, Hako…" autocomplete="off" value="${E(v.mark)}"></label>
         <label class="stg-field"><span>Masina liik</span><input name="liik" maxlength="40" placeholder="maastur, traktor…" autocomplete="off" value="${E(v.liik)}"></label>
         <label class="stg-field stg-car-color"><span>Kategooria</span><select name="tehnikaId"><option value="">– määramata –</option>${(D.tehnika || []).map(t => `<option value="${E(t.id)}"${v.tehnikaId === t.id ? ' selected' : ''}>${E(t.nimi)}</option>`).join('')}</select></label>
-        <div class="stg-field stg-car-color"><span id="stg-car-vl-${px}">Värv kaardil</span>
-          <div class="stg-car-colorrow" role="group" aria-labelledby="stg-car-vl-${px}">
-            <input type="color" name="varv" value="${E(v.varv)}" aria-label="Vali värv">
-            ${pal.map(c => `<button type="button" class="stg-car-pal" data-c="${E(c)}" style="background:${E(c)}" aria-label="Värv ${E(c)}" aria-pressed="${c.toLowerCase() === norm(v.varv).toLowerCase()}"></button>`).join('')}
-          </div></div>
+        <label class="stg-field">Kaardiikoon<select name="ikoon">${Object.entries(icons).map(([id,label]) => `<option value="${id}"${id===v.ikoon?' selected':''}>${label}</option>`).join('')}</select></label>
         <div class="stg-field stg-wide"><span id="stg-car-jl-${px}">Auto juhid <em class="stg-car-cnt" data-cnt></em></span>
           ${users.length ? `<div class="stg-car-users" role="group" aria-labelledby="stg-car-jl-${px}">${users.map(u => `<label class="stg-car-u"><input type="checkbox" name="u" value="${E(u.id)}"${sel.has(u.id) ? ' checked' : ''}><span>${E(u.nimi)}<small>${u.juht ? E(u.email) : 'Varasem seos · juhiõigus puudub'}</small></span></label>`).join('')}</div>`
             : '<p class="stg-note" style="margin:0">Juhtide valimiseks lisa töötaja, kellel on õigus „Kaart: juht“.</p>'}
@@ -94,12 +91,12 @@
   function readForm(f, keep) {
     const g = n => f.elements[n].value;
     const ids = [...f.querySelectorAll('input[name=u]:checked')].map(x => x.value);
-    return { nimi: g('nimi').trim(), number: g('number').trim().toUpperCase(), mark: g('mark').trim(), liik: g('liik').trim(), tehnikaId: g('tehnikaId'), varv: g('varv'), kasutajad: ids.concat(keep || []), gpsJuhtId: g('gpsJuhtId') };
+    return { nimi: g('nimi').trim(), number: g('number').trim().toUpperCase(), mark: g('mark').trim(), liik: g('liik').trim(), tehnikaId: g('tehnikaId'), ikoon: g('ikoon'), kasutajad: ids.concat(keep || []), gpsJuhtId: g('gpsJuhtId') };
   }
 
   // Seob vormi sündmused: värvivalik, juhtide arv/piirang
   function wireForm(f, ctx, onDraft) {
-    const cnt = f.querySelector('[data-cnt]'), color = f.elements.varv;
+    const cnt = f.querySelector('[data-cnt]');
     const gps = f.elements.gpsJuhtId;
     f.querySelector('[data-drivers]').onclick = () => ctx.go('tootajad');
     const users = () => [...f.querySelectorAll('input[name=u]')];
@@ -110,9 +107,6 @@
       gps.replaceChildren(new Option('Navirec, kui autoga seotud', ''), ...allowed.map(u => new Option(`Juhi telefon · ${u.nimi}`, u.id)));
       if (allowed.some(u => u.id === selected)) gps.value = selected;
     };
-    const pal = () => { f.querySelectorAll('.stg-car-pal').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c.toLowerCase() === color.value.toLowerCase()))); };
-    f.querySelectorAll('.stg-car-pal').forEach(b => b.onclick = () => { color.value = b.dataset.c; pal(); onDraft && onDraft(); });
-    color.addEventListener('input', () => { pal(); onDraft && onDraft(); });
     f.addEventListener('change', e => {
       if (e.target.name === 'u') {
         if (e.target.checked && users().filter(x => x.checked).length > MAX_JUHID) { e.target.checked = false; ctx.toast(`Ühel autol saab olla kuni ${MAX_JUHID} juhti`); }
@@ -146,7 +140,7 @@
     const nLoik = (D.loigud || []).filter(l => l.autoId === a.id).length;
     const sub = [a.mark, a.liik].filter(Boolean).map(E).join(' · ');
     return `<div class="stg-card stg-car-card" data-car="${E(a.id)}">
-      <div class="stg-car-badge" style="background:${E(a.varv)}" aria-hidden="true"></div>
+      <div class="stg-car-badge" style="font-size:28px;text-align:center" aria-hidden="true">${(icons[a.ikoon] || icons.auto).split(" ")[0]}</div>
       <div class="stg-car-main">
         <div class="stg-car-title"><h3 class="stg-car-name">${E(a.nimi)}</h3>${a.number ? `<span class="stg-car-nr" title="Registrinumber">${E(a.number)}</span>` : '<span class="stg-car-nr none">number puudub</span>'}</div>
         ${sub ? `<p class="stg-car-sub">${sub}</p>` : ''}
@@ -200,6 +194,39 @@
       const a = cars.find(x => x.id === editId), known = new Set((D.kasutajad || []).map(u => u.id));
       const keep = (a.kasutajad || []).filter(id => !known.has(id)); // mitteaktiivsed kontod jäävad alles
       wireForm(ef, ctx);
+      const panel = document.createElement('fieldset');
+      panel.className='stg-wide';
+      panel.innerHTML=`<legend>Navireci ühendus</legend><p role="status"></p>
+        <label>Ühendus<select data-source><option value="">Üldühendus</option><option value="own">Auto oma API token</option></select></label>
+        <input hidden type="password" maxlength="2000" autocomplete="off" placeholder="Uus API token" aria-label="Auto API token">
+        <button type="button" data-test>Kontrolli ühendust ja laadi autod</button>
+        <select hidden data-vehicles aria-label="Navireci sõiduk"></select>
+        <button type="button" data-link hidden>Salvesta GPS-seos</button>
+        <button type="button" data-remove>Eemalda seos</button>`;
+      ef.querySelector('.stg-car-gps').after(panel);
+      const q = key=>panel.querySelector(key), path='gps/seos/'+a.id;
+      const source=q('[data-source]'), token=q('input'), vehicles=q('[data-vehicles]'), link=q('[data-link]');
+      const reset = () => { token.hidden=!source.value; vehicles.hidden=link.hidden=true; };
+      source.onchange=token.oninput=reset;
+      async function bind(action) {
+        const out=q('p');
+        out.textContent='Kontrollin…';
+        try {
+          const info=await ctx.J(path,action==='read'?undefined:{oma:!!source.value,token:token.value,vid:action==='save'?vehicles.value:'',eemalda:action==='remove'});
+          if (info.list) {
+            vehicles.replaceChildren(...info.list.map(v=>new Option([v.nimi,v.reg].filter(Boolean).join(' · '),v.id)));
+            link.hidden=vehicles.hidden=!info.list.length;
+            out.textContent='Ühendus töötab. Sõidukeid '+info.list.length;
+          } else {
+            source.value=info.oma?'own':''; token.value=''; reset();
+            out.textContent=info.id ? (info.nimi || info.id)+' · '+(info.viimane?new Date(info.viimane).toLocaleString('et-EE'):info.oma?'Ootan GPS-signaali':'Kontrolli üldühenduse jälgimist'):'Seos puudub';
+          }
+        } catch (e) {out.textContent=e.message;}
+      }
+      q('[data-test]').onclick=()=>bind('test');
+      link.onclick=()=>bind('save');
+      q('[data-remove]').onclick=()=>bind('remove');
+      bind('read');
       ef.querySelector('[data-cancel]').onclick = () => { editId = ''; ctx.rerender(); };
       ef.onsubmit = async e => {
         e.preventDefault(); if (!check(ef, ctx)) return;

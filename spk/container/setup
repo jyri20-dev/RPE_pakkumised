@@ -144,6 +144,8 @@ services:
     environment:
       PORT: "$PORT"
       DATA_DIR: /data
+      RPE_IP: "$IP"
+      RPE_SHARE: "$SHARE"
       RPE_SQLITE: "1"
       RPE_PAKETT: "1"
       RPE_BACKUP_DIR: /varukoopiad
@@ -186,3 +188,8 @@ fi
 
 printf 'share=%s\nip=%s\nsubnet=%s\ngateway=%s\nparent=%s\nport=%s\nnetwork=%s\n' \
   "$SHARE" "$IP" "$SUBNET" "$GATEWAY" "$PARENT" "$PORT" "$NETWORK" > "$DEST/container/install.conf"
+
+if [ -f "$DEST/ui/config" ]; then
+  sed -i "s|\"url\": \"/|\"url\": \"http://$IP:$PORT/|g; s|\"port\": \"8573\"|\"port\": \"$PORT\"|g" "$DEST/ui/config"
+  chmod 644 "$DEST/ui/config"
+fi

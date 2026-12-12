@@ -4,6 +4,22 @@ RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NA
 
 Pakkumised, Kaart, Töötajad, Märgiloend, Portaal ja Seaded avanevad ühisest päisest. Valitud jaotise vahekaardid kuvatakse päise teisel real. Kujundus kasutab seadme heledat või tumedat režiimi.
 
+## Proovikäivitus Windowsis
+
+1. Paigalda Visual Studio 2022 versioon 17.8 või uuem koos töökoormusega **.NET desktop development**, .NET 8 SDK ja Node.js 22 LTS. Pärast Node.js-i paigaldamist taaskäivita Visual Studio.
+2. Paki kogu lähtekoodi ZIP lahti kirjutatavasse kausta ja ava **RPEHaldus.sln**. Vali **RPEHaldus** ning vajuta rohelist **Start**-nuppu või F5.
+3. Visual Basicu käivitaja avab brauseris aadressi http://127.0.0.1:18573/. Loo esimesel korral kohalik administraator. Andmed jäävad projekti kausta `.rpe-local`. Prooviversioon kasutab eraldi andmeid ja ajastatud taustatööd on välja lülitatud. Kaardipõhjad ja teede laadimine vajavad internetti.
+4. Muuda veebivaateid kaustas `public` ja värskenda lehte Ctrl+F5 abil. Serveri muudatuste järel käivita projekt uuesti. Peatamiseks kasuta Visual Studios Shift+F5. Kui brauser ei avane, vaata käivitaja aknas veateadet ja kontrolli pordi 18573 saadavust.
+
+## Hooldustöö planeerimine
+
+1. Ava **Kaart**, lisa piirkond ja ava kaardi seadetest **Töö planeerimine**. Lisa töötajad, tehnika ja autod. Auto juures märgi selle töötajad ja vali ikoon. E-postita kasutajale määra kasutajanimi ja parool.
+2. Vali tööplaanis piirkond ja hooaeg. Lisa või vali tööliik. Lohista tehnika ja autod tööplaani. Valitud tööliigi juures loodud brigaad lisatakse sellesse plaani. Muul juhul lisa brigaad tööplaani käsitsi.
+3. Kaardil vali hooaeg ja tööliik. **Tööalade haldamine** näitab valitud plaani tehnikat ja brigaade. Tehnika avamisel näed autosid koos töötajatega. Piiri joonistamisel märgi vähemalt kolm punkti. Piir salvestub aktiivse piirkonna juurde ja määrab selle kaardivaate ulatuse.
+4. Mitme autoga brigaadi määramine loob iga auto kohta eraldi ülesande. Brigaadi liikmele, kes ei ole ühegi nende autoga seotud, tekib isiklik ülesanne. Koosseis fikseeritakse määramise ajal. Muudatusi saad teha töölõigu aknas.
+5. GPS-i, pauside ja sõiduaja reeglid leiad **Töötajad → Hooldustööde reeglid**. Üldühenduse leiad kaardi seadete jaotisest **Haldus → GPS (Navirec)**. Konkreetse auto juures vali **Muuda → Navireci ühendus**, kontrolli ühendust, vali sõiduk ja salvesta seos. Auto oma token kasutab eraldi voogu. Üldühenduse kasutamiseks lülita selle jälgimine sisse.
+6. **Seaded → Varukoopiad ja uuendused** lubab muuta veebirakenduse logo ning salvestada DSM-i paigaldussoovi. IP, port ja jagatud kaust kinnitatakse järgmises DSM-i uuendusviisardis. Kontrolli neid enne jätkamist. Varukoopiate lisasihtkoht peab toetama HTTPS PUT-i. Varukoopias on ka kontode ja ühenduste andmed. Kaitse sihtkausta ning määra seal eraldi säilitustähtaeg.
+
 ## Kiire pakkumine
 
 1. Ava **Pakkumised → Uus päringust → Võta Outlookist** ja vali kiri. Rakendus analüüsib kohe kirja ja manuseid. Kirja saab ka kleepida või lisada .eml-failina. Lingitud dokumendid laaditakse taustal ning valmis failidega saad analüüsi korrata.
@@ -161,7 +177,7 @@ Planeerija saab käsuga **Vali tänav** siduda tänava tööga või käsuga **Jo
 
 ### Talihoolduse töökatvus ja ilm
 
-- **Kaart → Kaardi seaded → GPS (Navirec).** Sisesta oma Navireci API token ja vajuta **Salvesta ja testi ühendust**. RPE Haldus kontrollib uut tokenit enne salvestamist. Seo masinad RPE Halduse autodega ja lülita vajalikud masinad jälgimisele. Saha jälgimiseks vali masina tegelik andur, märgi liigiks **Sahk**, määra tingimus, mis tähendab **sahk all**, ja salvesta andur. **GPS diagnostika** näitab ühenduse olekut, viimast asukohta, süüdet ja töösignaali.
+- **Kaart → Kaardi seaded → Haldus → GPS (Navirec).** Sisesta oma Navireci API token ja vajuta **Salvesta ja testi ühendust**. RPE Haldus kontrollib uut tokenit enne salvestamist. Seo masinad tööplaani autode muutmisvaates ja lülita vajalikud masinad jälgimisele. Saha jälgimiseks vali masina tegelik andur, märgi liigiks **Sahk**, määra tingimus, mis tähendab **sahk all**, ja salvesta andur. **GPS diagnostika** näitab ühenduse olekut, viimast asukohta, süüdet ja töösignaali.
 - **Kaart → Tööde ülevaade.** Vali kuupäevad, masinad ja GPS-koridori laius. **Töökatvus** ühendab sama objektiga seotud masinate jäljed. **Saha ja töösignaali ajad** näitab mõõdetud olekuid ja nende kestust. Pikemad andmekatkestused on tähistatud teadmata olekuna. Piirkonna filter piirab masinate kuvatavaid ajaloojälgi ja olekuaegu tööpiirkonna kaadriga. **Näita kaardil** avab ajalookihi, **CSV** laadib alla filtreeritud objektid või kuvatud olekuvahemikud.
 - **Kaart → Kaardi seaded → Tööliigid.** Vali tööliigi **Hooldusrühm** tegeliku hooldusplaani järgi. Seisunditaseme kihid kasutavad neid tööliike. Hooldusrühma järgi saab tööde ülevaadet filtreerida.
 - **Kaart → Ilm ja teeolud.** Kaardil on kohe näha õhutemperatuur, tuul, sadu ja lumi. TarkTee värske lume- või libedushoiatus ilmub ilmapaneelis koos mõõtejaama nimega ja vastava kaamera pildi all. Lisa piirkonna kaamerad valikus **Kaamerate seaded → Impordi teekaamerad**. Nupp **Ilm ja teeolud** avab 48 tunni prognoosi, päevavaate, kuni 93-päevase ajaloo väljavõtte ja **Teeilmajaamad** koos mõõteaegadega.

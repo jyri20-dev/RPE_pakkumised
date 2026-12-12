@@ -56,7 +56,7 @@
 </section>
 <section class="stg-card" aria-label="Autode seos">
   <h3 class="stg-h">Autod</h3>
-  <p class="stg-note">Vali, milliseid Navireci autosid jälgida. Jälgitav auto on kaardil nähtav ja märgib lõike. Navireci auto seotakse RPE Halduse autoga registrinumbri järgi – kui numbrit pole või see ei lange kokku, vali auto käsitsi või lisa see RPE Halduse autodesse.</p>
+  <p class="stg-note">Sõiduki sidumiseks vali tööplaanis Autod → Muuda. Siin saad seadistada jälgimist ja andureid.</p>
   <div id="gp_cars"><p class="stg-empty">Vajuta „Testi ühendust“, et Navireci autod nähtavale tuua.</p></div>
 </section>`;
     const $ = s => box.querySelector(s), res = $('#gp_res');
@@ -71,8 +71,8 @@
       area.innerHTML = !list.length ? '<p class="stg-empty">Navirecis aktiivseid autosid ei leitud.</p>' : list.map(c => {
         const sg = c.signaal || {}, keys = Object.keys(c.signaalid || {}).sort();
         return `<div class="stg-gp-car" data-v="${E(c.vid)}"><div class="stg-gp-row"><div><b>${E(c.nimi)}</b><br><small>${E(c.reg || 'registrinumbrita')}</small></div>
-        <div>${c.autoId ? `<b style="color:#15803d">✓ ${E(c.auto)}</b>${c.käsitsi ? ' <small>(käsitsi)</small>' : ''}${c.tehnika ? `<br><small>Värv/tehnika: ${E(c.tehnika)}${c.loike ? ' · ' + c.loike + ' lõiku' : ''}</small>` : '<br><small style="color:#b45309">Tehnikat pole – määra Tehnika → Autod</small>'}` : `<span style="color:#b45309">ei ole seotud</span><br><button type="button" class="gp-add"${dis}>Lisa RPE Halduse autodesse</button>`}</div>
-        <select aria-label="RPE Halduse auto"${dis}><option value="">– automaatselt registrinumbri järgi –</option>${mine.map(a => `<option value="${E(a.id)}"${c.käsitsi && a.id === c.autoId ? ' selected' : ''}>${E(a.nimi)}${a.number ? ' · ' + E(a.number) : ''}</option>`).join('')}</select></div>
+        <div>${E(c.auto || "Sidumata")}</div>
+        </div>
         <label class="stg-gp-ck"><input type="checkbox" class="gp-on"${c.jälgi ? ' checked' : ''}${c.autoId ? '' : ' disabled'}${dis}><span><b>Jälgi seda autot</b> <small>(kaardil ja automaatseks märkimiseks${c.autoId ? '' : '; vaja on seotud RPE Halduse autot'})</small></span></label>
         ${c.jälgi ? `<div class="stg-gp-sig">
         <label class="stg-field"><span>Anduri tähendus</span><select class="gp-kind"${dis}>${[['muu','Muu töösignaal'],['sahk','Sahk'],['puistur','Puistur']].map(([id, name]) => `<option value="${id}"${sg.liik === id ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
@@ -83,10 +83,10 @@
         <div class="stg-gp-act"><button type="button" class="gp-save-signal"${dis}>Salvesta andur</button><small>Saha puhul tähendab aktiivne signaal, et sahk on all. Navirecist on nähtud ${keys.length} andmevälja.</small></div>` : ''}</div>`;
       }).join('');
       area.querySelectorAll('.stg-gp-car').forEach(row => {
-        const vid = row.dataset.v, sel = row.querySelector('.stg-gp-row select');
-        sel.onchange = () => act('gps/seo', { vid, autoId: sel.value });
+        const vid = row.dataset.v;
+
         const on = row.querySelector('.gp-on'); on.onchange = () => { act('gps/auto', { vid, on: on.checked }); if (on.checked) [2500, 7000].forEach(ms => setTimeout(() => { if (box.isConnected && !box.querySelector('.gp-signaal-list option')) load().catch(() => {}); }, ms)); };
-        const add = row.querySelector('.gp-add'); if (add) add.onclick = () => act('gps/lisa-auto', { vid }, ctx.changed);
+
         const f = row.querySelector('.gp-f'); if (f) {
           const op = row.querySelector('.gp-op'), v = row.querySelector('.gp-v'), kind = row.querySelector('.gp-kind');
           const change = () => {

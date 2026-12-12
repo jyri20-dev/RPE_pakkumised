@@ -7,6 +7,9 @@ const path = require('path');
 const crypto = require('crypto');
 
 const APP_VERSION = require('./package.json').version;
+const local = process.env.RPE_LOCAL === "1";
+const bindHost = local ? "127.0.0.1" : undefined;
+if (local) process.stdin.resume().on("end", () => process.exit(0));
 const PORT = parseInt(process.env.PORT || '8573', 10);
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -221,7 +224,10 @@ function readBody(req, limit = MAX_BODY) {
   });
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
+const logoFile = path.join(DATA_DIR,'rpe-logo.png');
+const proposal = path.join(DATA_DIR,'dsm-soov.txt');
 function serveStatic(req, res, urlPath) {
+  if (['/logo.png','/logo-hele.png'].includes(urlPath) && fs.existsSync(logoFile)) return send(res,200,fs.readFileSync(logoFile),'image/png');
   let p; try { p = decodeURIComponent(urlPath); } catch (e) { return send(res, 400, 'Vigane aadress', 'text/plain'); }
   if (p === '/kaart' || p === '/kaart/') { res.writeHead(302, { Location: '/kaart.html' }); return res.end(); }
   if (p === '/portaal') { res.writeHead(302, { Location: '/portaal/' }); return res.end(); }
@@ -323,6 +329,32 @@ async function api(req, res, parts) {
   const isAdmin = me.roll === 'admin';
   const adminOnly = () => send(res, 403, { error: 'Selleks on vaja admini õigusi' });
   const A = (act, info) => audit(me, ip, act, info);
+  if (parts[0] === 'paigaldus') {
+    if (!isAdmin) return adminOnly();
+    if (method === 'GET') {
+      const [ip,share,port] = fs.existsSync(proposal) ? fs.readFileSync(proposal,'utf8').split('\n') : [];
+      return send(res,200,{ip:ip||process.env.RPE_IP,share:share||process.env.RPE_SHARE,port:port||PORT});
+    }
+    if (method === 'POST') {
+      const b=await readBody(req,800000);
+      if (b.logo !== undefined) {
+        if (!b.logo) fs.rmSync(logoFile,{force:true});
+        else {
+          const image=Buffer.from(String(b.logo).split(',')[1]||'','base64');
+          if (image.subarray(0,8).toString('hex')!=='89504e470d0a1a0a') return send(res,400,{error:'Vali PNG-fail'});
+          fs.writeFileSync(logoFile,image);
+        }
+        A('Rakenduse logo muudetud','');
+      } else {
+        const {ip,share,port}=b;
+        if (!require('net').isIPv4(ip) || !/^\/volume[1-9]\d*\/[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(share) ||
+            !Number.isInteger(port) || port<1024 || port>65535) return send(res,400,{error:'Kontrolli IPv4-aadressi, jagatud kausta ja porti.'});
+        fs.writeFileSync(proposal,[ip,share,port].join('\n')+'\n');
+        A('DSM-i paigaldussoov',ip+' '+share);
+      }
+      return send(res,200,{ok:true});
+    }
+  }
   const can = mod => users.can(me, mod);
   const noRight = () => send(res, 403, { error: 'Sul pole sellele osale ligipääsu – küsi adminilt' });
   // Õigused osade kaupa (admin määrab kasutajate lehel)
@@ -439,11 +471,28 @@ async function api(req, res, parts) {
   if (parts[0] === 'kasutajad') {
     if (!isAdmin) return adminOnly();
     const id = parts[1];
-    if (!id && method === 'GET') return send(res, 200, users.list());
+    if (!id && method === 'GET') return send(res, 200, users.staff());
+    function prepareCategory(body) {
+      const previous = id && users.byId(id)?.profiil?.kategooria;
+      const next = body.profiil?.kategooria;
+      if (next === undefined || next === previous) return () => {};
+      const target = too.load().tehnika.find(t=>t.id===next);
+      if (next && !target) throw Object.assign(new Error('Kategooriat ei leitud'),{code:400});
+      if (target?.tootajad?.length>=30 && !target.tootajad.includes(id)) throw Object.assign(new Error('Kategoorias on juba 30 töötajat'),{code:400});
+      return uid => too.update(data=>{
+        for (const t of data.tehnika) {
+          if (t.id===previous) t.tootajad=(t.tootajad||[]).filter(u=>u!==uid);
+          if (t.id===next) t.tootajad=[...new Set([...(t.tootajad||[]),uid])];
+        }
+        return true;
+      });
+    }
     if (!id && method === 'POST') {
       const b = await readBody(req);
       if (b.kutse && !users.validEmail(String(b.email || '').trim())) return send(res, 400, { error: 'Kutse saatmiseks sisesta e-posti aadress' });
-      const u = users.create({ nimi: b.nimi, email: b.email, kasutajanimi: b.kasutajanimi, toosoit: b.toosoit, roll: b.roll, password: b.password || null, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
+      const applyCategory = prepareCategory(b);
+      const u = users.create({ profiil:b.profiil, nimi: b.nimi, email: b.email, kasutajanimi: b.kasutajanimi, toosoit: b.toosoit, roll: b.profiil ? 'kasutaja' : b.roll, password: b.password || null, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
+      applyCategory(u.id);
       let kiri = null;
       if (b.kutse) { try { await mailResetLink(req, u, true, true); kiri = 'saadetud'; } catch (e) { kiri = 'Kutse saatmine ebaõnnestus: ' + e.message; } }
       A('Kasutaja lisatud', `${u.nimi} <${u.email}> ${u.roll}${b.kutse ? ', kutse ' + kiri : ''}`);
@@ -459,7 +508,9 @@ async function api(req, res, parts) {
     if (id && method === 'PUT') {
       const b = await readBody(req);
       if (id === me.id && (b.roll === 'kasutaja' || b.aktiivne === false)) return send(res, 400, { error: 'Enda admini õigusi ega kontot ei saa siin eemaldada' });
-      const u = users.update(id, { nimi: b.nimi, email: b.email, kasutajanimi: b.kasutajanimi, toosoit: b.toosoit, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
+      const applyCategory = prepareCategory(b);
+      const u = users.update(id, { profiil:b.profiil, nimi: b.nimi, email: b.email, kasutajanimi: b.kasutajanimi, toosoit: b.toosoit, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
+      applyCategory(u.id);
       A('Kasutajat muudeti', `${u.nimi} <${u.email}>: ` + ['nimi', 'email', 'roll', 'aktiivne', 'oigused'].filter(k => b[k] !== undefined).map(k => k + '=' + (Array.isArray(b[k]) ? b[k].join('+') : b[k])).join(', ') + (b.password ? ' parool' : ''));
       return send(res, 200, { kasutaja: users.pub(u) });
     }
@@ -1190,7 +1241,7 @@ function switchPort(port) {
   return new Promise((resolve, reject) => {
     const s2 = http.createServer(handler); s2.requestTimeout = 10 * 60 * 1000;
     s2.once('error', reject);
-    s2.listen(port, () => {
+    s2.listen(port, bindHost, () => {
       const old = server; server = s2; const was = currentPort; currentPort = port;
       s2.removeAllListeners('error'); s2.on('error', e => console.error('server error', e));
       try { if (PORT_FILE) fs.writeFileSync(PORT_FILE, String(port)); } catch (e) { console.error('Pordi faili ei saa kirjutada:', e.message); }
@@ -1225,7 +1276,7 @@ let server = http.createServer(handler);
 server.requestTimeout = 10 * 60 * 1000; // hanke ülevaade: registri allalaadimine + tehisaru (2 kõnet) võib võtta mitu minutit
 server.on('error', e => { console.error(new Date().toISOString(), `Porti ${currentPort} ei saa kasutada:`, e.message); process.exit(1); });
 if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) { console.error('Vigane port:', process.env.PORT); process.exit(1); }
-server.listen(PORT, () => console.log(`RPE Haldus töötab: http://0.0.0.0:${PORT}  (andmed: ${DATA_DIR})`));
+server.listen(PORT, bindHost, () => console.log(`RPE Haldus töötab: http://${bindHost || "0.0.0.0"}:${PORT}  (andmed: ${DATA_DIR})`));
 // Ainult portaali kuulav port (RPE_PORTAAL_PORT või portaali seadetes): välisvõrku avatakse ainult see, sisemine rakendus jääb kohtvõrku
 const portalHandler = async (req, res) => {
   try {
@@ -1241,7 +1292,7 @@ const portalHandler = async (req, res) => {
   }
 };
 const PORTAAL_PORT = +process.env.RPE_PORTAAL_PORT || portal.settings().port || 0;
-if (PORTAAL_PORT && PORTAAL_PORT !== PORT && PORTAAL_PORT >= 1024 && PORTAAL_PORT <= 65535) {
+if (!local && PORTAAL_PORT && PORTAAL_PORT !== PORT && PORTAAL_PORT >= 1024 && PORTAAL_PORT <= 65535) {
   const ps = http.createServer(portalHandler); ps.requestTimeout = 5 * 60 * 1000;
   ps.on('error', e => console.error(new Date().toISOString(), `Portaali porti ${PORTAAL_PORT} ei saa kasutada:`, e.message));
   ps.listen(PORTAAL_PORT, () => console.log(`Klientide portaal (ainult portaal): http://0.0.0.0:${PORTAAL_PORT}/portaal/`));

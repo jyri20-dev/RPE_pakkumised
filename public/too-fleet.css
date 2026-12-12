@@ -91,3 +91,11 @@
 .assignee-row button { min-height:32px; border-radius:4px; }
 .shift-assignment { display:grid; gap:4px; padding:4px 0; }
 @media(max-width:1100px) { .stg-tl-rule { grid-column:1/-1; } }
+.scope-fleet{display:grid;gap:7px;min-width:0}
+.scope-fleet strong{margin-top:8px;font-size:15px}
+.scope-fleet details{border:1px solid var(--stroke);border-radius:8px;padding:8px}
+.scope-fleet summary{cursor:pointer;padding:6px;overflow-wrap:anywhere}
+.scope-fleet i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+.scope-fleet button{width:100%;height:auto;white-space:normal;text-align:left;padding:9px;overflow-wrap:anywhere}
+.scope-fleet small{display:block;font-weight:400;margin:3px 0}
+.scope-fleet button[aria-pressed=true]{border-color:#2557d8;background:#e6eeff;color:#133988}

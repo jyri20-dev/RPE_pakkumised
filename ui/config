@@ -2,7 +2,7 @@
   ".url": {
     "SYNO.SDS.RPEPakkumised": {
       "type": "url",
-      "title": "RPE Pakkumised",
+      "title": "RPE Haldus",
       "desc": "Hinnapakkumised, märgiloend ja tööajad",
       "icon": "images/icon_{0}.png",
       "protocol": "http",
@@ -14,7 +14,7 @@
     },
     "SYNO.SDS.RPEPakkumised.Haldus": {
       "type": "url",
-      "title": "RPE Pakkumised – haldus",
+      "title": "RPE Haldus – seaded",
       "desc": "Admini konto, kasutajad, seaded ja turvalisus",
       "icon": "images/icon_{0}.png",
       "protocol": "http",

@@ -49,13 +49,6 @@
       const useOf = t => D.loigud.filter(l => l.toolaadId === t.id).length;
       const opts = cur => keys.map(k => `<option value="${E(k)}"${k === cur ? ' selected' : ''}>${E(hooajad[k])}</option>`).join('');
       const catOpts = cur => '<option value="">Määramata</option>' + Object.entries(window.RPETOO_HOOLDUS).map(([id, name]) => `<option value="${E(id)}"${id === cur ? ' selected' : ''}>${E(name)}</option>`).join('');
-      const gpsOpts = cur => [['', 'Kasuta Navireci üldseadet'], ['kinnita', 'Töötaja kinnitab'], ['osaline', 'Mõõda läbitud osa'], ['auto', 'Lõpeta GPS-i põhjal']].map(([id, name]) =>
-        `<option value="${id}"${id === (cur || '') ? ' selected' : ''}>${name}</option>`).join('');
-      const rules = [
-        ['gpsAlgus', 'Töö algus', [['kasitsi', 'Töötaja alustab'], ['auto', 'GPS võib alustada']]],
-        ['toosoit', 'Sõiduaeg', [['jah', 'Arvesta tööajaks'], ['ei', 'Arva tuvastatud sõit maha']]],
-        ['toopaus', 'Seisak', [['selgita', 'Küsi töötajalt põhjust'], ['auto', 'Arvesta pikk seisak pausiks']]]
-      ];
       const editable = ctx.canEdit();
       const dis = editable ? '' : ' disabled';
 
@@ -76,8 +69,6 @@
     <button type="button" class="pri stg-tl-save" hidden${dis}>Salvesta</button>
     <button type="button" class="stg-dang stg-tl-del" aria-label="Kustuta tööliik ${E(t.nimi)}"${locked || !editable ? ' disabled' : ''}${locked ? ' title="Kustuta või liiguta lõigud enne"' : ''}>Kustuta</button>
   </div>
-  <label class="stg-field stg-tl-gps"><span>GPS-i lõpetamisreegel</span><select data-gps data-o="${E(t.gpsLopp || '')}"${dis}>${gpsOpts(t.gpsLopp)}</select></label>
-  ${rules.map(([id, title, opts]) => `<label class="stg-field stg-tl-rule"><span>${title}</span><select data-rule="${id}" data-o="${E(t[id] || opts[0][0])}"${dis}>${opts.map(([value, name]) => `<option value="${value}"${value === (t[id] || opts[0][0]) ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`).join('')}
   ${locked ? '<div class="stg-note keep stg-tl-hint">Kustuta või liiguta lõigud enne.</div>' : ''}
 </div>`;
       };
@@ -111,18 +102,16 @@ ${D.toolaadid.length ? groups.filter(g => g[2].length).map(([k, nm, arr]) => `<s
       box.querySelectorAll('.stg-tl-card').forEach(c => {
         const id = c.dataset.id, t = D.toolaadid.find(x => x.id === id); if (!t) return;
         const n = c.querySelector('.stg-tl-in'), h = c.querySelector('.stg-tl-hs-s'), sv = c.querySelector('.stg-tl-save'), del = c.querySelector('.stg-tl-del');
-        const cat = c.querySelector('[data-cat]'), gps = c.querySelector('[data-gps]');
-        const fields = [...c.querySelectorAll('[data-rule]')];
-        const dirty = () => [n, h, cat, gps, ...fields].some(input => input.value !== input.dataset.o);
+        const cat = c.querySelector('[data-cat]');
+        const dirty = () => [n, h, cat].some(input => input.value !== input.dataset.o);
         const upd = () => { const d = dirty(); sv.hidden = !d; c.classList.toggle('dirty', d); };
         const save = () => {
           if (!dirty()) return;
           const nimi = n.value.trim();
           if (!nimi) { ctx.toast('Tööliigi nimi ei tohi olla tühi'); n.focus(); return; }
-          run(async () => { await ctx.J('toolaad', { id, nimi, hooaeg: h.value, hooldusklass: cat.value, gpsLopp: gps.value, ...Object.fromEntries(fields.map(input => [input.dataset.rule, input.value])) }); ctx.toast('Salvestatud'); });
+          run(async () => { await ctx.J('toolaad', { id, nimi, hooaeg: h.value, hooldusklass: cat.value }); ctx.toast('Salvestatud'); });
         };
-        fields.forEach(input => input.onchange = upd);
-        n.oninput = upd; h.onchange = cat.onchange = gps.onchange = upd; sv.onclick = save;
+        n.oninput = upd; h.onchange = cat.onchange = upd; sv.onclick = save;
         n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
         del.onclick = () => {
           if (del.disabled) return;

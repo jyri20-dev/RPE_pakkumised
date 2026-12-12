@@ -65,7 +65,7 @@ const extCtx = () => ({ api, toast, esc, $, app, me: ME, smtpOk: !!SET.smtpOk })
 const SECTIONS = {
   pak: { t: 'Pakkumised', tabs: [['#/', 'Nimekiri', () => can('pakkumised')], ['#/uus', 'Uus päringust', () => can('pakkumised')], ['#/hange', 'Hanke ülevaade', () => can('pakkumised')], ['#/kliendid', 'Kliendid', () => can('pakkumised')], ['#/statistika', 'Statistika', () => can('pakkumised')], ['#/hinnakiri', 'Hinnakiri', () => can('hinnakiri') || can('pakkumised')], ['#/pseaded', 'Kaaskirja seaded', () => isAdmin()]] },
   mar: { t: 'Märgiloend', tabs: [['#/margid', 'Skeemi lugemine', () => can('margid')], ['#/mall', 'Exceli mall', () => isAdmin()]] },
-  too: { t: 'Töötajad', tabs: [['#/tooajad', 'Kuu ülevaade', () => can('tooajad')], ['#/tooajad/import', 'Impordi WhatsAppist', () => can('tooajad')], ['#/tooajad/nimed', 'Seo töötajate nimed', () => can('tooajad')], ['#/tooajad/reeglid', 'Reeglid', () => isAdmin()], ['#/tooajad/telegram', 'Telegram', () => isAdmin()]] },
+  too: { t: 'Töötajad', tabs: [['#/tooajad', 'Kuu ülevaade', () => can('tooajad')], ['#/tooajad/import', 'Impordi WhatsAppist', isAdmin], ['#/tooajad/nimed', 'Seo töötajate nimed', isAdmin], ['#/tooajad/hooldus', 'Hooldustööde reeglid', isAdmin], ['#/tooajad/reeglid', 'Reeglid', () => isAdmin()], ['#/tooajad/telegram', 'Telegram', () => isAdmin()]] },
   toop: { t: 'Kaart', tabs: [['#/toojaotus', 'Kaart', () => MAP_MODS.some(can)]] },
   por: { t: 'Portaal', tabs: [['#/portaal', 'Tellimused', () => can('portaal')], ['#/portaal/kliendid', 'Kliendid', () => can('portaal')], ['#/portaal/dokumendid', 'Dokumendid', () => can('portaal')], ['#/portaal/seaded', 'Seaded', () => can('portaal')]] },
   set: { t: 'Seaded', tabs: [['#/seaded', 'Ülevaade', () => isAdmin()], ['#/haldus', 'Rakenduse seisund', () => isAdmin()], ['#/kasutajad', 'Kasutajad', () => isAdmin()], ['#/seaded/epost', 'E-post', () => isAdmin()], ['#/seaded/paringud', 'Sissetulevad päringud', () => isAdmin()], ['#/seaded/teavitused', 'Teavitused', () => isAdmin()], ['#/seaded/ai', 'Tehisaru', () => isAdmin()], ['#/seaded/susteem', 'Varukoopiad ja uuendused', () => isAdmin()], ['#/logi', 'Logid', () => can('logi')]] }
@@ -806,6 +806,25 @@ const hhmm = value => {
 };
 const diffH = (a, b) => { if (!a || !b) return 0; const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); let d = (h2 * 60 + m2) - (h1 * 60 + m1); if (d <= 0) d += 1440; return Math.round(d / 60 * 100) / 100; };
 async function workView(id) {
+  if (id === 'hooldus' && isAdmin()) {
+    const data = await api('too/andmed');
+    const rules = [
+      ['gpsLopp','GPS-i lõpetamisreegel',{'':'Navireci üldseade',kinnita:'Töötaja kinnitab',osaline:'Mõõda läbitud osa',auto:'Lõpeta GPS-i põhjal'}],
+      ['gpsAlgus','Töö algus',{kasitsi:'Töötaja alustab',auto:'GPS võib alustada'}],
+      ['toosoit','Sõiduaeg',{jah:'Arvesta tööajaks',ei:'Arva tuvastatud sõit maha'}],
+      ['toopaus','Seisak',{selgita:'Küsi töötajalt põhjust',auto:'Arvesta pikk seisak pausiks'}]
+    ];
+    app.innerHTML = '<h1>Hooldustööde reeglid</h1>' + (data.toolaadid.map(t => `<form class="card" data-rule-id="${esc(t.id)}">
+      <h2>${esc(data.hooajad[t.hooaeg])} · ${esc(t.nimi)}</h2><div class="g2">
+      ${rules.map(([k,label,options])=>`<label>${label}<select name="${k}">${Object.entries(options).map(([v,n])=>`<option value="${v}"${t[k]===v?' selected':''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
+      <button class="pri">Salvesta</button></form>`).join('') || '<p>Lisa tööliik tööplaanis.</p>');
+    app.querySelectorAll('[data-rule-id]').forEach(form=>form.onsubmit=async e=>{
+      e.preventDefault();
+      await api('too/toolaad',{method:'POST',body:{id:form.dataset.ruleId, ainultReeglid:true,...Object.fromEntries(new FormData(form))}});
+      toast('Reeglid salvestatud');
+    });
+    return;
+  }
   if (id === 'reeglid') return workRules();
   if (id === 'telegram') return workTelegram();
   const part = id === 'import' || id === 'nimed' ? id : 'kuu';
@@ -1207,7 +1226,7 @@ const accountMapRole = u => u.roll === 'admin' ? 'admin' : (u.oigused || []).fin
 const accountState = u => !u.aktiivne ? 'disabled' : u.paroolita ? 'pending' : 'active';
 async function usersView(id, filters = {}, returnToWorkers = false) {
   if (id && PEOPLE_TABS.some(([tab]) => id === tab)) return peopleSection(id);
-  const [accounts, city] = await Promise.all([api('kasutajad'), api('too/linn/piirkonnad')]);
+  const [accounts, city, fleetData] = await Promise.all([api('kasutajad'), api('too/linn/piirkonnad'), api('too/andmed')]);
   const list = accounts.sort((a, b) => a.nimi.localeCompare(b.nimi, 'et') || a.email.localeCompare(b.email));
   const smtp = SET.smtpOk;
   const states = { active: 'Aktiivne', pending: 'Ootab parooli', disabled: 'Välja lülitatud' };
@@ -1259,14 +1278,23 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
   }
   function openUser(u, employee = false, goBack = false) {
     const isNew = !u; const self = u && u.id === ME.id;
-    const useLoginName = employee || Boolean(u?.kasutajanimi);
+    employee = employee || (goBack && u?.roll !== 'admin');
+    const profile = u?.profiil || {};
+    const staff = employee || Boolean(u?.profiil) || u?.oigused?.includes('toojuht') && u.roll !== 'admin';
+    const useLoginName = staff || Boolean(u?.kasutajanimi);
     const d = $('udlg');
     const rights = isNew ? (employee ? ['toojuht'] : ['pakkumised', 'margid', 'hinnakiri', 'logi']) : (u.oigused || []);
     d.setAttribute('aria-labelledby', 'udlg_t');
     d.innerHTML = `<form method="dialog" id="uform">
       <div class="dhead">${isNew ? `<h2 id="udlg_t">${employee ? 'Lisa töötaja' : 'Lisa kasutajakonto'}</h2>` : `<div class="av${u.roll === 'admin' ? ' adm' : ''}" aria-hidden="true">${esc(initials(u.nimi))}</div><div><h2 id="udlg_t" style="margin:0">${esc(u.nimi)}</h2><div class="hint" style="margin:0">${esc(u.email || u.kasutajanimi)}</div></div>`}<button type="button" class="dclose" aria-label="Sulge" title="Sulge (Esc)">✕</button></div>
       <div class="dbody">
-        <h3 class="people-form-heading">Isikuandmed</h3><div class="g2"><label>Nimi<input name="nimi" required value="${esc(u ? u.nimi : '')}"></label><label>E-post${useLoginName ? ' (valikuline)' : ''}<input name="email" type="email"${useLoginName ? '' : ' required'} value="${esc(u?.email || '')}"></label>
+        <h3 class="people-form-heading">Isikuandmed</h3><div class="g2">${staff ? `<label>Eesnimi<input name="nimi" required maxlength="40" value="${esc(profile.eesnimi || u?.nimi || '')}"></label>
+          <label>Perekonnanimi<input name="perenimi" maxlength="39" value="${esc(profile.perenimi)}"></label>
+          <label>Telefon<input type="tel" name="telefon" value="${esc(profile.telefon)}"></label>
+          <label>Juhiloa number<input name="juhiluba" value="${esc(profile.juhiluba)}"></label>
+          <label>Kategooria<select name="kategooria"><option value="">Määramata</option>${fleetData.tehnika.map(t=>`<option value="${esc(t.id)}"${t.id===profile.kategooria?' selected':''}>${esc(t.nimi)}</option>`).join('')}</select></label>
+          <label>Sektor<select name="sektor"><option value="">Määramata</option>${[...new Set(['Teehooldus','Haljastus','Transport',...accounts.map(a=>a.profiil?.sektor).filter(Boolean)])].map(n=>`<option${n===profile.sektor?' selected':''}>${esc(n)}</option>`).join('')}<option value="+">Lisa uus…</option></select></label>
+          <label>Profiilipilt<input type="file" name="pilt" accept="image/jpeg,image/png"><img id="uFoto" width="72" ${profile.foto?`src="${esc(profile.foto)}"`:'hidden'} alt="Profiilipilt"></label>` : `<label>Nimi<input name="nimi" required value="${esc(u?.nimi)}"></label>`}<label>E-post${useLoginName ? ' (valikuline)' : ''}<input name="email" type="email"${useLoginName ? '' : ' required'} value="${esc(u?.email || '')}"></label>
           ${useLoginName ? `<label>Kasutajanimi<input name="kasutajanimi" maxlength="40" autocapitalize="none" spellcheck="false" value="${esc(u?.kasutajanimi || '')}" placeholder="nt alar"><small>Kasuta sisselogimiseks, kui e-post puudub.</small></label>` : ''}</div>
         ${employee || rights.includes('toojuht') ? `<label>Sõiduaeg tööajaarvestuses<select name="toosoit"><option value="">Tööliigi järgi</option><option value="jah"${u?.toosoit === 'jah' ? ' selected' : ''}>Arvesta</option><option value="ei"${u?.toosoit === 'ei' ? ' selected' : ''}>Arva tuvastatud sõit maha</option></select></label>` : ''}
         <div class="dsec"><h3 class="people-form-heading">Konto roll</h3><div class="seg" role="radiogroup" aria-label="Roll">${[['kasutaja', 'Kasutaja', 'Näeb ainult valitud osi'], ['admin', 'Admin', 'Kõik osad, kasutajad ja seaded']].map(([v, t, h]) => `<label class="segopt"><input type="radio" name="roll" value="${v}"${(u ? u.roll : 'kasutaja') === v ? ' checked' : ''}${self ? ' disabled' : ''}><span><b>${t}</b><small>${h}</small></span></label>`).join('')}</div></div>
@@ -1285,6 +1313,29 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
       </div>
       <div class="dfoot">${!isNew && !self ? '<button type="button" class="dang" id="u_del">Kustuta kasutaja</button>' : ''}<span class="sp"></span><button type="button" class="dclose2">Tühista</button><button class="pri" type="submit">${isNew ? 'Lisa kasutaja' : 'Salvesta'}</button></div></form>`;
     const f = $('uform');
+    if (employee) {
+      f.querySelector('[name=roll]').closest('.dsec').outerHTML = '<input type="hidden" name="roll" value="kasutaja">';
+    }
+    if (staff) {
+      f.sektor.onchange = () => {
+        if (f.sektor.value !== '+') return;
+        const name = prompt('Sektori nimi')?.trim();
+        if (name) f.sektor.add(new Option(name,name,true,true)); else f.sektor.value='';
+      };
+      f.pilt.onchange = async () => {
+        const file = f.pilt.files[0]; if (!file) return;
+        const submit = f.querySelector('[type=submit]'); submit.disabled=true;
+        try {
+          if (file.size>10000000 || !['image/jpeg','image/png'].includes(file.type)) throw Error();
+          const img = await createImageBitmap(file), canvas=document.createElement('canvas');
+          const scale=Math.min(1,256/Math.max(img.width,img.height));
+          canvas.width=img.width*scale; canvas.height=img.height*scale;
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height); img.close();
+          $('uFoto').src=canvas.toDataURL('image/jpeg',.82); $('uFoto').hidden=false;
+        } catch { f.pilt.value=''; toast('Vali kuni 10 MB JPG või PNG.'); }
+        finally { submit.disabled=false; }
+      };
+    }
     const syncRole = () => {
       const adm = f.roll.value === 'admin', cityMode = !adm && f.oig_toolinn.checked;
       $('u_rights').hidden = adm;
@@ -1328,16 +1379,18 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
       if (submit.disabled) return;
       const fd = new FormData(f); const roll = self ? u.roll : fd.get('roll');
       const oigused = MODS.map(([m]) => m).filter(m => fd.get('oig_' + m));
+      const profiil = staff ? {eesnimi:fd.get('nimi').trim(),perenimi:fd.get('perenimi').trim(),telefon:fd.get('telefon'),juhiluba:fd.get('juhiluba'),kategooria:fd.get('kategooria'),sektor:fd.get('sektor'),foto:$('uFoto').getAttribute('src')} : undefined;
+      if (staff) fd.set('nimi',[profiil.eesnimi,profiil.perenimi].join(' ').trim());
       const cityScope = oigused.includes('toolinn') ? { linnapiirkonnad: fd.getAll('linnapiirkond') } : {};
       submit.disabled = true;
       try {
         if (isNew) {
           const kutse = fd.get('pw_mode') === 'kutse';
           if (!kutse && String(fd.get('password') || '').length < 8) { toast('Määra vähemalt 8-märgiline parool või saada kutse.'); return; }
-          const r = await api('kasutajad', { method: 'POST', body: { nimi: fd.get('nimi'), email: fd.get('email'), kasutajanimi: fd.get('kasutajanimi') ?? undefined, toosoit: fd.get('toosoit') ?? undefined, roll, password: kutse ? '' : fd.get('password'), kutse, oigused, ...cityScope } });
+          const r = await api('kasutajad', { method: 'POST', body: { profiil, nimi: fd.get('nimi'), email: fd.get('email'), kasutajanimi: fd.get('kasutajanimi') ?? undefined, toosoit: fd.get('toosoit') ?? undefined, roll, password: kutse ? '' : fd.get('password'), kutse, oigused, ...cityScope } });
           toast(r.kiri === 'saadetud' ? 'Kasutaja lisatud, kutse saadetud.' : r.kiri ? 'Kasutaja lisatud. ' + r.kiri : 'Kasutaja lisatud.');
         } else {
-          const body = { nimi: fd.get('nimi'), email: fd.get('email'), kasutajanimi: fd.get('kasutajanimi') ?? undefined, toosoit: fd.get('toosoit') ?? undefined, roll, oigused, ...cityScope };
+          const body = { profiil, nimi: fd.get('nimi'), email: fd.get('email'), kasutajanimi: fd.get('kasutajanimi') ?? undefined, toosoit: fd.get('toosoit') ?? undefined, roll, oigused, ...cityScope };
           if (!self) body.aktiivne = !!fd.get('aktiivne');
           const pw = $('u_pw') && $('u_pw').value; if (pw) body.password = pw;
           await api('kasutajad/' + u.id, { method: 'PUT', body }); toast('Salvestatud.');

@@ -36,7 +36,7 @@ if [ "$MODE" = "--container" ]; then
   cp spk/container/preinst spk/container/postinst "$B/scripts/"
   sed -i -e 's/^os_min_ver=.*/os_min_ver="7.2.1-69057"/' \
     -e 's/^install_dep_packages=.*/install_dep_packages="ContainerManager>=20.10.23-1432"/' \
-    -e "s/^arch=.*/arch=\"$SYN_ARCH\"/" -e '/^dsmuidir=/d' -e '/^dsmappname=/d' -e 's/^silent_upgrade=.*/silent_upgrade="no"/' "$B/INFO"
+    -e "s/^arch=.*/arch=\"$SYN_ARCH\"/" -e 's/^silent_upgrade=.*/silent_upgrade="no"/' "$B/INFO"
   # Both install and upgrade ask for storage and network. Fresh install also creates an admin.
   {
     printf '[\n'

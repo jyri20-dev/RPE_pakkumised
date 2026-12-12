@@ -252,6 +252,19 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   // väljalülitus sulgeb voo
   await call('POST', ['gps', 'seaded'], { on: false });
   assert.ok(await until(() => clients.length === 0), 'voog suletakse'); assert.strictEqual((await call('GET', ['gps'])).o.on, false);
+  const pathCar = ['gps','seos','c1'];
+  await assert.rejects(() => call('POST', pathCar, {oma:true,token:'vale'}), /ei võtnud/);
+  const own = {oma:true,token:'tok123'};
+  const choices = await call('POST', pathCar, own);
+  assert(choices.o.list.some(v=>v.id===V1));
+  const bound = await call('POST', pathCar, {...own,vid:V1});
+  assert(bound.o.oma && !JSON.stringify(bound).includes('tok123'));
+  assert.ok(await until(()=>clients.length===1));
+  push(V1,T+600000,59.31,24.42);
+  assert.ok(await until(()=>N.locations(data).some(a=>a.autoId==='c1' && a.asukoht.lat===59.31)));
+  await call('POST',pathCar,{eemalda:true});
+  assert.ok(await until(()=>clients.length===0));
+  assert(!N.locations(data).length);
   N.stop(); fake.close(); clients.forEach(c => c.end());
   console.log('navirec: OK');
   process.exit(0);

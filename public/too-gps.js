@@ -28,9 +28,9 @@
       const l = c.asukoht; if (!l) continue;
       const phone = c.allikas === 'telefon', age = Date.now() - l.ms;
       if (phone && age >= 60_000) continue;
-      const old = age > 10 * 60e3, moving = l.speed >= 3 && !old, col = color(c), E = api.E;
+      const old = age > 10 * 60e3, moving = l.speed >= 3 && !old, col = '#174389', E = api.E;
       const icon = L.divIcon({ className: 'gp-mk' + (old ? ' old' : ''), iconSize: [34, 34], iconAnchor: [17, 17],
-        html: `<div class="gp-b" style="--c:${E(col)}">${moving ? `<div class="gp-ar" style="transform:rotate(${Math.round(l.heading || 0)}deg)"></div>` : '<div class="gp-dot"></div>'}<span class="gp-nm">${E(phone ? (c.juht || c.auto) + ' · telefon' : c.auto)}${moving ? ' · ' + Math.round(l.speed) + ' km/h' : ''}</span></div>` });
+        html: `<div class="gp-b" style="--c:${E(col)}">${moving ? `<div class="gp-ar" style="transform:rotate(${Math.round(l.heading || 0)}deg)"></div>` : '<div class="gp-dot"></div>'}<span class="gp-nm">${(window.rpeCarIcons?.[api.carIcon?.(c.autoId)] || "🚗").split(" ")[0]} ${E(phone ? (c.juht || c.auto) + ' · telefon' : c.auto)}${moving ? ' · ' + Math.round(l.speed) + ' km/h' : ''}</span></div>` });
       const detail = phone
         ? `Juhi telefon · ${E(c.juht)}${Number.isFinite(l.accuracy) ? `<br><small>Täpsus ±${l.accuracy} m</small>` : ''}`
         : `${Number.isFinite(l.speed) ? Math.round(l.speed) + ' km/h' : 'Kiirus teadmata'} · Süüde ${c.syyde === 1 ? 'sees' : c.syyde === 0 ? 'väljas' : 'teadmata'}${c.tooSignaal ? '<br>' + E(c.tooSignaal) : ''}`;
@@ -59,12 +59,11 @@
   }
   function stop() { gen++; if (timer) clearInterval(timer); if (trailT) clearInterval(trailT); timer = trailT = 0; if (layer && mapRef) { try { mapRef.removeLayer(layer); mapRef.removeLayer(trails); } catch (e) { /* kaart kadunud */ } } layer = trails = null; cars = []; }
   function sync(a, on) {
-    const hadTrail = api?.trail;
     api = a; css(); const m = a.map();
     if (!on || !m) { if (layer) stop(); mapRef = m; first = true; return; }
     if (layer && mapRef === m) {
       if (!a.trail) trails.clearLayers();
-      else if (!hadTrail) pullTrails();
+      else { trails.clearLayers(); pullTrails(); }
       draw();
       return;
     }

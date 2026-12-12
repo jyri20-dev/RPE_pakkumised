@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const REG = root.RPETOO_SETTINGS = root.RPETOO_SETTINGS || {};
-  const GROUPS = [['Haldus', ['planeerimine', 'piirkonnad', 'kaamerad']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
+  const GROUPS = [['Haldus', ['planeerimine', 'piirkonnad', 'kaamerad', 'gps']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let host = null, cur = '', ctxG = null, prevFocus = null;
 
@@ -55,14 +55,14 @@
   }
   const planningTabs = [
     ['plaan', 'Tööplaan'], ['toolaadid', 'Tööliigid'], ['tehnika', 'Tehnika ja värvid'],
-    ['autod', 'Autod ja juhid'], ['brigaadid', 'Brigaadid'], ['tootajad', 'Töötajad'], ['gps', 'GPS (Navirec)']
+    ['autod', 'Autod'], ['brigaadid', 'Brigaadid'], ['tootajad', 'Töötajad']
   ];
 
   REG.planeerimine = {
     title: 'Töö planeerimine', icon: '▤',
     render(box, ctx) {
       const initialArea = ctx.S.piirkond;
-      const selection = { tab: ctx.planTab || 'plaan', area: initialArea, season: ctx.S.hooaeg || 'talv', tool: ctx.S.toolaad || '', busy: false };
+      const selection = { tab: ctx.planTab || 'plaan', area: initialArea, season: ctx.S.hooaeg || '', tool: ctx.S.toolaad || '', busy: false };
       const mount = () => {
         box.innerHTML = `<nav class="plan-nav" aria-label="Planeerimine">${planningTabs.map(([id, name]) =>
           `<button type="button" data-plan-tab="${id}" aria-pressed="${selection.tab === id}">${name}</button>`).join('')}</nav>
@@ -76,7 +76,10 @@
         const content = box.querySelector('[data-plan-content]');
         if (selection.tab === 'plaan') return renderPlan(content, ctx, selection);
         const section = REG[selection.tab];
-        if (section) return section.render(content, { ...ctx, rerender: mount });
+        if (section) {
+          const rerender = () => section.render(content, { ...ctx, selection, rerender });
+          return rerender();
+        }
       };
       return mount();
     }
@@ -86,12 +89,12 @@
     const D = ctx.D(), E = ctx.E, seasons = D.hooajad;
     if (!D.piirkonnad.some(a => a.id === state.area)) state.area = D.piirkonnad[0]?.id || '';
     const tools = D.toolaadid.filter(t => (t.hooaeg || 'aastaring') === state.season);
-    const tool = tools.find(t => t.id === state.tool) || tools[0];
+    const tool = tools.find(t => t.id === state.tool);
     state.tool = tool?.id || '';
     const plan = tool?.plaanid?.[state.area] || {};
     const option = (id, name, selected) => `<option value="${E(id)}"${id === selected ? ' selected' : ''}>${E(name)}</option>`;
     const resources = [
-      { id: 'tehnika', title: 'Tehnika kategooriad', rows: D.tehnika, label: t => t.nimi },
+      { id: 'tehnika', title: 'Tehnika', rows: D.tehnika, label: t => t.nimi },
       { id: 'autod', title: 'Autod', rows: D.autod, label: a => [a.nimi, a.number].filter(Boolean).join(' · ') },
       { id: 'brigaadid', title: 'Brigaadid', rows: D.brigaadid, label: b => b.nimi },
       { id: 'tootajad', title: 'Töötajad', rows: D.kasutajad.filter(u => u.juht), label: u => u.nimi }
@@ -99,7 +102,7 @@
     const column = ({ id, title, rows, label }) => {
       const assigned = new Set(plan[id] || []);
       const card = (row, selected) => `<li draggable="true" data-plan-item="${E(row.id)}" data-kind="${id}">
-        ${row.varv ? `<i class="plan-color" style="--plan-color:${E(row.varv)}" aria-hidden="true"></i>` : ''}
+        ${id === "autod" ? (window.rpeCarIcons?.[row.ikoon] || "🚗").split(" ")[0] : row.varv ? `<i class="plan-color" style="--plan-color:${E(row.varv)}" aria-hidden="true"></i>` : ''}
         <span>${E(label(row))}</span><button type="button" data-plan-set="${selected ? '0' : '1'}" aria-label="${selected ? 'Eemalda' : 'Lisa'} ${E(label(row))}">${selected ? 'Eemalda' : 'Lisa'}</button>
       </li>`;
       return `<section class="plan-column"><h3>${title}</h3>
@@ -113,15 +116,15 @@
     };
     box.innerHTML = `<div class="plan-filters">
       <label>Piirkond<select data-plan-field="area">${D.piirkonnad.map(a => option(a.id, a.nimi, state.area)).join('')}</select></label>
-      <label>Hooaeg<select data-plan-field="season">${Object.entries(seasons).map(([id, name]) => option(id, name, state.season)).join('')}</select></label>
-      <label>Tööliik<select data-plan-field="tool"${tools.length ? '' : ' disabled'}>${tools.map(t => option(t.id, t.nimi, state.tool)).join('') || '<option>Tööliike pole</option>'}</select></label>
+      <label>Hooaeg<select data-plan-field="season"><option value="">Vali hooaeg</option>${Object.entries(seasons).map(([id, name]) => option(id, name, state.season)).join('')}</select></label>
+      ${state.season ? `<label>Tööliik<select data-plan-field="tool"${tools.length ? '' : ' disabled'}><option value="">Vali tööliik</option>${tools.map(t => option(t.id, t.nimi, state.tool)).join('') || '<option>Tööliike pole</option>'}</select></label>` : ''}
     </div>
-    ${state.area ? `<form class="plan-add"><label>Lisa tööliik hooajale „${E(seasons[state.season])}“<input name="name" required maxlength="60" placeholder="nt Lumelükkamine"></label>
+    ${state.area && state.season ? `<form class="plan-add"><label>Lisa tööliik hooajale „${E(seasons[state.season])}“<input name="name" required maxlength="60" placeholder="nt Lumelükkamine"></label>
       <label>Hooldusrühm<select name="group"><option value="">Määramata</option>${Object.entries(root.RPETOO_HOOLDUS).map(([id, name]) => option(id, name, '')).join('')}</select></label><button type="submit" class="pri">Lisa tööliik</button></form>` : ''}
     <div data-plan-status role="status"></div>
     ${tool && state.area ? `<div class="plan-board">${resources.map(column).join('')}</div>
       <p class="aita plan-note">Tööplaan pakub kaardil selle töö jaoks sobivaid valikuid. Konkreetse töölõigu saad kaardil määrata autole või töötajale.</p>`
-      : `<p class="stg-empty">${state.area ? 'Lisa sellele hooajale esimene tööliik.' : 'Lisa esmalt piirkond.'}</p>`}`;
+      : `<p class="stg-empty">${state.area ? !state.season ? 'Vali hooaeg.' : tools.length ? 'Vali tööliik.' : 'Lisa sellele hooajale esimene tööliik.' : 'Lisa esmalt piirkond.'}</p>`}`;
     box.querySelectorAll('[data-plan-field]').forEach(input => input.onchange = () => {
       state[input.dataset.planField] = input.value;
       renderPlan(box, ctx, state);
@@ -197,11 +200,11 @@
       const carName = a => [a.nimi, a.number].filter(Boolean).join(' · ');
       const form = (team = {}) => `<form class="team-form" data-team="${E(team.id || '')}">
         <div class="plan-filters"><label>Nimi<input name="nimi" value="${E(team.nimi || '')}" maxlength="80" required></label>
-        <label>Brigaadi auto<select name="autoId"><option value="">Määramata</option>${autod.map(a => `<option value="${E(a.id)}"${a.id === team.autoId ? ' selected' : ''}>${E(carName(a))}</option>`).join('')}</select></label></div>
+        </div><fieldset class="team-workers"><legend>Brigaadi autod</legend>${autod.map(a => `<label><input type="checkbox" name="autoIds" value="${E(a.id)}"${(team.autoIds || [team.autoId]).includes(a.id) ? ' checked' : ''}> ${E(a.nimi)} · ${E(kasutajad.filter(u=>a.kasutajad?.includes(u.id)).map(u=>u.nimi).join(', ') || 'Töötajad määramata')}</label>`).join('') || 'Lisa esmalt auto.'}</fieldset>
         <fieldset class="team-workers"><legend>Töötajad</legend>${workers.map(u => `<label class="keep"><input type="checkbox" name="kasutajad" value="${E(u.id)}"${team.kasutajad?.includes(u.id) ? ' checked' : ''}> ${E(u.nimi)}</label>`).join('') || '<p>Lisa töötaja õigusega „Kaart: juht“.</p>'}</fieldset>
         <div class="section-actions"><button type="submit" class="pri">${team.id ? 'Salvesta brigaad' : 'Lisa brigaad'}</button>${team.id ? '<button type="button" class="dang" data-delete-team>Kustuta</button>' : ''}</div>
       </form>`;
-      box.innerHTML = `<section class="team-list"><details open><summary>Uus brigaad</summary>${form()}</details>
+      box.innerHTML = `<section class="team-list"><details open><summary>Uus brigaad</summary>${ctx.selection?.tool ? `<small>Lisatakse tööplaani · ${E(ctx.D().toolaadid.find(t=>t.id===ctx.selection.tool)?.nimi)}</small>` : '<small>Lisa brigaad pärast salvestamist sobivasse tööplaani.</small>'}${form()}</details>
         ${brigaadid.map(team => `<details><summary>${E(team.nimi)} <small>${team.kasutajad.length} töötajat</small></summary>${form(team)}</details>`).join('')}</section>`;
       box.querySelectorAll('form').forEach(item => {
         const run = async action => {
@@ -212,7 +215,8 @@
         item.onsubmit = e => {
           e.preventDefault();
           const fields = new FormData(item);
-          run(() => ctx.J('brigaad', { id: item.dataset.team || undefined, nimi: fields.get('nimi'), autoId: fields.get('autoId'), kasutajad: fields.getAll('kasutajad') }));
+          run(() => ctx.J('brigaad', { id: item.dataset.team || undefined, nimi: fields.get('nimi'), autoIds: fields.getAll('autoIds'), kasutajad: fields.getAll('kasutajad'),
+            plaan: !item.dataset.team && ctx.selection?.tool ? {area:ctx.selection.area, tool:ctx.selection.tool} : undefined }));
         };
         const del = item.querySelector('[data-delete-team]');
         if (del) del.onclick = () => { if (confirm('Kustuta see brigaad?')) run(() => ctx.J('brigaad/' + item.dataset.team, undefined, 'DELETE')); };
@@ -234,7 +238,8 @@
         const cars = autod.filter(a => a.kasutajad?.includes(u.id));
         const carIds = new Set(cars.map(a => a.id));
         const categories = tehnika.filter(t => t.tootajad?.includes(u.id));
-        const sections = loigud.filter(l => l.juhtId ? l.juhtId === u.id : carIds.has(l.autoId));
+        const teams = new Set(ctx.D().brigaadid.filter(b=>b.kasutajad.includes(u.id) || (b.autoIds || [b.autoId]).some(a=>carIds.has(a))).map(b=>b.id));
+        const sections = loigud.filter(l => l.maarangud?.length ? l.maarangud.some(m=>m.liik==='auto'?carIds.has(m.id):m.liik==='brigaad'?teams.has(m.id):m.id===u.id) : l.juhtId ? l.juhtId === u.id : carIds.has(l.autoId));
         return [u.id, { u, cars, carIds, categories, sections }];
       }));
       const chip = (label, color = '') => `<span class="people-tag">${color ? `<i style="--people-color:${E(color)}" aria-hidden="true"></i>` : ''}${E(label)}</span>`;
