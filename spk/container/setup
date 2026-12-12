@@ -1,0 +1,195 @@
+#!/bin/sh
+# DSM package account prepares the persistent directory and the Docker Project configuration.
+set -eu
+umask 077
+PKG=RPEPakkumised
+VAR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+DEST="${1:?DSM-i ajutine paketikaust puudub}"
+if [ ! -d "$VAR" ] && [ -n "${SYNOPKG_PKGDEST_VOL:-}" ] && [ -d "$SYNOPKG_PKGDEST_VOL/@appdata/$PKG" ]; then
+  VAR="$SYNOPKG_PKGDEST_VOL/@appdata/$PKG"
+fi
+CONFIG="$VAR/container.conf"
+fail() {
+  printf '%s\n' "$*" >&2
+  if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then printf '%s\n' "$*" > "$SYNOPKG_TEMP_LOGFILE"; fi
+  exit 1
+}
+old() { [ ! -f "$CONFIG" ] || sed -n "s/^$1=//p" "$CONFIG" | head -n 1; }
+SHARE="${wizard_container_share:-$(old share)}"
+IP="${wizard_container_ip:-$(old ip)}"
+SUBNET="${wizard_container_subnet:-$(old subnet)}"
+GATEWAY="${wizard_container_gateway:-$(old gateway)}"
+PARENT="${wizard_container_parent:-$(old parent)}"
+NETWORK="${wizard_container_network:-$(old network)}"
+[ "$NETWORK" != '-' ] || NETWORK=
+case "$NETWORK" in [!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) fail 'Sisesta olemasoleva Docker-võrgu täpne nimi.' ;; esac
+PORT="${wizard_port:-$(old port)}"
+if [ -z "$PORT" ] && [ -f "$VAR/port" ]; then PORT="$(cat "$VAR/port")"; fi
+PORT="${PORT:-8573}"
+
+printf '%s\n' "$SHARE" | awk 'NR != 1 || $0 !~ /^\/volume[1-9][0-9]*\/[A-Za-z0-9][A-Za-z0-9._ -]*$/ { bad=1 } END { exit bad || !NR }' ||
+  fail 'Vali viisardis NAS-i jagatud kaust või sisesta täielik tee, näiteks /volume2/RpeHaldus.'
+VOLUME="${SHARE%/*}"
+RIGHTS="DSM → Control Panel → Shared Folder → ${SHARE##*/} → Edit → Permissions → System internal user → $PKG → Read/Write."
+[ -d "$VOLUME" ] || fail "NAS-i köide $VOLUME ei ole paigaldajale saadaval. Kontrolli Storage Managerit."
+[ -x "$VOLUME" ] || fail "Paigaldajal puudub ligipääs köitele $VOLUME. $RIGHTS"
+[ -d "$SHARE" ] || fail "Kausta $SHARE ei leitud või see pole paketikontole nähtav. Kontrolli kausta täpset nime ja köidet. $RIGHTS"
+[ -x "$SHARE" ] || fail "Paigaldaja ei saa kausta $SHARE avada. $RIGHTS"
+VOLUME_REAL="$(cd "$VOLUME" 2>/dev/null && pwd -P)" ||
+  fail "Köite $VOLUME tegelikku teed ei saanud lugeda. $RIGHTS"
+SHARE_REAL="$(cd "$SHARE" 2>/dev/null && pwd -P)" ||
+  fail "Kausta $SHARE tegelikku teed ei saanud lugeda. $RIGHTS"
+[ "$SHARE_REAL" = "$VOLUME_REAL/${SHARE##*/}" ] ||
+  fail "Kaust $SHARE viitab mujale. Vali NAS-i köitelt eraldi kohalik jagatud kaust."
+printf '%s\n' "$SHARE_REAL" | awk 'NR != 1 || $0 !~ /^[/][A-Za-z0-9._@ /-]+$/ { bad=1 } END { exit bad || !NR }' ||
+  fail "Kausta $SHARE tegelikku teed ei saa konteinerile edastada."
+case "$PORT" in ''|*[!0-9]*) fail 'Vigane port.' ;; esac
+[ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ] || fail 'Port peab olema vahemikus 1024–65535.'
+case "$IP" in ''|*[!0-9.]*) fail 'Sisesta konteineri IPv4-aadress.' ;; esac
+awk -v ip="$IP" -v subnet="$SUBNET" -v gw="$GATEWAY" -v existing="$NETWORK" '
+  function ipv4(s, a,n,j,v) {
+    n=split(s,a,"."); if(n!=4) return -1
+    v=0
+    for(j=1;j<=4;j++){ if(a[j]!~/^(0|[1-9][0-9]*)$/||a[j]>255) return -1; v=v*256+a[j] }
+    return v
+  }
+  BEGIN {
+    addr=ipv4(ip)
+    if(addr<16777216||addr>=3758096384||int(addr/16777216)==127) exit 1
+    if(existing!="") exit 0
+    n=split(subnet,a,"/"); p=a[2]; net=ipv4(a[1]); g=ipv4(gw)
+    if(n!=2||p!~/^(0|[1-9][0-9]*)$/||p<8||p>30||net<0||g<0||addr==g) exit 1
+    size=2^(32-p)
+    if(net%size!=0||addr<=net||addr>=net+size-1||g<=net||g>=net+size-1) exit 1
+  }' || fail 'Sisesta kehtiv IPv4. Uut võrku luues peavad IP ja lüüs olema erinevad ning kuuluma määratud alamvõrku.'
+if [ -z "$NETWORK" ]; then
+  if [ -z "$PARENT" ]; then
+    command -v ip >/dev/null 2>&1 || fail 'Võrguliidest ei saanud automaatselt määrata. Sisesta see viisardis.'
+    PARENT="$(ip -o -4 route get "$GATEWAY" 2>/dev/null | awk 'NR==1 {for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')"
+  fi
+  case "$PARENT" in ''|lo|[!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) fail 'Sisesta NAS-i aktiivne võrguliides (nt eth0 või ovs_eth0).' ;; esac
+  [ -d "/sys/class/net/$PARENT" ] || fail "NAS-is pole võrguliidest $PARENT."
+fi
+if command -v ip >/dev/null 2>&1 && ip -o -4 addr show | awk -v ip="$IP" '{split($4,a,"/"); if(a[1]==ip) found=1} END{exit !found}'; then
+  fail 'See IP-aadress kuulub juba NAS-ile. Vali konteinerile vaba aadress.'
+fi
+
+# Validate the package and read both sources before creating the destination.
+uid="$(id -u)"; gid="$(id -g)"
+[ "$uid" -ne 0 ] || fail 'Pakett peab käivituma DSM-i RPEPakkumised sisekasutajana.'
+IMAGE="$(cat "$DEST/container/image-name" 2>/dev/null)" || fail 'SPK-s puudub kaasapandud konteineripilt.'
+case "$IMAGE" in rpe-haldus:*) ;; *) fail 'SPK-s puudub kaasapandud konteineripilt.' ;; esac
+
+ROOT="$SHARE/rpe-haldus"
+OLD_SHARE="$(old share)"
+SOURCE="$VAR/data"
+BACKUPS="$VAR/varukoopiad"
+if [ -n "$OLD_SHARE" ]; then
+  SOURCE="$OLD_SHARE/rpe-haldus/data"
+  BACKUPS="$OLD_SHARE/rpe-haldus/varukoopiad"
+  [ -d "$SOURCE" ] && [ ! -L "$SOURCE" ] && [ -r "$SOURCE" ] && [ -x "$SOURCE" ] ||
+    fail 'Eelmise paigalduse andmekaust puudub või sellele pole ligipääsu. Ühenda varasem jagatud kaust ja proovi uuesti.'
+fi
+
+copy_tree() {
+  src="$1"; dst="$2"
+  [ -e "$src" ] || return 0
+  [ -d "$src" ] && [ ! -L "$src" ] || fail 'Kolimise allikas peab olema tavaline kaust.'
+  unusual="$(find "$src" ! -type d ! -type f -print -quit)" || fail 'Lähtekausta ei saanud kontrollida.'
+  [ -z "$unusual" ] || fail 'Lähtekaustas on viit või erifail. Kontrolli kausta enne kolimist.'
+  cp -Rp "$src/." "$dst/" || fail 'Kopeerimine ebaõnnestus. Algne kaust jäi alles.'
+  diff -qr "$src" "$dst" >/dev/null || fail 'Koopia kontroll ebaõnnestus. Algne kaust jäi alles.'
+}
+copied=
+if [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ]; then
+  stage="$(mktemp -d "$SHARE/.rpe-migratsioon.XXXXXX")" ||
+    fail "Paigaldaja ei saa luua andmekausta kausta $SHARE. $RIGHTS"
+  trap 'rm -rf -- "$stage"' EXIT
+  mkdir "$stage/data" "$stage/varukoopiad"
+  copy_tree "$SOURCE" "$stage/data"
+  copy_tree "$BACKUPS" "$stage/varukoopiad"
+  copied=1
+  printf '%s\n' "$PKG" > "$stage/.rpe-owner"
+  [ ! -e "$ROOT" ] && mv -T "$stage" "$ROOT" || fail 'Sihtkaust loodi vahepeal. Kontrolli sihtkausta.'
+  trap - EXIT
+fi
+[ -d "$ROOT" ] && [ ! -L "$ROOT" ] && [ ! -L "$ROOT/.rpe-owner" ] &&
+  [ "$(cat "$ROOT/.rpe-owner" 2>/dev/null)" = "$PKG" ] ||
+  fail 'Valitud jagatud kaustas on juba teine rpe-haldus kaust. Kasuta eraldi jagatud kausta.'
+for dir in "$ROOT" "$ROOT/data" "$ROOT/varukoopiad"; do
+  [ -d "$dir" ] && [ ! -L "$dir" ] && [ "$(stat -c %u "$dir")" = "$(id -u)" ] && [ -w "$dir" ] ||
+    fail 'RPE andmekaust peab kuuluma paketi sisekasutajale ja olema kirjutatav.'
+done
+if [ "$SOURCE" != "$ROOT/data" ] && [ -z "$copied" ]; then
+  same_or_empty() { [ ! -d "$1" ] || [ -z "$(ls -A "$1")" ] || diff -qr "$1" "$2" >/dev/null; }
+  same_or_empty "$SOURCE" "$ROOT/data" && same_or_empty "$BACKUPS" "$ROOT/varukoopiad" ||
+    fail 'Selles sihtkaustas on juba teised RPE andmed. Vali tühi jagatud kaust või jäta uuendamisel kaust muutmata.'
+fi
+chmod 700 "$ROOT" "$ROOT/data" "$ROOT/varukoopiad"
+
+# Only the two RPE directories are mounted.
+mkdir -p "$DEST/container"
+cat > "$DEST/container/compose.yaml.tmp" <<COMPOSE
+services:
+  rpe:
+    image: "$IMAGE"
+    pull_policy: never
+    container_name: rpe-haldus-app
+    user: "$uid:$gid"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      PORT: "$PORT"
+      DATA_DIR: /data
+      RPE_IP: "$IP"
+      RPE_SHARE: "$SHARE"
+      RPE_SQLITE: "1"
+      RPE_PAKETT: "1"
+      RPE_BACKUP_DIR: /varukoopiad
+    volumes:
+      - type: bind
+        source: "$SHARE_REAL/rpe-haldus/data"
+        target: /data
+      - type: bind
+        source: "$SHARE_REAL/rpe-haldus/varukoopiad"
+        target: /varukoopiad
+    networks:
+      rpe_lan:
+        ipv4_address: "$IP"
+networks:
+  rpe_lan:
+COMPOSE
+if [ -n "$NETWORK" ]; then
+  cat >> "$DEST/container/compose.yaml.tmp" <<COMPOSE
+    external: true
+    name: "$NETWORK"
+COMPOSE
+else
+  cat >> "$DEST/container/compose.yaml.tmp" <<COMPOSE
+    driver: macvlan
+    driver_opts:
+      parent: "$PARENT"
+    ipam:
+      config:
+        - subnet: "$SUBNET"
+          gateway: "$GATEWAY"
+COMPOSE
+fi
+chmod 644 "$DEST/container/compose.yaml.tmp"
+mv -f "$DEST/container/compose.yaml.tmp" "$DEST/container/compose.yaml"
+
+if [ -n "${wizard_admin_email:-}" ] && [ -n "${wizard_admin_pass:-}" ]; then
+  jesc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n\r'; }
+  printf '{"nimi":"%s","email":"%s","password":"%s"}\n' "$(jesc "${wizard_admin_name:-}")" "$(jesc "$wizard_admin_email")" "$(jesc "$wizard_admin_pass")" > "$ROOT/data/admin-seadistus.json"
+fi
+
+printf 'share=%s\nip=%s\nsubnet=%s\ngateway=%s\nparent=%s\nport=%s\nnetwork=%s\n' \
+  "$SHARE" "$IP" "$SUBNET" "$GATEWAY" "$PARENT" "$PORT" "$NETWORK" > "$DEST/container/install.conf"
+
+if [ -f "$DEST/ui/config" ]; then
+  sed -i "s|\"url\": \"/|\"url\": \"http://$IP:$PORT/|g; s|\"port\": \"8573\"|\"port\": \"$PORT\"|g" "$DEST/ui/config"
+  chmod 644 "$DEST/ui/config"
+fi

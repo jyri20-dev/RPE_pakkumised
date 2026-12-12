@@ -2,6 +2,24 @@
 
 RPE Liikluskorraldus OÜ hinnapakkumiste koostaja. Rakendus töötab Synology NAS-is ja seda kasutatakse brauseris.
 
+Pakkumised, Kaart, Töötajad, Märgiloend, Portaal ja Seaded avanevad ühisest päisest. Valitud jaotise vahekaardid kuvatakse päise teisel real. Kujundus kasutab seadme heledat või tumedat režiimi.
+
+## Proovikäivitus Windowsis
+
+1. Paigalda Visual Studio 2022 versioon 17.8 või uuem koos töökoormusega **.NET desktop development**, .NET 8 SDK ja Node.js 22 LTS. Pärast Node.js-i paigaldamist taaskäivita Visual Studio.
+2. Paki kogu lähtekoodi ZIP lahti kirjutatavasse kausta ja ava **RPEHaldus.sln**. Vali **RPEHaldus** ning vajuta rohelist **Start**-nuppu või F5.
+3. Visual Basicu käivitaja avab brauseris aadressi http://127.0.0.1:18573/. Loo esimesel korral kohalik administraator. Andmed jäävad projekti kausta `.rpe-local`. Prooviversioon kasutab eraldi andmeid ja ajastatud taustatööd on välja lülitatud. Kaardipõhjad ja teede laadimine vajavad internetti.
+4. Muuda veebivaateid kaustas `public` ja värskenda lehte Ctrl+F5 abil. Serveri muudatuste järel käivita projekt uuesti. Peatamiseks kasuta Visual Studios Shift+F5. Kui brauser ei avane, vaata käivitaja aknas veateadet ja kontrolli pordi 18573 saadavust.
+
+## Hooldustöö planeerimine
+
+1. Ava **Kaart**, lisa piirkond ja ava kaardi seadetest **Töö planeerimine**. Lisa töötajad, tehnika ja autod. Auto juures märgi selle töötajad ja vali ikoon. E-postita kasutajale määra kasutajanimi ja parool.
+2. Vali tööplaanis piirkond ja hooaeg. Lisa või vali tööliik. Lohista tehnika ja autod tööplaani. Valitud tööliigi juures loodud brigaad lisatakse sellesse plaani. Muul juhul lisa brigaad tööplaani käsitsi.
+3. Kaardil vali hooaeg ja tööliik. **Tööalade haldamine** näitab valitud plaani tehnikat ja brigaade. Tehnika avamisel näed autosid koos töötajatega. Piiri joonistamisel märgi vähemalt kolm punkti. Piir salvestub aktiivse piirkonna juurde ja määrab selle kaardivaate ulatuse.
+4. Mitme autoga brigaadi määramine loob iga auto kohta eraldi ülesande. Brigaadi liikmele, kes ei ole ühegi nende autoga seotud, tekib isiklik ülesanne. Koosseis fikseeritakse määramise ajal. Muudatusi saad teha töölõigu aknas.
+5. GPS-i, pauside ja sõiduaja reeglid leiad **Töötajad → Hooldustööde reeglid**. Üldühenduse leiad kaardi seadete jaotisest **Haldus → GPS (Navirec)**. Konkreetse auto juures vali **Muuda → Navireci ühendus**, kontrolli ühendust, vali sõiduk ja salvesta seos. Auto oma token kasutab eraldi voogu. Üldühenduse kasutamiseks lülita selle jälgimine sisse.
+6. **Seaded → Varukoopiad ja uuendused** lubab muuta veebirakenduse logo ning salvestada DSM-i paigaldussoovi. IP, port ja jagatud kaust kinnitatakse järgmises DSM-i uuendusviisardis. Kontrolli neid enne jätkamist. Varukoopiate lisasihtkoht peab toetama HTTPS PUT-i. Varukoopias on ka kontode ja ühenduste andmed. Kaitse sihtkausta ning määra seal eraldi säilitustähtaeg.
+
 ## Kiire pakkumine
 
 1. Ava **Pakkumised → Uus päringust → Võta Outlookist** ja vali kiri. Rakendus analüüsib kohe kirja ja manuseid. Kirja saab ka kleepida või lisada .eml-failina. Lingitud dokumendid laaditakse taustal ning valmis failidega saad analüüsi korrata.
@@ -32,11 +50,11 @@ Turvalisus: kliendi sessioon (`rpe_cid`) on sisemisest eraldi, klient näeb ainu
 
 ## Tööjaotus (kaart)
 
-Menüü **Tööjaotus**: kaardil (Maa-ameti ortofoto, Maa-ameti kaart või OSM) valid piirkonna (linn, vald, maakond – otsing nime järgi või kaardi praegune kaader), tööliigi (talv: lume lükkamine, kõnniteed, libeduse tõrje; suvi: niitmine jne – oma tööliike saab lisada) ja **klõpsad tänaval**: kogu tänav (kõik sama nimega teelõigud) valitakse, sellele määrad auto ja laiuse ning tänav värvub auto värvi. Shift+klõps lisab või eemaldab üksiku teelõigu (nt kõnniteed, mis OSM-is pole nimega), nupp **Joonista** laseb lõigu ise kaardile joonistada. **Autod**: nimi (Džiip, Hako, Avant…), mark, number, masina liik, värv ja juhi kontod. Värvi saab vaadata auto või tehtud/ootel järgi. Tänavageomeetria küsib server OpenStreetMapist (Overpass) korra piirkonna kohta ja hoiab vahemälus (`too/` andmekaustas); NAS vajab selleks internetti. Oma kaardiplaatide aadress: `RPE_TILE_URL`.
+Menüüst **Kaart** avad tööjaotuse kaardi (Maa-ameti ortofoto, Maa-ameti kaart või OSM). Vali piirkond (linn, vald, maakond – otsing nime järgi või kaardi praegune kaader) ja tööliik (talv: lume lükkamine, kõnniteed, libeduse tõrje; suvi: niitmine jne – oma tööliike saab lisada). **Klõpsa tänaval**: kogu tänav (kõik sama nimega teelõigud) valitakse, sellele määrad auto ja laiuse ning tänav värvub auto värvi. Shift+klõps lisab või eemaldab üksiku teelõigu (nt kõnniteed, mis OSM-is pole nimega), nupp **Joonista** laseb lõigu ise kaardile joonistada. **Autod**: nimi (Džiip, Hako, Avant…), mark, number, masina liik, värv ja juhi kontod. Värvi saab vaadata auto või tehtud/ootel järgi. Tänavageomeetria küsib server OpenStreetMapist (Overpass) korra piirkonna kohta ja hoiab vahemälus (`too/` andmekaustas); NAS vajab selleks internetti. Oma kaardiplaatide aadress: `RPE_TILE_URL`.
 
-Piirkonnad on kaardi kohal ühe klõpsuga valitavad nuppudena; **+** avab piirkondade haldamise (oma piirkonna lisamine nime järgi või kaadrist, ümbernimetamine, kaadri uuendamine, kustutamine; kiirvalikus on Keila ja Viimsi vald). **Impordi nimekiri…** loeb objektide nimekirja (`nr; tänav; masin; laius; märkus`, Keila PDF-i 58 objekti on sisseehitatud): masin „Džiip“ → roheline, „Hako / Avant“ → punane, küsimärk, kaks masinat või labidas → segatöö (kollane); objektid on ⚠ märgiga, kuni need kaardil tänavaga siduda. Piirkonnal on oma töökirjeldus.
+Piirkonna nupud on kaardi vasakul tööriistapaneelil; **+** avab piirkondade haldamise (oma piirkonna lisamine nime järgi või kaadrist, ümbernimetamine, kaadri uuendamine, kustutamine; kiirvalikus on Keila ja Viimsi vald). **Impordi nimekiri…** loeb objektide nimekirja (`nr; tänav; masin; laius; märkus`, Keila PDF-i 58 objekti on sisseehitatud): masin „Džiip“ → roheline, „Hako / Avant“ → punane, küsimärk, kaks masinat või labidas → segatöö (kollane); objektid on ⚠ märgiga, kuni need kaardil tänavaga siduda. Piirkonnal on oma töökirjeldus.
 
-Õigused (Seaded → Kasutajad): **Tööjaotus: planeerija** muudab kõike, **vaataja** näeb kogu kaarti ja ajalugu, **juht** näeb ainult talle seotud auto lõike (telefonis) ja märgib need linnukesega tehtuks. Iga muudatus läheb ajalukku (kes, mida, millal). **PDF väljavõte**: legend, värviline skeem ja nimekiri (nr, lõik, töö, auto, laius, staatus).
+Õigused (Seaded → Kasutajad): **Kaart: planeerija** muudab tööjaotust, **Kaart: vaataja** näeb kogu töökaarti ja ajalugu, **Kaart: juht** avab oma töölõigud ning **Kaart: linn / tellija** avab ainult kontole lubatud piirkonnad. Iga muudatus läheb ajalukku (kes, mida, millal). **PDF väljavõte** sisaldab legendi, värvilist skeemi ja lõikude nimekirja.
 
 ## Mida see teeb
 
@@ -143,21 +161,53 @@ sh build-spk.sh         # dist/RPEPakkumised-<versioon>.spk
 
 Rakendusel pole väliseid sõltuvusi, vaja on ainult Node.js 18 või uuemat.
 
-### Kaart (v0.33)
-Menüü „Kaart“: üks taustakaart (Maa-amet, tõrke korral CARTO), kaardikihtide riba (sõiduteed, kõnniteed, ülekäigurajad), ilmakaart (Open-Meteo). „Vali tänav“: pintsel (✨ automaatselt nimekirjast või tehnika värv) – klõps tänaval värvib kogu tänava koos kõnniteedega ja seob selle nimekirja objektiga nime järgi; tehnika värvil klõpsates avaneb selle objektide täisandmete tabel; värvitud tänavale klõpsates avaneb andmete aken.
+### Kaart ja tööriistad
 
-**Avalik kaart:** `/kaart` (ehk `/kaart.html`) näitab piirkonna tänavaid ja värve ilma sisselogimiseta, ainult lugemiseks. Avalikus andmes ei ole autosid, töötajaid ega märkusi (`GET /api/kaart/avalik`).
+**Kaart** avaneb põhimenüüst. Vasakult saab valida piirkonna ja tööjaotuse tegevused. Telefonil avab paneeli **Näita tööriistu**. Legend näitab aktiivseid kihte.
 
-### Kaardikihid (v0.34)
-Kaardi ülal rippmenüü **Kaardikihid** (linnukestega): sõiduteed, kõnniteed ja kergliiklusteed, parklad (eraldi linna ja era parklad), platsid, bussipeatused, ülekäigurajad. Andmed OpenStreetMapist (Overpass), salvestatakse piirkonna kaupa vahemällu (`kihid-<piirkond>.json`). Legend: ilmakaardi all „Abi · legend“ või rippmenüü nupp „Legend“. Vasakul all väike „⤓ logi“ laeb alla tegevuste ja vigade faili.
+Otsi linna väljal **Piirkonnad**, vali vaste ja vajuta **Vali piirkonnaks**. Salvestatud piirkondi saab avada samast paneelist. Kui piirkondi on üle nelja, kuvatakse need rippvalikus. Käsuribal on taustakaart, kihid ning import ja eksport. Edenemise ja kihtide laadimise teated on kaardi all.
 
-### Päis ja külgpaneelid (v0.35)
-Laial ekraanil on põhimenüü päises, valitud osa alammenüü vasakul. Kaardi enda külgpaneeli saab noolega (❮ / ❯) peita. Kaardi taustakaart ja API võtmed: „⚙ Kaart“ (Maa-amet, CARTO, OSM, MapTiler, Thunderforest, Mapbox või oma URL). Kihtide andmete laadimisel tõrke korral näidatakse viga ja tulemust ei salvestata vahemällu; nupp „Värskenda“ laeb OSM-ist uuesti.
+OpenStreetMapist tulevad sõiduteed, kõnni- ja kergliiklusteed, parklad, platsid, peatused, ülekäigurajad, foorid ning asutused. Katastripiirid tulevad Maa- ja Ruumiameti WMS-ist. Parkla ligipääsu tüüp põhineb OpenStreetMapi andmetel. Täpsed kasutusõigused kontrolli kohapeal.
 
-### Taustakaardid ja lisakihid (v0.36)
-- Kaardi ülaribal on taustakaardi valik (salvestub brauserisse). „⚙ Kaart“ määrab vaikimisi tausta ja hoiab **API võtmeid teenuste kaupa** (MapTiler, Stadia, HERE, Thunderforest, Mapbox; võti kehtib kõigile sama teenuse kaartidele). Võtmeta: Maa-amet, CARTO Voyager/hele, Esri satelliit.
-- Uued kihid: foorid, koolid/lasteaiad/haiglad/päästeamet (OpenStreetMap) ja katastripiirid (Maa-amet).
-- Kihtide vea korral punane teade kaardil, nupp „Diagnostika“ (kontrollib Overpassi, Nominatimi, Maa-ameti ja ilmateenuse ligipääsu serverist) ning Overpassi päring kõigile serveritele korraga (v0.36.1).
-- Kihtide laadimine kiiremaks (v0.36.3): piirkond jagatakse ruutudeks, tee- ja kihiandmed laetakse paralleelselt ning piirkonna salvestamisel eellaetakse taustal; Overpassi XML-vead näidatakse loetavalt.
-- Teed joonistatakse paksult (paksus kasvab suumiga, poolläbipaistev) ja tänavanimed jooksevad mööda teed valge äärisega (v0.36.4).
-- Ülekäigurajad sebrana (valge-must triibuline riba risti teega, suumiga päris mõõtu) ja legend näitab ainult sisselülitatud kihte (v0.36.5).
+**Värskenda kihte** küsib andmed uuesti. Kihtide laadimiseks vajab NAS internetiühendust. Tõrke korral kasutatakse sama piirkonna varem laaditud andmeid, kui need on olemas. **Diagnostika** kontrollib ühendust kaarditeenustega. Taustakaardi valik jääb brauserisse meelde. **Kaardi seaded** võimaldab valida vaikimisi tausta ja sisestada teenusepõhiseid API võtmeid.
+
+Suurel tööpiirkonnal, näiteks Viimsi vallas, avaneb esmalt kogu piirkonna taustakaart. Teid ja objekte laaditakse nähtava ala kaupa. Kui kuvatakse suumimise teade, suurenda kaarti soovitud töökoha ümbruses. Kohanimeotsing kasutab Eesti aadressiotsingut ja OpenStreetMapi Nominatimi.
+
+Planeerija saab käsuga **Vali tänav** siduda tänava tööga või käsuga **Joonista** määrata lõigu ise. Klõps värvitud lõigul avab andmed. Tehnika valik näitab selle masinaga seotud töid.
+
+### Talihoolduse töökatvus ja ilm
+
+- **Kaart → Kaardi seaded → Haldus → GPS (Navirec).** Sisesta oma Navireci API token ja vajuta **Salvesta ja testi ühendust**. RPE Haldus kontrollib uut tokenit enne salvestamist. Seo masinad tööplaani autode muutmisvaates ja lülita vajalikud masinad jälgimisele. Saha jälgimiseks vali masina tegelik andur, märgi liigiks **Sahk**, määra tingimus, mis tähendab **sahk all**, ja salvesta andur. **GPS diagnostika** näitab ühenduse olekut, viimast asukohta, süüdet ja töösignaali.
+- **Kaart → Tööde ülevaade.** Vali kuupäevad, masinad ja GPS-koridori laius. **Töökatvus** ühendab sama objektiga seotud masinate jäljed. **Saha ja töösignaali ajad** näitab mõõdetud olekuid ja nende kestust. Pikemad andmekatkestused on tähistatud teadmata olekuna. Piirkonna filter piirab masinate kuvatavaid ajaloojälgi ja olekuaegu tööpiirkonna kaadriga. **Näita kaardil** avab ajalookihi, **CSV** laadib alla filtreeritud objektid või kuvatud olekuvahemikud.
+- **Kaart → Kaardi seaded → Tööliigid.** Vali tööliigi **Hooldusrühm** tegeliku hooldusplaani järgi. Seisunditaseme kihid kasutavad neid tööliike. Hooldusrühma järgi saab tööde ülevaadet filtreerida.
+- **Kaart → Ilm ja teeolud.** Kaardil on kohe näha õhutemperatuur, tuul, sadu ja lumi. TarkTee värske lume- või libedushoiatus ilmub ilmapaneelis koos mõõtejaama nimega ja vastava kaamera pildi all. Lisa piirkonna kaamerad valikus **Kaamerate seaded → Impordi teekaamerad**. Nupp **Ilm ja teeolud** avab 48 tunni prognoosi, päevavaate, kuni 93-päevase ajaloo väljavõtte ja **Teeilmajaamad** koos mõõteaegadega.
+
+**Auto asukoha jagamine ilma tööseansita.** Ava **Kaart → Kaardi seaded → Autod**, märgi auto juht ja vali väljal **GPS-allikas kaardil** tema telefon. Ilma määratud töölõikudeta juht saab HTTPS-aadressil vajutada **Jaga GPS-i**, valida auto ja lubada asukoha. Planeerija ja töökaardi vaataja näevad autot kihis **Autod reaalajas (GPS)**. Viimane asukoht aegub minutiga, kui telefon lõpetab asukoha saatmise.
+
+### Tellija kaart ja töökäik
+
+- **Tellija konto.** Ava **Seaded → Kasutajad**, vali **Kaart: linn / tellija** ja märgi **Tellija lubatud piirkonnad**. Tellija saab kaardil lõigu valida, saata probleemi, märkuse või soovituse ning jälgida enda teate olekut. **Teehoiatused** näitavad teateid planeerijale ja vastava lõigu töötajale. Planeerija märgib teate töösse või lahendatuks.
+- **Töötaja määramine.** Anna kontole õigus **Kaart: juht**. Vali lõigu muutmisel või mitme lõigu korraga muutmisel **Töötaja**. Isiklik määrang lubab tööd ka ilma autota. Valik **Auto järgi** kasutab autole määratud töötajaid.
+- **Töö telefonis.** Ava kaart HTTPS-aadressilt, vali punane töölõik ja vajuta **Alusta tööd**. Asukohaõigusega telefon saadab GPS-punkte aktiivse töö ajal. Viie minuti jooksul ühes kohas seismisel vali **Labidatöö**, **Puhkepaus** või **Muu**. Lõpus vajuta **Lõpeta töö** ja vali, kas lõik sai valmis. Hoia kaart GPS-i edastamiseks esiplaanil.
+- **Planeerija Töökäik.** Kaardi all avab **Töökäik** aktiivsed ja lõpetatud tööseansid, ajad, seisaku põhjused ning kaardijäljed. Lõpetatud tööseansse koos jälgedega säilitatakse kuni 30 päeva, maksimaalselt 500 seanssi.
+- **Android.** Test-APK ja ehitusjuhend kasutavad sama HTTPS-aadressi ja RPE Halduse kontot. Rakenduse lähtekood on kaustas [android](android/README.md).
+
+**Avalik kaart:** `/kaart` näitab ilma sisselogimiseta ainult piirkondi, mille planeerija on **Kaardi seaded → Piirkonnad → Avalik kaart** all eraldi avaldanud. Avalikus vaates on lõigu asukoht ja töö olek.
+
+### Synology konteiner eraldi IP-aadressiga
+
+Kasuta oma NAS-i protsessorile vastavat `RPEHaldus-Container-…spk` paketti. `amd64` sobib 64-bitisele Intelile või AMD-le, `arm64` 64-bitisele ARM-ile. Vaja on DSM 7.2.1 või uuemat ning Container Managerit (vähemalt 20.10.23-1432). SPK sisaldab nii rakenduse kui ka Node.js 22 konteineripilti. DS214+ saab kasutada varukoopiate sihtseadmena.
+
+1. Tee praeguses rakenduses **Seaded → Varukoopiad ja uuendused → Laadi varukoopia alla**.
+2. Loo DSM-is eraldi jagatud kaust, näiteks `/volume1/RPE`. Anna ainult sellele kaustale süsteemi sisekasutaja **RPEPakkumised** lugemis- ja kirjutamisõigus. Samal NAS-il uuendamisel kasuta **Manual Install** olemasoleva paketi peal. Värskel paigaldusel peab valitud kaust olema paketikontole kirjutatav.
+   Kui DSM ei saa valitud kausta avada, kontrolli `Shared Folder → Edit → Permissions` all, et rippmenüüs **System internal user** on kontol **RPEPakkumised** õigus **Read/Write** just valitud kaustale. Kui kasutasid juba vana paigalduspaketti ja DSM kuvab **Repair**, kasuta uuema SPK failiga uuesti **Manual Install**.
+3. Vali viisardis NAS-i jagatud kaust nime ja köite järgi. Kui kaust pole loendis, sisesta täielik tee nagu `/volume2/RpeHaldus`. Sisesta vaba IPv4 väljaspool DHCP-vahemikku, alamvõrk CIDR-kujul ja võrgulüüs. Tühja võrguliidese välja puhul proovib paigaldaja selle lüüsi marsruudi järgi leida. Näidis `192.168.10.110`, `192.168.10.0/24`, `192.168.10.1`, `eth0`, `/volume1/RPE`. Asenda näidisväärtused enda võrgu omadega. Vaikimisi port on 8573.
+   Kui Container Manageris on juba sama kohtvõrgu alamvõrguga macvlan- või ipvlan-võrk, sisesta selle nimi **Olemasolev Docker-võrk** väljale. Siis kasutab RPE seda võrku ja määrab seal oma IPv4-aadressi. Docker peab lubama valitud aadressi selles võrgus. Olemasolevat võrku DSM paketi seiskamisel või eemaldamisel ei kustutata.
+4. Rakendus kopeerib eelmise paigalduse andmed alamkausta `rpe-haldus/data` ning varasemad paketis hoitud ZIP-id alamkausta `rpe-haldus/varukoopiad`. Mõlemad koopiad kontrollitakse enne kasutuselevõttu. Kui sihtkaust sisaldab juba teisi andmeid, paigaldus peatub. Algne andmekaust jääb alles. Kui eelmise konteineri andmekaust pole loetav, peatub paigaldus. Konteiner töötab DSM-i paketikonto UID all ning näeb ainult oma andmete ja varukoopiate katalooge.
+5. Ava `http://<konteineri-IP>:8573/` teisest kohalikus võrgus olevast seadmest. Macvlan annab konteinerile oma IP ning samal NAS-il töötav pöördproksi ei pruugi selle aadressini pääseda. Võrgu seadistus eeldab, et NAS-i liides ja kohtvõrk lubavad konteineri MAC-aadressi.
+
+Konteiner salvestab kasutajakontod ja töökaardi põhiandmed SQLite'i. Olemasolevad JSON-andmed imporditakse nende esimesel lugemisel. Pakkumised ja dokumendid säilivad rakenduse andmekaustas. Varukoopiad valmivad kausta `rpe-haldus/varukoopiad` ning sisaldavad ka SQL-is olevaid andmeid. Kasutajakontosid saab salvestada ka eraldi ZIP-failina. Allalaetavatele varukoopiatele kehtivad rakenduse administraatori õigused. Paketi uuesti paigaldamisel vali sama jagatud kaust, et säilinud andmed uuesti kasutusele võtta.
+
+Kaameragalerii avamiseks vajuta kaardil **Kaamerad**. Kaamerapildid uuenevad galeriis iga minuti järel. Pildianalüüsiks seadista tehisaru võti ja lülita pildianalüüs sisse **Kaart → Seaded → Teavitused**. Analüüs kasutab perioodilisi kaadreid ja seda saab ka käsitsi käivitada. TarkTee mõõtmised kuvatakse eraldi. Pildihinnang ei kinnita mõõdetud libedust.
+
+Konteineri SPK ehitamiseks loo oma arhitektuuri pilt sildiga `rpe-haldus:<versioon>-<amd64|arm64>`, paki see käsuga `docker image save … | gzip > rpe-image.tar.gz` ja anna käsule `npm run spk:container -- <amd64|arm64> rpe-image.tar.gz`.

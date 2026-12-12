@@ -1131,33 +1131,6 @@ body.auth #app{display:flow-root;padding:0 16px}
   body:has(.offer-editor) #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
 
-/* Laial ekraanil: põhimenüü on päises, valitud osa alammenüü on vasakul küljel. Kitsal ekraanil jääb kõik päisesse. */
-@media screen and (min-width:1160px){
-  body:not(.auth){--gx:clamp(24px,3vw,44px);--subw:220px}
-  body:not(.auth):has(#sub:not([hidden])){padding-inline-start:var(--subw)}
-  .top{
-    position:sticky;top:0;inset:0 0 auto 0;width:auto;
-    display:flex;flex-flow:row wrap;align-items:center;gap:0 14px;
-    overflow:visible;padding:4px 18px;
-    background:#182332;color:#e8eef6;border:0;border-bottom:1px solid #293648;
-  }
-  body:not(.auth):has(#sub:not([hidden])) .top{margin-inline-start:calc(-1 * var(--subw))}
-  .top .brand{min-height:0;margin:0 10px 0 0}
-  .top .brand img{height:26px}
-  #nav,.top .me{display:flex;gap:2px}
-  #nav a,.top .me a,.top .me .link{min-height:36px;border-radius:6px;display:flex;align-items:center;padding:4px 12px;color:#c5d0df;font-size:14px}
-  #nav a:hover,.top .me a:hover,.top .me .link:hover{background:#263449;color:#fff}
-  #nav a.on,.top .me a.on{background:#2b384a;color:#fff;box-shadow:inset 0 -3px #faa21c}
-  .top .me{margin:0 0 0 auto;padding:0;border:0}
-  .top #nav_me{padding:4px 10px;gap:8px}
-  .top #nav_me .role{display:none}
-  .top #nav_me .av{color:#ffd58b;background:#4b3721;flex:none}
-  .sub{position:fixed;left:0;top:var(--toph,48px);bottom:0;width:var(--subw);overflow:auto;z-index:15;background:var(--card);border-right:1px solid var(--line);border-bottom:0;padding:16px 10px}
-  .subin{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:0;overflow:visible;max-width:none;margin:0}
-  .subin a{border:0;border-left:3px solid transparent;border-radius:6px;padding:9px 12px;white-space:normal;font-size:14px}
-  .subin a:hover{background:var(--soft)}
-  .subin a.on{background:var(--soft);border-left-color:var(--or);color:var(--head)}
-}
 @media print{body{padding:0!important}}
 
 .offer-list-head{
@@ -1263,20 +1236,6 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 /* Saatmise nupud ühes reas, „Märgi saadetuks“ paremale */
 #ed_send .row{align-items:center}
 #ed_send .sendmark{margin-left:auto}
-/* Tahvel ja telefon: sama tume päis nagu laia ekraani külgmenüü */
-@media screen and (max-width:1159px){
-  .top{background:#182332;color:#e8eef6;border-top:3px solid #faa21c;border-bottom:1px solid #293648;box-shadow:none}
-  .top .me a,.top .me .link{color:#c5d0df}
-  .top .me a:hover,.top .me .link:hover{color:#fff}
-  .top #nav_me .av{color:#ffd58b;background:#4b3721}
-  #nav{background:#223045;border-color:#2e3d52}
-  #nav a{color:#c5d0df}
-  #nav a:hover{color:#fff;background:#2b384a}
-  #nav a.on{background:#2f3e53;color:#fff;box-shadow:inset 0 -3px #faa21c}
-  .sub{scrollbar-width:none}
-  .subin{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
-  .subin a{white-space:nowrap;flex:none}
-}
 .edtabs button{width:100%}
 
 #ed_send .delivery-actions{gap:10px;margin:14px 0}
@@ -1346,3 +1305,15 @@ h1[tabindex="-1"]:focus,h1:focus:not(:focus-visible),#app:focus{outline:none}
 .hgw { color: #a35200; }
 .hgres h4 { margin: 12px 0 2px; font-size: .95rem; }
 @media (max-width: 700px) { .hgkv th { width: 110px; } .hgob td.hgs { display: none; } }
+
+/* „Aita mõista“ lüliti: väljas → selgitavad tekstid peidus */
+body.aita-off .aita,body.aita-off .hint:not(.keep),body.aita-off .stg-note:not(.keep),body.aita-off .stg-kk-lead,body.aita-off .stg-kk-sh p{display:none!important}
+.aita-sw{display:flex;gap:12px;align-items:center;margin:0 0 14px;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);max-width:560px}
+.aita-sw input{position:absolute;opacity:0;pointer-events:none}
+.aita-sw small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.aita-sw .sw{flex:none}
+.aita-sw input:checked+.sw{background:var(--or,#f59e0b)}
+.aita-sw input:focus-visible+.sw{outline:3px solid rgb(250 162 28/.6);outline-offset:2px}
+.aita-mn{display:flex;gap:8px;align-items:center;padding:6px 12px;cursor:pointer;font-size:14px}
+.aita-mn input{width:auto;margin:0}
+.aita-sw input:checked+.sw::after{transform:translateX(16px)}

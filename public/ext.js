@@ -103,11 +103,23 @@
       : v && v.ok === false ? status('half', 'Viimane varukoopia ebaõnnestus', E(v.viga) + (v.vigaAeg ? ' · ' + E(fmtDT(v.vigaAeg)) : ''))
         : status(true, `Varukoopia tehakse igal ööl kell ${E(s.bk_kell)}`, v && v.t ? `Viimane: ${E(fmtDT(v.t))}, ${E(mb(v.suurus))} (${E(v.fail)})` : 'Varukoopiat pole veel tehtud.');
     const ust = u && u.uusim ? (u.uuem || (u.uusim && cmp(u.uusim, d.versioon) > 0) ? `<p class="note" style="margin:10px 0 0"><b>Uus versioon ${E(u.uusim)} saadaval</b> – lae SPK GitHubist ja paigalda Package Centeris (Manual Install). ${u.fail ? `<a href="${E(u.fail.url)}" target="_blank" rel="noopener">Lae ${E(u.fail.nimi)} ↗</a>` : `<a href="${E(u.url)}" target="_blank" rel="noopener">Ava GitHub ↗</a>`}</p>` : `<p class="hint" style="margin:10px 0 0">Kasutusel on uusim versioon (${E(u.uusim)}), kontrollitud ${E(fmtDT(u.t))}.</p>`) : '';
-    return `<div class="card" id="bk_auto"><h2>Automaatne varukoopia</h2>${bst}
+    return `<div class="card"><h2>RPE logo ja paigaldus</h2>
+      <label>Rakenduse logo (PNG, kuni 500 kB)<input type="file" id="sysLogo" accept="image/png"></label><button id="sysReset">Taasta algne logo</button>
+      <form id="sysSetup"><p class="hint">IP, port ja andmekaust rakenduvad pärast kinnitamist DSM-i järgmises paketi uuendusviisardis. Praegune ühendus jääb alles.</p>
+      <div class="g"><label>Konteineri IPv4<input required name="ip"></label><label>Port<input type="number" min="1024" max="65535" required name="port"></label>
+      <label>Jagatud kaust<input name="share" required placeholder="/volume2/RpeHaldus"></label></div>
+      <button>Salvesta DSM-i jaoks</button></form></div>
+      <div class="card" id="bk_auto"><h2>Automaatne varukoopia</h2>${bst}
       <form id="bk_af"><label class="ck"><input type="checkbox" name="bk_on"${s.bk_on ? ' checked' : ''}>Tee igal ööl varukoopia</label>
       <div class="g" style="margin-top:12px"><label>Kaust<input name="bk_kaust" value="${E(s.bk_kaust)}" placeholder="${E(s.bk_vaikimisi)}"></label>
         <label>Hoia alles viimased<input name="bk_hoia" type="text" inputmode="numeric" value="${E(s.bk_hoia)}"></label>
         <label>Kellaaeg (Eesti aeg)<input name="bk_kell" value="${E(s.bk_kell)}" inputmode="numeric" placeholder="02:30"></label></div>
+      <details${s.bk_url?' open':''}><summary>Lisakoopia HTTPS-serverisse</summary>
+      <p>Server peab toetama PUT-päringut. Koopia sisaldab isikuandmeid ja ühenduste võtmeid. Kasuta ainult oma kaitstud serverit. Tühi aadress lülitab saatmise välja.</p>
+      <label>Sihtkaust<input type="url" name="bk_url" placeholder="https://server.ee/varundus/" value="${E(s.bk_url||'')}"></label>
+      <label>Port<input type="number" name="bk_port" required min="1" max="65535" value="${E(s.bk_port||443)}"></label>
+      <label>Bearer-token ${s.has_bk_token?'(salvestatud)':''}<input name="bk_token" type="password" autocomplete="off"></label>
+      <label><input type="checkbox" name="bk_remove">Eemalda salvestatud token</label></details>
       <p class="hint fh">Tühi = <code>${E(s.bk_vaikimisi)}</code> (NB! paketi eemaldamisel kustutab DSM ka selle). Kindlam on NAS-i ühiskaust, nt <code>/volume1/backup/rpe</code>.</p>
       <p class="note" style="margin:10px 0">Ühiskausta kasutamiseks anna paketile kirjutusõigus: DSM → <b>Juhtpaneel → Jagatud kaust</b> → vali kaust → <b>Muuda → Õigused</b> → rippmenüüst <b>Süsteemi sisekasutaja</b> → <b>RPEPakkumised</b> → <b>Loe/Kirjuta</b> → Salvesta. Seejärel saab sama kausta varundada ka <b>Hyper Backupiga</b> (nt teise kettale või pilve).</p>
       <div class="row"><button class="pri">Salvesta</button><button type="button" id="bk_now">Tee varukoopia kohe</button><span class="saved" id="bk_ast" role="status" aria-live="polite"></span></div></form>
@@ -127,9 +139,23 @@
   const cmp = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1; return 0; };
   function systemInit(ctx, reload) {
     const $ = ctx.$;
+    const setup=$('sysSetup');
+    ctx.api('paigaldus').then(data=>{for(const key of ['ip','port','share']) setup.elements[key].value=data[key] || '';});
+    setup.onsubmit=async e=>{
+      e.preventDefault();
+      const body=Object.fromEntries(new FormData(setup)); body.port=Number(body.port);
+      await ctx.api('paigaldus',{method:'POST',body}); ctx.toast('Salvestatud järgmiseks DSM-i uuenduseks.');
+    };
+    const setLogo=async logo=>{await ctx.api('paigaldus',{method:'POST',body:{logo}});location.reload();};
+    $('sysReset').onclick=()=>setLogo('');
+    $('sysLogo').onchange=e=>{
+      const file=e.target.files[0]; if(!file)return;
+      if(file.size>500000 || file.type!=='image/png')return ctx.toast('Vali kuni 500 kB PNG.');
+      const reader=new FileReader();reader.onload=()=>setLogo(reader.result);reader.readAsDataURL(file);
+    };
     $('bk_af').onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target); $('bk_ast').textContent = 'Kontrollin kausta…';
-      try { await ctx.api('automaatika', { method: 'PUT', body: { bk_on: !!f.get('bk_on'), bk_kaust: f.get('bk_kaust').trim(), bk_hoia: f.get('bk_hoia').trim(), bk_kell: f.get('bk_kell').trim() } }); ctx.toast('Varukoopia seaded salvestatud.'); reload(); } catch (er) { $('bk_ast').textContent = ''; errMsg(ctx, er); }
+      try { await ctx.api('automaatika', { method: 'PUT', body: { bk_url:f.get('bk_url'),bk_token:f.get('bk_token'),bk_port:f.get('bk_port'),bk_remove:!!f.get('bk_remove'),bk_on: !!f.get('bk_on'), bk_kaust: f.get('bk_kaust').trim(), bk_hoia: f.get('bk_hoia').trim(), bk_kell: f.get('bk_kell').trim() } }); ctx.toast('Varukoopia seaded salvestatud.'); reload(); } catch (er) { $('bk_ast').textContent = ''; errMsg(ctx, er); }
     };
     $('bk_now').onclick = async () => {
       $('bk_ast').textContent = 'Teen varukoopiat…'; $('bk_now').disabled = true;

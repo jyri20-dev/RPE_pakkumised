@@ -1,0 +1,24 @@
+#!/bin/sh
+# DSM acquires docker-project before postinst, so prepare files inside the extracted
+# package. Package Center moves this directory into target after preinst succeeds.
+set -eu
+fail() {
+  printf '%s\n' "$*" >&2
+  if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then printf '%s\n' "$*" > "$SYNOPKG_TEMP_LOGFILE"; fi
+  exit 1
+}
+tmp="${SYNOPKG_PKGINST_TEMP_DIR:-}"
+if [ -n "$tmp" ]; then
+  for stage in "$tmp" "$tmp/package"; do
+    if [ -f "$stage/container/setup" ] && [ -f "$stage/container/image-name" ]; then
+      [ -w "$stage/container" ] || fail 'DSM ei luba kirjutada paigalduse ajutisse paketikausta. Compose’i seadistust ei loodud.'
+      exec sh "$stage/container/setup" "$stage"
+    fi
+  done
+fi
+# Some DSM builds invoke this script directly from the extracted SPK's scripts directory.
+stage="$(cd "$(dirname "$0")/../package" 2>/dev/null && pwd -P)" || fail 'DSM-i ajutisest paigalduskaustast puudub konteineri seadistus.'
+[ -f "$stage/container/setup" ] && [ -f "$stage/container/image-name" ] ||
+  fail 'DSM-i ajutisest paigalduskaustast puudub konteineri seadistus.'
+[ -w "$stage/container" ] || fail 'DSM ei luba kirjutada paigalduse ajutisse paketikausta. Compose’i seadistust ei loodud.'
+exec sh "$stage/container/setup" "$stage"

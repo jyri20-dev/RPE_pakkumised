@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!package.json
+!server.js
+!seed.js
+!lib/
+!lib/**
+!public/
+!public/**
+!templates/
+!templates/**
+
+.rpe-local
+.vs
+VisualStudio

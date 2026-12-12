@@ -6,27 +6,45 @@
 <title>RPE Haldus</title>
 <link rel="icon" href="icon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#182332" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#10151d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef3fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191e2b" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="desktop.css">
+<link rel="stylesheet" href="too-talv.css">
+<link rel="stylesheet" href="too-shift.css">
+<link rel="stylesheet" href="too-city.css">
+<link rel="stylesheet" href="too-mobile.css">
+<link rel="stylesheet" href="too-fleet.css">
+<link rel="stylesheet" href="too-people.css">
+<link rel="stylesheet" href="too-cameras.css">
 </head>
 <body class="auth">
 <a class="skip" href="#app">Jäta menüü vahele</a>
-<header class="top">
-  <a class="brand" href="#/" aria-label="RPE Haldus – avaleht"><img src="logo-hele.png" alt="RPE" width="106" height="34"></a>
+<header class="top app-header">
+  <a class="brand" href="#/" aria-label="RPE Haldus – avaleht"><span class="brand-mark"><img src="logo-hele.png" alt="" width="106" height="34"></span><span class="brand-name">RPE Haldus</span></a>
   <nav id="nav" aria-label="Põhimenüü">
-    <a href="#/" data-sec="pak">Pakkumised</a>
-    <a href="#/margid" data-sec="mar">Märgiloend</a>
-    <a href="#/tooajad" data-sec="too">Tööajad</a>
-    <a href="#/toojaotus" data-sec="toop">Kaart</a>
-    <a href="#/portaal" data-sec="por">Portaal</a>
-    <a href="#/kasutajad" data-sec="set">Seaded</a>
+    <a href="#/" data-sec="pak"><span class="nav-icon" aria-hidden="true">▤</span>Pakkumised</a>
+    <a href="#/toojaotus" data-sec="toop"><span class="nav-icon" aria-hidden="true">⌖</span>Kaart</a>
+    <a href="#/tooajad" data-sec="too"><span class="nav-icon" aria-hidden="true">◷</span>Töötajad</a>
+    <a href="#/margid" data-sec="mar"><span class="nav-icon" aria-hidden="true">◇</span>Märgiloend</a>
+    <a href="#/portaal" data-sec="por"><span class="nav-icon" aria-hidden="true">▣</span>Portaal</a>
+    <a href="#/seaded" data-sec="set"><span class="nav-icon" aria-hidden="true">⚙︎</span>Seaded</a>
   </nav>
-  <nav class="me" aria-label="Kasutaja"><a href="#/abi" data-nav="abi">Abi</a><a href="#/konto" data-nav="konto" id="nav_me"></a>
-    <button id="logout" class="link" type="button">Logi välja</button>
+  <nav class="me" aria-label="Kasutaja">
+    <details id="account-menu" class="account-menu">
+      <summary id="nav_me">Konto</summary>
+      <div class="account-links">
+        <a href="#/konto" data-nav="konto">Minu konto</a>
+        <a href="#/abi" data-nav="abi">Abi</a>
+        <label class="aita-mn"><input type="checkbox" class="aita-cb"><span>Aita mõista</span></label>
+        <button id="logout" class="link" type="button">Logi välja</button>
+      </div>
+    </details>
   </nav>
+  <nav id="sub" class="sub" aria-label="Valitud jaotise menüü" hidden></nav>
 </header>
-<div id="sub" class="sub" role="navigation" aria-label="Alammenüü" hidden></div>
 <main id="app" tabindex="-1"><p class="pad">Laadin…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="calc.js"></script>
@@ -36,6 +54,25 @@
 <script src="lingid.js"></script>
 <script src="outlook.js"></script>
 <script src="portaal-admin.js"></script>
+<script src="too-settings.js"></script>
+<script src="too-hooldus.js"></script>
+<script src="too-set-toolaadid.js"></script>
+<script src="too-set-tehnika.js"></script>
+<script src="too-set-autod.js"></script>
+<script src="too-set-piirkonnad.js"></script>
+<script src="too-set-kaart.js"></script>
+<script src="too-set-kaamerad.js"></script>
+<script src="too-set-gps.js"></script>
+<script src="too-kam.js"></script>
+<script src="too-gps.js"></script>
+<script src="too-phone-gps.js"></script>
+<script src="too-ala.js"></script>
+<script src="too-talv-ui.js"></script>
+<script src="too-ilm.js"></script>
+<script src="too-tood.js"></script>
+<script src="too-shift.js"></script>
+<script src="too-city.js"></script>
+<script src="too-snap.js"></script>
 <script src="too.js"></script>
 <script src="app.js"></script>
 </body>

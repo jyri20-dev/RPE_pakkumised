@@ -4,3 +4,8 @@ build/
 node_modules/
 *.log
 test/private/
+
+.rpe-local/
+.vs/
+VisualStudio/bin/
+VisualStudio/obj/

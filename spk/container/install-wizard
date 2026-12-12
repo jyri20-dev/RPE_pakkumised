@@ -1,0 +1,25 @@
+#!/bin/sh
+# Package Center runs this on the NAS to populate a combobox with existing paths.
+VAR="${SYNOPKG_PKGVAR:-/var/packages/RPEPakkumised/var}"
+CURRENT_SHARE="$(sed -n 's/^share=//p' "$VAR/container.conf" 2>/dev/null | head -n 1)"
+WANT_IP=
+WANT_PORT=
+PROPOSAL="$CURRENT_SHARE/rpe-haldus/data/dsm-soov.txt"
+if [ -n "$CURRENT_SHARE" ] && [ -f "$PROPOSAL" ] && [ ! -L "$PROPOSAL" ]; then
+  WANT_IP="$(sed -n '1p' "$PROPOSAL" | grep -E '^[0-9.]{7,15}$')"
+  WANT_PORT="$(sed -n '3p' "$PROPOSAL" | grep -E '^[0-9]{4,5}$')"
+  WANT_SHARE="$(sed -n '2p' "$PROPOSAL")"
+  if [ -d "$WANT_SHARE" ]; then CURRENT_SHARE="$WANT_SHARE"; fi
+fi
+STORE=
+DEFAULT=
+for directory in /volume[1-9]*/*; do
+  [ -d "$directory" ] && [ ! -L "$directory" ] || continue
+  printf '%s\n' "$directory" | awk 'NR != 1 || $0 !~ /^\/volume[1-9][0-9]*\/[A-Za-z0-9][A-Za-z0-9._ -]*$/ { bad=1 } END { exit bad || !NR }' || continue
+  STORE="${STORE:+$STORE,}\"$directory\""
+  if [ "$directory" = "$CURRENT_SHARE" ]; then DEFAULT="$directory"; fi
+done
+
+cat > "$SYNOPKG_TEMP_LOGFILE" <<JSON
+__WIZARD_CONTENT__
+JSON

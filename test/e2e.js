@@ -405,8 +405,9 @@ const BAD_LOG = /unhandledRejection|uncaughtException|ERR_HTTP_HEADERS_SENT|head
       assert.deepStrictEqual(mon.kirjed.map(e => [e.worker, e.date, e.start, e.end, e.allikas]), [['Aadu Tamm', '2026-12-03', '07:00', '17:30', 'telegram'], ['Aadu Tamm', '2026-12-04', '08:00', '12:00', 'telegram']]);
       const h0 = mon.kirjed[0].hours;
       const wa = Buffer.from('03.12.2026, 07:00 - Aadu Tamm: Alustan\n03.12.2026, 17:30 - Aadu Tamm: Lõpetan\n05.12.2026, 08:00 - Aadu Tamm: Alustan\n05.12.2026, 16:00 - Aadu Tamm: Lõpetan\n').toString('base64');
-      r = await as('Toomas')('tooajad/import', 'POST', { files: [{ name: 'WhatsApp Chat with Viimsi.txt', data: wa }] }); assert.strictEqual(r.status, 200);
-      r = await as('Toomas')('tooajad/import', 'POST', { files: [{ name: 'WhatsApp Chat with Viimsi.txt', data: wa }] }); assert.strictEqual(r.status, 200, 'sama faili teine import');
+      assert.strictEqual((await as('Toomas')('tooajad/import', 'POST', {})).status,403, 'Tööaja muutmine on administraatori õigus');
+      r = await A('tooajad/import', 'POST', { files: [{ name: 'WhatsApp Chat with Viimsi.txt', data: wa }] }); assert.strictEqual(r.status, 200);
+      r = await A('tooajad/import', 'POST', { files: [{ name: 'WhatsApp Chat with Viimsi.txt', data: wa }] }); assert.strictEqual(r.status, 200, 'sama faili teine import');
       mon = (await as('Toomas')('tooajad/2026-12')).data;
       assert.deepStrictEqual(mon.kirjed.map(e => e.date + ' ' + (e.allikas || 'wa')).sort(), ['2026-12-03 telegram', '2026-12-04 telegram', '2026-12-05 wa'], 'topelt pole');
       r = await A('tooajad/reeglid', 'PUT', { reeglid: { louna: true, lounaMin: 30, lounaPeale: 6 } }); assert.strictEqual(r.status, 200);
@@ -417,7 +418,8 @@ const BAD_LOG = /unhandledRejection|uncaughtException|ERR_HTTP_HEADERS_SENT|head
       svc.tgQueue.push(tgUpd(6, 'Alustan', d(9, 0, 6)), tgUpd(7, 'Lõpetan', d(15, 0, 6)));
       for (let i = 0; i < 50 && svc.tgQueue.length; i++) await sleep(100);
       await sleep(300);
-      r = await as('Toomas')('tooajad/2026-12', 'PUT', { kirjed: mon.kirjed, ver: mon.ver, tgSeq: mon.tgSeq }); assert.strictEqual(r.status, 200);
+      assert.strictEqual((await as('Toomas')('tooajad/2026-12', 'PUT', {})).status,403, 'Tööaja muutmine on administraatori õigus');
+      r = await A('tooajad/2026-12', 'PUT', { kirjed: mon.kirjed, ver: mon.ver, tgSeq: mon.tgSeq }); assert.strictEqual(r.status, 200);
       assert.strictEqual((await A('tooajad/telegram/sync', 'POST', {})).status, 200);
       mon = (await as('Toomas')('tooajad/2026-12')).data;
       assert.ok(mon.kirjed.some(e => e.date === '2026-12-06' && e.allikas === 'telegram'), 'vahepeal tulnud Telegrami vahetus jäi alles');

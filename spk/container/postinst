@@ -1,0 +1,15 @@
+#!/bin/sh
+# The project is already acquired. Keep wizard defaults in the persistent package var directory.
+set -eu
+umask 077
+PKG=RPEPakkumised
+DEST="${SYNOPKG_PKGDEST:-/var/packages/$PKG/target}"
+VAR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+STATE="$DEST/container/install.conf"
+[ -f "$STATE" ] && [ -f "$DEST/container/compose.yaml" ] || {
+  echo 'Paigalduse käigus ette valmistatud konteineri seadeid ei leitud.' >&2
+  exit 1
+}
+mkdir -p "$VAR"
+cat "$STATE" > "$VAR/container.conf.tmp"
+mv -f "$VAR/container.conf.tmp" "$VAR/container.conf"

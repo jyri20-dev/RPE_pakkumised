@@ -1,0 +1,14 @@
+#!/bin/sh
+# Container Manager's docker-project worker owns the start/stop lifecycle.
+case "$1" in
+  start|stop) exit 0 ;;
+  status)
+    if [ -x /usr/local/bin/docker_inspect ]; then
+      /usr/local/bin/docker_inspect rpe-haldus-app 2>/dev/null | grep -Eq '"Running"[[:space:]]*:[[:space:]]*true' && exit 0
+    elif command -v docker >/dev/null 2>&1; then
+      [ "$(docker inspect -f '{{.State.Running}}' rpe-haldus-app 2>/dev/null)" = true ] && exit 0
+    fi
+    exit 3 ;;
+  log) exit 0 ;;
+  *) exit 1 ;;
+esac
