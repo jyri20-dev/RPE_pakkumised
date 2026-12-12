@@ -264,6 +264,18 @@ const { startApp, t, done } = require('./_w4abi');
     L2 = (await P('loik', 'POST', { id: L2.id, piirkondId: area.id, toolaadId: tl, autoId: car2.id, nimi: 'Piiri (käsitsi)', markus: 'kitsas' })).data.loik; assert.strictEqual(L2.autoId, car2.id); assert.strictEqual(L2.geom.length, 1, 'geomeetria jäi');
     assert.strictEqual((await P('piirkond/' + area.id, 'DELETE')).status, 409, 'piirkonnas on lõike');
   });
+  await t('Kaardi topeltvalik eemaldab vaid enda joone, alavalik ei dubleeri', async () => {
+    const read = [{g:[[59.31,24.41],[59.312,24.413]]},{g:[[59.312,24.413],[59.314,24.414]]}];
+    const args = {piirkondId:area.id,toolaadId:tl,autoId:car1.id};
+    const mark = async options => (await P('margi','POST',{...args,...options})).data;
+    assert.equal((await mark({read,ala:true})).added,2);
+    assert.equal((await mark({read,ala:true})).added,0);
+    const first = [{g:[...read[0].g].reverse()}];
+    assert.equal((await mark({read:first,autoId:car2.id})).added,1);
+    assert.equal((await mark({read:first})).removed,1);
+    assert.equal((await mark({read:first,autoId:car2.id})).removed,1);
+    assert.equal((await mark({read:read.slice(1)})).removed,1);
+  });
   await t('kaardi logi: brauser saadab rea serveri logisse', async () => { assert.strictEqual((await P('logi', 'POST', { ok: false, t: 'proov' })).status, 200); });
   await t('tehnika: vaikimisi tühi, lõigule ja autole seotav, kustutamisel vabaneb', async () => {
     const d = (await P('andmed')).data; assert.deepStrictEqual(d.tehnika, [], 'koodis pole eelseadistatud tehnikat');

@@ -114,6 +114,24 @@
           ${rows.some(row => !assigned.has(row.id)) ? '' : '<p>Valikuid pole.</p>'}
         </div></section>`;
     };
+    const assembly = () => {
+      const picker = (kind,id,rows,title) => `<select aria-label="${title}" data-join="${kind}" data-parent="${E(id)}">
+        <option value="">${title}</option>${rows.map(r=>option(r.id,resources.find(k=>k.id===kind).label(r),'')).join('')}</select>`;
+      const unlink = (kind,parent,id,name) => `<button type="button" data-unlink="${kind}" data-parent="${E(parent)}" data-child="${E(id)}" aria-label="Eemalda seos – ${E(name)}">×</button>`;
+      const car = a => `<div class="kit-car" data-receive="tootajad" data-parent="${E(a.id)}">
+        <strong>${E(resources[1].label(a))}</strong>${unlink('autod',a.tehnikaId,a.id,a.nimi)}
+        ${resources[3].rows.filter(u=>a.kasutajad?.includes(u.id)).map(u=>`<div>${E(u.nimi)} ${unlink('tootajad',a.id,u.id,u.nimi)}</div>`).join('')}
+        ${picker('tootajad',a.id,resources[3].rows.filter(u=>!a.kasutajad?.includes(u.id)),'Lisa töötaja')}</div>`;
+      const type = t => `<article data-receive="autod" data-parent="${E(t.id)}">
+        <h4><i class="plan-color" style="--plan-color:${E(t.varv)}"></i> ${E(t.nimi)}</h4>
+        <label>Hooldusrühm<select data-layer="${E(t.id)}">${option('',root.RPETOO_HOOLDUS[tool.hooldusklass] || 'Tööliigi järgi', '')}
+          ${Object.entries(root.RPETOO_HOOLDUS).map(([id,name])=>option(id,name,plan.ryhmad?.[t.id])).join('')}</select></label>
+        ${D.autod.filter(a=>a.tehnikaId===t.id).map(car).join('')}
+        ${picker('autod',t.id,D.autod.filter(a=>a.tehnikaId!==t.id),'Lisa auto')}</article>`;
+      return `<section class="plan-kit" data-kit-drop="tehnika"><h3>Tehnika komplekteerimine</h3>
+        <p>Lohista siia tehnika, selle alla auto ja autole töötaja. Auto seosed kehtivad kõigis tööplaanides. Hooldusrühm kehtib selles plaanis.</p>
+        <div class="kit-grid">${D.tehnika.filter(t=>plan.tehnika?.includes(t.id) || D.autod.some(a=>a.tehnikaId===t.id && plan.autod?.includes(a.id))).map(type).join('')}</div></section>`;
+    };
     box.innerHTML = `<div class="plan-filters">
       <label>Piirkond<select data-plan-field="area">${D.piirkonnad.map(a => option(a.id, a.nimi, state.area)).join('')}</select></label>
       <label>Hooaeg<select data-plan-field="season"><option value="">Vali hooaeg</option>${Object.entries(seasons).map(([id, name]) => option(id, name, state.season)).join('')}</select></label>
@@ -122,7 +140,7 @@
     ${state.area && state.season ? `<form class="plan-add"><label>Lisa tööliik hooajale „${E(seasons[state.season])}“<input name="name" required maxlength="60" placeholder="nt Lumelükkamine"></label>
       <label>Hooldusrühm<select name="group"><option value="">Määramata</option>${Object.entries(root.RPETOO_HOOLDUS).map(([id, name]) => option(id, name, '')).join('')}</select></label><button type="submit" class="pri">Lisa tööliik</button></form>` : ''}
     <div data-plan-status role="status"></div>
-    ${tool && state.area ? `<div class="plan-board">${resources.map(column).join('')}</div>
+    ${tool && state.area ? `<div class="plan-board">${resources.map(column).join('')}</div>${assembly()}
       <p class="aita plan-note">Tööplaan pakub kaardil selle töö jaoks sobivaid valikuid. Konkreetse töölõigu saad kaardil määrata autole või töötajale.</p>`
       : `<p class="stg-empty">${state.area ? !state.season ? 'Vali hooaeg.' : tools.length ? 'Vali tööliik.' : 'Lisa sellele hooajale esimene tööliik.' : 'Lisa esmalt piirkond.'}</p>`}`;
     box.querySelectorAll('[data-plan-field]').forEach(input => input.onchange = () => {
@@ -165,18 +183,43 @@
       const button = item.querySelector('button');
       button.onclick = () => assign(item, button.dataset.planSet === '1');
       item.ondragstart = e => {
-        if (state.busy || button.dataset.planSet === '0') return e.preventDefault();
+        if (state.busy) return e.preventDefault();
         dragged = item;
         e.dataTransfer.effectAllowed = 'copy';
         e.dataTransfer.setData('text/plain', item.dataset.planItem);
       };
       item.ondragend = () => {
         dragged = null;
-        box.querySelectorAll('.plan-target.over').forEach(el => el.classList.remove('over'));
+        box.querySelectorAll('.over').forEach(el => el.classList.remove('over'));
       };
     });
-    box.querySelectorAll('[data-plan-drop]').forEach(target => {
-      const accepts = () => dragged?.dataset.kind === target.dataset.planDrop && !state.busy;
+    const compose = payload=>commit(()=>ctx.J('tooplaan/'+tool.id,{piirkondId:state.area,...payload}),
+      ()=>box.querySelector('.plan-kit select'));
+    const link = (kind,parent,id,remove=false)=>{
+      if (kind==='tootajad') return compose({koosta:'person',car:parent,person:id,remove});
+      const previous=D.autod.find(a=>a.id===id)?.tehnikaId || '';
+      if (previous && previous!==parent && !confirm('Kas muuta auto tehnikat kõigis tööplaanides?')) return renderPlan(box,ctx,state);
+      compose({koosta:'car',car:id,type:parent,previous,remove});
+    };
+    box.querySelectorAll('[data-layer]').forEach(x=>x.onchange=()=>compose({koosta:'layer',type:x.dataset.layer,layer:x.value}));
+    box.querySelectorAll('[data-join]').forEach(x=>x.onchange=()=>x.value && link(x.dataset.join,x.dataset.parent,x.value));
+    box.querySelectorAll('[data-unlink]').forEach(x=>x.onclick=()=>link(x.dataset.unlink,x.dataset.parent,x.dataset.child,true));
+    box.querySelectorAll('[data-receive],[data-kind="tehnika"],[data-kind="autod"]').forEach(target=>{
+      const kind=target.dataset.receive || (target.dataset.kind==='tehnika'?'autod':'tootajad');
+      const accepts=()=>dragged?.dataset.kind===kind && !state.busy;
+      target.ondragover=e=>{
+        if (!accepts()) return;
+        e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect='copy'; target.classList.add('over');
+      };
+      target.ondragleave=e=>{ if (!target.contains(e.relatedTarget)) target.classList.remove('over'); };
+      target.ondrop=e=>{
+        if (!accepts()) return;
+        e.preventDefault(); e.stopPropagation(); target.classList.remove('over');
+        link(kind,target.dataset.parent || target.dataset.planItem,dragged.dataset.planItem);
+      };
+    });
+    box.querySelectorAll('[data-plan-drop],[data-kit-drop]').forEach(target => {
+      const accepts = () => dragged?.dataset.kind === (target.dataset.planDrop || target.dataset.kitDrop) && !state.busy;
       target.ondragover = e => {
         if (!accepts()) return;
         e.preventDefault();

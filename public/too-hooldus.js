@@ -1,9 +1,14 @@
 (function (root) {
   'use strict';
   const categories = {
+    tee: 'Sõiduteed',
+    pk_linn: 'Linna parklad',
+    pk_era: 'Era parklad',
+    foor: 'Foorid',
+    asut: 'Koolid, lasteaiad, haiglad ja päästeasutused',
     tee2: 'Sõiduteed · 2. seisunditase',
     tee3: 'Sõiduteed · 3. seisunditase',
-    konnitee: 'Kõnniteed',
+    konnitee: 'Kõnni- ja kergliiklusteed',
     parkla: 'Parklad',
     plats: 'Platsid',
     peatus: 'Bussipeatused',

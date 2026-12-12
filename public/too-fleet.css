@@ -99,3 +99,18 @@
 .scope-fleet button{width:100%;height:auto;white-space:normal;text-align:left;padding:9px;overflow-wrap:anywhere}
 .scope-fleet small{display:block;font-weight:400;margin:3px 0}
 .scope-fleet button[aria-pressed=true]{border-color:#2557d8;background:#e6eeff;color:#133988}
+.scope-fleet .fleet-row{display:grid;grid-template-columns:1fr auto;gap:4px}
+.scope-fleet [data-expand]{min-width:42px;text-align:center;font-size:18px}
+.scope-fleet button[data-car]{margin-left:12px;width:calc(100% - 12px)}
+.map-tools .vchips button.vchip{width:auto;min-width:0;padding:7px;white-space:normal}
+.map-tools .vchips button[aria-pressed=true]{border-color:#2557d8;background:#e6eeff;color:#133988}
+.road-rectangle{position:absolute;pointer-events:none;z-index:1001;background:#2557d829;border:2px solid #2557d8}
+.plan-kit{margin-top:16px;border:1px dashed var(--stroke);border-radius:10px;padding:14px}
+.plan-kit h3,.plan-kit h4{margin:0 0 8px}
+.plan-kit p{color:var(--subtle);font-size:14px}
+.kit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;align-items:start}
+.kit-grid article,.kit-car{min-width:0;padding:12px;background:#f4f7fc;border:1px solid var(--stroke);border-radius:8px;overflow-wrap:anywhere}
+.kit-car{background:white;margin:10px 0 0 8px;border-left:3px solid #b2c7ee}
+.plan-kit select{width:100%;margin-top:8px;min-width:0;text-overflow:ellipsis}
+.plan-kit [data-unlink]{margin:3px;padding:3px 8px;min-height:28px}
+.plan-kit.over,[data-receive].over,[data-plan-item].over{outline:2px solid #2557d8;background:#e6eeff}
