@@ -185,7 +185,7 @@ const portal = makePortal({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, sm
 
 // ---------- tööportaal: tööjaotus kaardil (lib/too.js) ----------
 const { makeToo } = require('./lib/too');
-const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON, storage });
+const too = makeToo({ dataDir: DATA_DIR, readJSON, writeJSON, storage, activeSection: id => driverWork.activeSection(id) });
 const cityFeedback = require('./lib/city-feedback').makeCityFeedback({ dataDir: DATA_DIR, too, readJSON, writeJSON });
 const cityAreas = input => {
   if (input === undefined) return undefined;
