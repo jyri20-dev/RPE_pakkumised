@@ -30,7 +30,7 @@
       if (phone && age >= 60_000) continue;
       const old = age > 10 * 60e3, moving = l.speed >= 3 && !old, col = color(c), E = api.E;
       const icon = L.divIcon({ className: 'gp-mk' + (old ? ' old' : ''), iconSize: [34, 34], iconAnchor: [17, 17],
-        html: `<div class="gp-b" style="--c:${E(col)}">${moving ? `<div class="gp-ar" style="transform:rotate(${Math.round(l.heading || 0)}deg)"></div>` : '<div class="gp-dot"></div>'}<span class="gp-nm">${E(c.auto)}${moving ? ' · ' + Math.round(l.speed) + ' km/h' : ''}</span></div>` });
+        html: `<div class="gp-b" style="--c:${E(col)}">${moving ? `<div class="gp-ar" style="transform:rotate(${Math.round(l.heading || 0)}deg)"></div>` : '<div class="gp-dot"></div>'}<span class="gp-nm">${E(phone ? (c.juht || c.auto) + ' · telefon' : c.auto)}${moving ? ' · ' + Math.round(l.speed) + ' km/h' : ''}</span></div>` });
       const detail = phone
         ? `Juhi telefon · ${E(c.juht)}${Number.isFinite(l.accuracy) ? `<br><small>Täpsus ±${l.accuracy} m</small>` : ''}`
         : `${Number.isFinite(l.speed) ? Math.round(l.speed) + ' km/h' : 'Kiirus teadmata'} · Süüde ${c.syyde === 1 ? 'sees' : c.syyde === 0 ? 'väljas' : 'teadmata'}${c.tooSignaal ? '<br>' + E(c.tooSignaal) : ''}`;

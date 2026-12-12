@@ -663,7 +663,7 @@ function authShell(inner) {
 }
 function showLogin(msg) {
   authShell(`<form id="lf" class="aform"><h2>Logi sisse</h2>${msg ? `<p class="note">${esc(msg)}</p>` : ''}
-    <label>E-post<input type="email" id="lem" autocomplete="username" required autofocus></label>
+    <label>E-post või kasutajanimi<input type="text" id="lem" autocapitalize="none" spellcheck="false" autocomplete="username" required autofocus></label>
     <label>Parool<input type="password" id="lpw" autocomplete="current-password" required></label>
     <p class="ferr" id="lerr" role="alert"></p><button class="pri wide">Logi sisse</button>
     <p class="alt"><a href="#" id="lforgot">Unustasid parooli?</a></p></form>`);
@@ -833,7 +833,7 @@ async function workView(id) {
       <button type="button" id="tt_next" aria-label="Järgmine kuu" title="${esc(kuuNimi(newer))}">›</button>
     </div>
     ${isAdmin() ? '<a href="#/kasutajad/tootajad" class="btn">Töötajate haldus</a>' : ''}
-    <button type="button" class="pri" id="tt_export" hidden>Laadi Excel</button>
+    <label>Exceli algus<input id="tt_export_from" type="date" value="${kuu}-01"></label><label>Exceli lõpp<input id="tt_export_until" type="date"></label><button type="button" class="pri" id="tt_export" hidden>Laadi Excel</button>
   </div><div id="tt_body"></div></div>`;
   const openMonth = k => { location.hash = '#/tooajad/' + k; };
   $('tt_m').onchange = e => openMonth(e.target.value);
@@ -845,7 +845,8 @@ async function workView(id) {
     try {
       await flushWorkSave();
       if (!button.isConnected || TT.saveState === 'err') return;
-      const response = await fetch('/api/tooajad/' + kuu + '/xlsx', { credentials: 'same-origin' });
+      const filters = new URLSearchParams({ tootaja: TT.filt || '', algus: $('tt_export_from')?.value || '', lopp: $('tt_export_until')?.value || '' });
+      const response = await fetch('/api/tooajad/' + kuu + '/xlsx?' + filters, { credentials: 'same-origin' });
       if (!response.ok) throw new Error('Tööaja Exceli faili ei õnnestunud alla laadida.');
       download('Tooajad_' + kuu + '.xlsx', await response.blob(), response.headers.get('Content-Type'));
     } catch (error) { toast(error.message); }
@@ -1009,7 +1010,7 @@ function drawWork() {
       <td><input data-k="worker" value="${esc(e.worker)}" class="tt-w" placeholder="nimi" aria-label="Töötaja" list="tt_wl"></td><td><input data-k="group" value="${esc(e.group)}" class="tt-g" aria-label="Objekt"></td>
       <td><input data-k="date" ${RPEUI.dAttr(e.date)} class="tt-d" aria-label="Kuupäev"></td><td><input data-k="start" value="${esc(e.start)}" class="tt-t${miss('start')}" placeholder="hh:mm" inputmode="numeric" aria-label="Algus"></td><td><input data-k="end" value="${esc(e.end)}" class="tt-t${miss('end')}" placeholder="hh:mm" inputmode="numeric" aria-label="Lõpp"></td>
       <td class="n"><input data-k="hours" type="text" inputmode="decimal" value="${esc(RPEUI.nShow(e.hours))}" class="tt-h" aria-label="Tunnid"></td>
-      <td><span class="tt-wmsg"${e.warn ? '' : ' hidden'}>${esc(e.warn)}</span><input data-k="markus" value="${esc(e.markus || '')}" placeholder="märkus" class="tt-m" aria-label="Märkus">${(e.src || []).length || e.louna ? `<div class="tt-src" title="${esc((e.src || []).join('\n'))}">${e.allikas === 'telegram' ? '<span class="tt-srcb">Telegram</span> ' : ''}${e.louna ? `<span class="tt-srcb">lõuna −${esc(String(e.louna).replace('.', ','))} h</span> ` : ''}${esc((e.src || []).join(' · '))}</div>` : ''}</td>
+      <td><span class="tt-wmsg"${e.warn ? '' : ' hidden'}>${esc(e.warn)}</span><input data-k="markus" value="${esc(e.markus || '')}" placeholder="märkus" class="tt-m" aria-label="Märkus">${(e.src || []).length || e.louna || e.allikas === 'kaart' ? `<div class="tt-src" title="${esc((e.src || []).join('\n'))}">${e.allikas === 'kaart' ? `<span class="tt-srcb">Kaart${e.pausid ? ' · paus ' + esc(e.pausid) + ' h' : ''}</span> ` : e.allikas === 'telegram' ? '<span class="tt-srcb">Telegram</span> ' : ''}${e.louna ? `<span class="tt-srcb">lõuna −${esc(String(e.louna).replace('.', ','))} h</span> ` : ''}${esc((e.src || []).join(' · '))}</div>` : ''}</td>
       <td><button class="x" data-del="${e.i}" aria-label="Kustuta vahetus" title="Kustuta">✕</button></td></tr>`;
   }
   el.innerHTML = `<div class="kpis tt-kpis">
@@ -1240,7 +1241,7 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
     let shown = 0;
     for (const row of app.querySelectorAll('.people-table tr[data-id]')) {
       const user = byId.get(row.dataset.id);
-      row.hidden = ![user.nimi, user.email].join(' ').toLocaleLowerCase('et').includes(term)
+      row.hidden = ![user.nimi, user.email, user.kasutajanimi].join(' ').toLocaleLowerCase('et').includes(term)
         || Boolean(role && (accountMapRole(user) || 'none') !== role)
         || Boolean(state && accountState(user) !== state);
       if (!row.hidden) shown++;
@@ -1258,13 +1259,16 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
   }
   function openUser(u, employee = false, goBack = false) {
     const isNew = !u; const self = u && u.id === ME.id;
+    const useLoginName = employee || Boolean(u?.kasutajanimi);
     const d = $('udlg');
     const rights = isNew ? (employee ? ['toojuht'] : ['pakkumised', 'margid', 'hinnakiri', 'logi']) : (u.oigused || []);
     d.setAttribute('aria-labelledby', 'udlg_t');
     d.innerHTML = `<form method="dialog" id="uform">
-      <div class="dhead">${isNew ? `<h2 id="udlg_t">${employee ? 'Lisa töötaja' : 'Lisa kasutajakonto'}</h2>` : `<div class="av${u.roll === 'admin' ? ' adm' : ''}" aria-hidden="true">${esc(initials(u.nimi))}</div><div><h2 id="udlg_t" style="margin:0">${esc(u.nimi)}</h2><div class="hint" style="margin:0">${esc(u.email)}</div></div>`}<button type="button" class="dclose" aria-label="Sulge" title="Sulge (Esc)">✕</button></div>
+      <div class="dhead">${isNew ? `<h2 id="udlg_t">${employee ? 'Lisa töötaja' : 'Lisa kasutajakonto'}</h2>` : `<div class="av${u.roll === 'admin' ? ' adm' : ''}" aria-hidden="true">${esc(initials(u.nimi))}</div><div><h2 id="udlg_t" style="margin:0">${esc(u.nimi)}</h2><div class="hint" style="margin:0">${esc(u.email || u.kasutajanimi)}</div></div>`}<button type="button" class="dclose" aria-label="Sulge" title="Sulge (Esc)">✕</button></div>
       <div class="dbody">
-        <h3 class="people-form-heading">Isikuandmed</h3><div class="g2"><label>Nimi<input name="nimi" required value="${esc(u ? u.nimi : '')}"></label><label>E-post<input name="email" type="email" required value="${esc(u ? u.email : '')}"></label></div>
+        <h3 class="people-form-heading">Isikuandmed</h3><div class="g2"><label>Nimi<input name="nimi" required value="${esc(u ? u.nimi : '')}"></label><label>E-post${useLoginName ? ' (valikuline)' : ''}<input name="email" type="email"${useLoginName ? '' : ' required'} value="${esc(u?.email || '')}"></label>
+          ${useLoginName ? `<label>Kasutajanimi<input name="kasutajanimi" maxlength="40" autocapitalize="none" spellcheck="false" value="${esc(u?.kasutajanimi || '')}" placeholder="nt alar"><small>Kasuta sisselogimiseks, kui e-post puudub.</small></label>` : ''}</div>
+        ${employee || rights.includes('toojuht') ? `<label>Sõiduaeg tööajaarvestuses<select name="toosoit"><option value="">Tööliigi järgi</option><option value="jah"${u?.toosoit === 'jah' ? ' selected' : ''}>Arvesta</option><option value="ei"${u?.toosoit === 'ei' ? ' selected' : ''}>Arva tuvastatud sõit maha</option></select></label>` : ''}
         <div class="dsec"><h3 class="people-form-heading">Konto roll</h3><div class="seg" role="radiogroup" aria-label="Roll">${[['kasutaja', 'Kasutaja', 'Näeb ainult valitud osi'], ['admin', 'Admin', 'Kõik osad, kasutajad ja seaded']].map(([v, t, h]) => `<label class="segopt"><input type="radio" name="roll" value="${v}"${(u ? u.roll : 'kasutaja') === v ? ' checked' : ''}${self ? ' disabled' : ''}><span><b>${t}</b><small>${h}</small></span></label>`).join('')}</div></div>
         <div class="dsec" id="u_rights"><div id="u_main_rights"><h3 class="people-form-heading">Rakenduse õigused</h3><div class="mods">${MODS.filter(([m]) => !MAP_MODS.includes(m)).map(([m, t]) => `<label class="modopt"><input type="checkbox" name="oig_${m}"${rights.includes(m) ? ' checked' : ''}><span class="sw"></span><span><b>${t}</b><small>${MOD_INFO[m]}</small></span></label>`).join('')}</div></div>
           <h3 class="people-form-heading">Kaardiõigus</h3><small class="people-description">Planeerija haldab kaarti. Juht näeb talle määratud töid.</small>
@@ -1276,7 +1280,7 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
           <input name="password" type="password" minlength="8" placeholder="Parool (vähemalt 8 märki)" aria-label="Parool" autocomplete="new-password" style="margin-top:8px"></div>`
         : `<div class="dsec"><b>Konto</b>
           <label class="modopt"><input type="checkbox" name="aktiivne"${u.aktiivne ? ' checked' : ''}${self ? ' disabled' : ''}><span class="sw"></span><span><b>Aktiivne</b><small>Välja lülitatud kasutaja ei saa sisse logida</small></span></label>
-          <div class="row" style="margin-top:10px"><button type="button" id="u_mail"${smtp ? '' : ' disabled title="E-post pole seadistatud"'}>${u.paroolita ? 'Saada kutse uuesti' : 'Saada parooli taastamise link'}</button><button type="button" id="u_pwb">Määra uus parool</button></div>
+          <div class="row" style="margin-top:10px"><button type="button" id="u_mail"${smtp && u.email ? '' : ' disabled title="Kutseks on vaja e-posti"'}>${u.paroolita ? 'Saada kutse uuesti' : 'Saada parooli taastamise link'}</button><button type="button" id="u_pwb">Määra uus parool</button></div>
           <div class="row" id="u_pwrow" hidden style="margin-top:8px"><input type="password" id="u_pw" minlength="8" placeholder="Uus parool (vähemalt 8 märki)" autocomplete="new-password" style="max-width:260px"><span class="hint" style="margin:0">salvestub koos muudatustega</span></div></div>`}
       </div>
       <div class="dfoot">${!isNew && !self ? '<button type="button" class="dang" id="u_del">Kustuta kasutaja</button>' : ''}<span class="sp"></span><button type="button" class="dclose2">Tühista</button><button class="pri" type="submit">${isNew ? 'Lisa kasutaja' : 'Salvesta'}</button></div></form>`;
@@ -1290,14 +1294,24 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
         i.disabled = adm || (cityMode && $('u_main_rights').contains(i)) || (!cityMode && $('u_city_areas').contains(i));
       });
     };
-    const syncPw = () => { if (isNew) f.password.hidden = f.pw_mode.value !== 'pw'; };
+    const syncPw = () => {
+      const needsEmail = !useLoginName || self || f.roll.value === 'admin';
+      f.email.required = needsEmail;
+      if (f.kasutajanimi) f.kasutajanimi.required = !needsEmail && !f.email.value.trim();
+      if (!isNew) return;
+      const invite = f.querySelector('[value="kutse"]');
+      invite.disabled = !smtp || (useLoginName && !f.email.value.trim());
+      if (invite.disabled && invite.checked) f.pw_mode.value = 'pw';
+      f.password.hidden = f.pw_mode.value !== 'pw';
+    };
+    f.email.oninput = syncPw;
     f.addEventListener('change', e => {
       const name = e.target.name;
       if (name?.startsWith('oig_') && MAP_MODS.includes(name.slice(4))) {
         if (e.target.checked) MAP_MODS.forEach(m => { if ('oig_' + m !== name) f['oig_' + m].checked = false; });
         syncRole();
       }
-      if (name === 'roll') syncRole();
+      if (name === 'roll') { syncRole(); syncPw(); }
       if (name === 'pw_mode') { syncPw(); if (!f.password.hidden) f.password.focus(); }
     });
     syncRole(); syncPw();
@@ -1320,10 +1334,10 @@ async function usersView(id, filters = {}, returnToWorkers = false) {
         if (isNew) {
           const kutse = fd.get('pw_mode') === 'kutse';
           if (!kutse && String(fd.get('password') || '').length < 8) { toast('Määra vähemalt 8-märgiline parool või saada kutse.'); return; }
-          const r = await api('kasutajad', { method: 'POST', body: { nimi: fd.get('nimi'), email: fd.get('email'), roll, password: kutse ? '' : fd.get('password'), kutse, oigused, ...cityScope } });
+          const r = await api('kasutajad', { method: 'POST', body: { nimi: fd.get('nimi'), email: fd.get('email'), kasutajanimi: fd.get('kasutajanimi') ?? undefined, toosoit: fd.get('toosoit') ?? undefined, roll, password: kutse ? '' : fd.get('password'), kutse, oigused, ...cityScope } });
           toast(r.kiri === 'saadetud' ? 'Kasutaja lisatud, kutse saadetud.' : r.kiri ? 'Kasutaja lisatud. ' + r.kiri : 'Kasutaja lisatud.');
         } else {
-          const body = { nimi: fd.get('nimi'), email: fd.get('email'), roll, oigused, ...cityScope };
+          const body = { nimi: fd.get('nimi'), email: fd.get('email'), kasutajanimi: fd.get('kasutajanimi') ?? undefined, toosoit: fd.get('toosoit') ?? undefined, roll, oigused, ...cityScope };
           if (!self) body.aktiivne = !!fd.get('aktiivne');
           const pw = $('u_pw') && $('u_pw').value; if (pw) body.password = pw;
           await api('kasutajad/' + u.id, { method: 'PUT', body }); toast('Salvestatud.');

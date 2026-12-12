@@ -9,7 +9,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nav-'));
 const rj = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } }, wj = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
 const V1 = '4d7df82d-56a2-45da-bd8a-affacae26606', V2 = '924da156-1a68-4fce-8da1-a196c9bf22be';
 const url = id => `https://api.navirec.com/vehicles/${id}/`;
-let T = Date.now(); const clock = () => T;
+let T = Date.parse('2026-01-15T11:00:00Z'); const clock = () => T;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(30); } return false; };
 
@@ -182,6 +182,24 @@ const along = (id, lat, lon0, lon1, step, speed = 25, t0 = T) => { let t = t0; f
   assert.strictEqual(st('L2').staatus, 'tehtud', 'käsitsi märge jääb');
   // automaatika välja → ei märgi
   await call('POST', ['gps', 'seaded'], { autoOn: false }); assert.strictEqual((await call('POST', ['gps', 'kontrolli'])).o.märgitud.length, 0);
+
+  // The same route can require two machines. A GPS trace for c1 closes only its own assignment.
+  const dayPoint = T - 60_000;
+  const parallelWork = { id: 'shared', nimi: 'Kahe masina lõik', pikkus: 110, toolaadId: 'auto-work', staatus: 'ootel',
+    maarangud: [{ liik: 'auto', id: 'c1' }, { liik: 'auto', id: 'c2' }],
+    geom: [[[59.3, 24.4], [59.3, 24.402]]] };
+  data.toolaadid = [{ id: 'auto-work', gpsLopp: 'auto' }];
+  data.loigud.push(parallelWork);
+  await call('POST', ['gps', 'seaded'], { autoOn: true });
+  const point = [dayPoint, 59.3, 24.4, 25, 1];
+  N._state.tracks().v[V1] = [point, [dayPoint + 10_000, 59.3, 24.402, 25, 1]];
+  N.evaluate();
+  assert.ok(parallelWork.maarangud[0].tehtud);
+  assert.ok(parallelWork.maarangud[0].gps.geom.length);
+  assert.equal(parallelWork.maarangud[1].tehtud, undefined);
+  assert.equal(parallelWork.staatus, 'ootel');
+  await call('POST', ['gps', 'seaded'], { autoOn: false });
+  data.loigud.pop();
 
   // katvuse mõõt
   assert.ok(N.coverage([[[59.3, 24.4], [59.3, 24.402]]], [[0, 59.3001, 24.4, 20], [10, 59.3001, 24.402, 20]], 20) > 0.95);

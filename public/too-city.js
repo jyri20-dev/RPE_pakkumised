@@ -201,7 +201,7 @@
       rows.innerHTML = items.length ? items.map(row => `<article class="city-message">
         <div class="city-tags">${desc(data, row, esc)}</div>
         <button type="button" class="city-jump" data-city-jump="${esc(row.id)}">${esc(row.loik)}</button>
-        <p>${esc(row.kirjeldus)}</p><time>${esc(stamp(row))}${row.esitaja ? ' · ' + esc(row.esitaja) : ''}</time>
+        <p>${esc(row.kirjeldus)}</p>${planner && row.foto ? `<a href="${esc(row.foto)}" target="_blank" rel="noopener">Ava foto</a>` : ''}<time>${esc(stamp(row))}${row.esitaja ? ' · ' + esc(row.esitaja) : ''}</time>
         ${planner && row.olek !== 'lahendatud' ? `<div class="city-actions">
           ${row.olek === 'uus' ? `<button type="button" data-city-put="toos" data-id="${esc(row.id)}">Võta töösse</button>` : ''}
           <button type="button" data-city-put="lahendatud" data-id="${esc(row.id)}">Märgi lahendatuks</button></div>` : ''}

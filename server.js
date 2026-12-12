@@ -162,6 +162,7 @@ function appUrl(req, trustHost) {
   return 'http://' + host;
 }
 async function mailResetLink(req, u, invite, trustHost) {
+  if (!u.email) throw new Error('Kontol puudub e-posti aadress');
   const base = appUrl(req, trustHost);
   if (!base) throw new Error('Rakenduse aadress (Seaded → E-post) on määramata');
   const tok = users.resetToken(u.id, invite);
@@ -192,9 +193,11 @@ const cityAreas = input => {
   return input;
 };
 const gps = require('./lib/navirec').makeNavirec({ dataDir: DATA_DIR, readJSON, writeJSON, too });
-const driverWork = require('./lib/driver-work').makeDriverWork({ dataDir: DATA_DIR, readJSON, writeJSON, too, users });
+const workClock = require('./lib/work-clock').makeWorkClock(TT_DIR, readJSON, writeJSON);
+const driverWork = require('./lib/driver-work').makeDriverWork({ dataDir: DATA_DIR, readJSON, writeJSON, too, users, clock: workClock, coverage: gps.coverage });
+const { vehicleIds } = require('./lib/work-assignments');
 const phoneGps = require('./lib/phone-gps').makePhoneGps({ too, users,
-  requiresWork: (data, carId, userId) => data.loigud.some(l => l.autoId === carId && too.assignedTo(data, l, userId))
+  requiresWork: (data, carId, userId) => data.loigud.some(l => too.assignedTo(data, l, userId) && vehicleIds(data, l, userId).includes(carId))
 });
 const talveilm = require('./lib/talveilm').makeTalveilm();
 const kam = require('./lib/kaamerad').makeKaamerad({ dataDir: DATA_DIR, readJSON, writeJSON, sendMail, smtpCfg, appUrl,
@@ -273,10 +276,10 @@ async function api(req, res, parts) {
     return send(res, 200, { kasutaja: users.pub(u) });
   }
   if (parts[0] === 'login' && method === 'POST') {
-    const b = await readBody(req, SMALL); const em = String(b.email || '').toLowerCase().slice(0, 254); const key = 'l:' + ip, ekey = 'e:' + em;
+    const b = await readBody(req, SMALL); const em = String(b.email || '').trim().toLowerCase().slice(0, 254); const key = 'l:' + ip, ekey = 'e:' + em;
     if (limited(key, 10) || limited(ekey, 10)) return send(res, 429, { error: 'Liiga palju valesid katseid – oota 5 minutit.' });
     const l = users.login(em, String(b.password || '').slice(0, 200));
-    if (!l) { audit(null, ip, 'Sisselogimine ebaõnnestus', em); fail(key); fail(ekey); await new Promise(r => setTimeout(r, 700)); return send(res, 401, { error: 'Vale e-post või parool' }); }
+    if (!l) { audit(null, ip, 'Sisselogimine ebaõnnestus', em); fail(key); fail(ekey); await new Promise(r => setTimeout(r, 700)); return send(res, 401, { error: 'Vale sisselogimistunnus või parool' }); }
     failed.delete(key); failed.delete(ekey); audit(l.user, ip, 'Sisselogimine');
     setCookie(l.tok, l.maxAge);
     return send(res, 200, { kasutaja: users.pub(l.user) });
@@ -348,9 +351,11 @@ async function api(req, res, parts) {
         if (parts[2] === 'asukohad' && parts.length === 3 && method === 'GET') {
           if (!rg.muuda && !rg.kaik && !rg.juht) return noRight();
           const data = too.load(), all = rg.muuda || rg.kaik;
-          const working = driverWork.positions(data, me, all), workingCars = new Set(working.map(row => row.autoId));
-          const tracked = [...(all ? gps.locations(data) : []), ...phoneGps.positions(data, me, all)];
-          return send(res, 200, { autod: [...tracked.filter(row => !workingCars.has(row.autoId)), ...working] });
+          const working = driverWork.positions(data, me, all);
+          const workingDrivers = new Set(working.map(row => row.juhtId));
+          const phones = phoneGps.positions(data, me, all).filter(row => !workingDrivers.has(row.juhtId));
+          const hardware = all ? gps.locations(data).map(row => ({ ...row, allikas: 'navirec' })) : [];
+          return send(res, 200, { autod: [...hardware, ...phones.map(({ juhtId, ...row }) => row), ...working.map(({ juhtId, ...row }) => row)] });
         }
         if (!rg.muuda && !rg.kaik) return noRight();
         return await gps.route({ req, res, parts: parts.slice(1), method, me, A, send, readBody, rights: rg });
@@ -437,7 +442,8 @@ async function api(req, res, parts) {
     if (!id && method === 'GET') return send(res, 200, users.list());
     if (!id && method === 'POST') {
       const b = await readBody(req);
-      const u = users.create({ nimi: b.nimi, email: b.email, roll: b.roll, password: b.password || null, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
+      if (b.kutse && !users.validEmail(String(b.email || '').trim())) return send(res, 400, { error: 'Kutse saatmiseks sisesta e-posti aadress' });
+      const u = users.create({ nimi: b.nimi, email: b.email, kasutajanimi: b.kasutajanimi, toosoit: b.toosoit, roll: b.roll, password: b.password || null, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
       let kiri = null;
       if (b.kutse) { try { await mailResetLink(req, u, true, true); kiri = 'saadetud'; } catch (e) { kiri = 'Kutse saatmine ebaõnnestus: ' + e.message; } }
       A('Kasutaja lisatud', `${u.nimi} <${u.email}> ${u.roll}${b.kutse ? ', kutse ' + kiri : ''}`);
@@ -453,7 +459,7 @@ async function api(req, res, parts) {
     if (id && method === 'PUT') {
       const b = await readBody(req);
       if (id === me.id && (b.roll === 'kasutaja' || b.aktiivne === false)) return send(res, 400, { error: 'Enda admini õigusi ega kontot ei saa siin eemaldada' });
-      const u = users.update(id, { nimi: b.nimi, email: b.email, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
+      const u = users.update(id, { nimi: b.nimi, email: b.email, kasutajanimi: b.kasutajanimi, toosoit: b.toosoit, roll: b.roll, aktiivne: b.aktiivne, password: b.password || undefined, oigused: Array.isArray(b.oigused) ? b.oigused : undefined, linnapiirkonnad: cityAreas(b.linnapiirkonnad) });
       A('Kasutajat muudeti', `${u.nimi} <${u.email}>: ` + ['nimi', 'email', 'roll', 'aktiivne', 'oigused'].filter(k => b[k] !== undefined).map(k => k + '=' + (Array.isArray(b[k]) ? b[k].join('+') : b[k])).join(', ') + (b.password ? ' parool' : ''));
       return send(res, 200, { kasutaja: users.pub(u) });
     }
@@ -495,6 +501,7 @@ async function api(req, res, parts) {
   }
   // ---------- tööajad (ainult admin) ----------
   if (parts[0] === 'tooajad') {
+    if (!isAdmin && method !== 'GET') return adminOnly();
     fs.mkdirSync(TT_DIR, { recursive: true });
     if (parts[1] === 'reeglid' || parts[1] === 'telegram') return tooajad.handle(parts, { method, readBody: () => readBody(req), send: (c, b) => send(res, c, b), isAdmin, A });
     const monthFile = k => path.join(TT_DIR, k + '.json');
@@ -522,9 +529,9 @@ async function api(req, res, parts) {
         // käsitsi muudetud kirjed jäävad alles ja nende automaatset vastet uuesti ei lisata
         const manualKeys = new Set(cur.kirjed.filter(e => e.manual && e.origKey).map(e => e.origKey));
         // Telegrami boti read jäävad alles; sama vahetust (inimene, päev, algus, lõpp) teist korda ei lisata
-        const keep = cur.kirjed.filter(e => e.manual || e.allikas === 'telegram' || !inSpan(e));
+        const keep = cur.kirjed.filter(e => e.manual || e.allikas === 'telegram' || e.allikas === 'kaart' || !inSpan(e));
         const keptKeys = new Set(keep.filter(e => !e.manual && e.key).map(e => e.key));
-        const al0 = aliases(), tgDup = new Set(keep.filter(e => e.allikas === 'telegram').map(e => tooajad.dupKey(e, al0)));
+        const al0 = aliases(), tgDup = new Set(keep.filter(e => e.allikas === 'telegram' || e.allikas === 'kaart').map(e => tooajad.dupKey(e, al0)));
         const add = list.filter(e => !manualKeys.has(e.key) && !keptKeys.has(e.key) && !tgDup.has(tooajad.dupKey(e, al0))).map(e => Object.assign({ id: newId() }, e));
         if (!add.length && keep.length === cur.kirjed.length) continue;
         cur.kirjed = keep.concat(add);
@@ -569,29 +576,68 @@ async function api(req, res, parts) {
         if (n.manual) n.origKey = o.origKey || o.key;
         if (o.allikas) n.allikas = o.allikas;
         if (o.tgAt) n.tgAt = o.tgAt;
+        if (o.allikas === 'kaart') {
+          for (const field of ['tootajaId', 'loikId', 'pausid', 'soiduaeg', 'gpsAlgus', 'gpsLopp', 'tulemus']) n[field] = o[field];
+          if (['date', 'start', 'end', 'hours', 'group'].some(field => n[field] !== o[field])) A('Kaardivahetus parandatud', `${o.id} · ${o.date} ${o.start}–${o.end} ${o.hours} h → ${n.date} ${n.start}–${n.end} ${n.hours} h`);
+          if (n.date === o.date && n.start === o.start && n.end === o.end) n.endDate = o.endDate;
+        }
         const lu = num(e.louna); if (lu > 0 && lu <= 2) n.louna = lu;
         return n;
       });
+      const kept = new Set(cur.kirjed.map(e => e.id));
+      for (const e of oldList) if (e.allikas === 'kaart' && !kept.has(e.id)) A('Kaardivahetus kustutatud', `${e.id} · ${e.date} · ${e.worker}`);
       cur.kirjed = tooajad.keepTelegramOnPut(oldList, cur.kirjed, cur, b.tgSeq);
       cur.muudetud = new Date().toISOString(); cur.muutja = me.nimi; cur.ver = (cur.ver || 0) + 1;
       writeJSON(monthFile(k), cur); A('Tööaegu muudeti', k + ', ' + cur.kirjed.length + ' rida'); return send(res, 200, { ok: true, ver: cur.ver });
     }
     if (k && !parts[2] && method === 'DELETE') { try { fs.renameSync(monthFile(k), monthFile(k) + '.kustutatud-' + Date.now()); A('Tööaegade kuu kustutatud', k); } catch (e) { /* */ } return send(res, 200, { ok: true }); }
     if (k && parts[2] === 'xlsx' && method === 'GET') {
-      try { tooajad.syncMonth(k); } catch (e) { console.error('Telegram → tööajad:', e.message); } // Excelis samad read mis kuu ülevaates
-      const cur = readJSON(monthFile(k), { kirjed: [] }); const al = aliases();
-      const list = cur.kirjed.filter(e => al[e.worker] !== '-').map(e => al[e.worker] ? Object.assign({}, e, { worker: al[e.worker] }) : e).sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
+      const filter = new URL(req.url, 'http://x').searchParams;
+      const from = filter.get('algus'), through = filter.get('lopp'), worker = filter.get('tootaja');
+      const validDay = date => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+      if ((from && !validDay(from)) || (through && !validDay(through)) || (from && through && from > through)) return send(res, 400, { error: 'Vali kehtiv Exceli ajavahemik' });
+      const first = from?.slice(0, 7) || k, last = through?.slice(0, 7) || k;
+      if (first > last) return send(res, 400, { error: 'Vali mõlemad kuupäevad üle mitme kuu eksportimiseks' });
+      const [y, m] = first.split('-').map(Number), [lastYear, lastMonth] = last.split('-').map(Number);
+      const count = (lastYear - y) * 12 + lastMonth - m + 1;
+      if (count > 24) return send(res, 400, { error: 'Exceli ajavahemik võib olla kuni 24 kuud' });
+      const al = aliases();
+      const entries = Array.from({ length: count }, (_, i) => {
+        const month = `${y + Math.floor((m - 1 + i) / 12)}-${String((m - 1 + i) % 12 + 1).padStart(2, '0')}`;
+        try { tooajad.syncMonth(month); } catch (e) { console.error('Telegram → tööajad:', e.message); }
+        return readJSON(monthFile(month), { kirjed: [] }).kirjed;
+      }).flat();
+      const list = entries.filter(e => al[e.worker] !== '-' && (!from || e.date >= from) && (!through || e.date <= through) && (!worker || (al[e.worker] || e.worker) === worker))
+        .map(e => al[e.worker] ? { ...e, worker: al[e.worker] } : e)
+        .sort((a, b) => a.worker.localeCompare(b.worker) || a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
       const workers = [...new Set(list.map(e => e.worker))], groups = [...new Set(list.map(e => e.group))].sort();
       const sum = (w, g) => Math.round(list.filter(e => e.worker === w && (!g || e.group === g)).reduce((t, e) => t + (+e.hours || 0), 0) * 100) / 100;
       const summary = [['Töötaja', ...groups, 'Kokku, h', 'Päevi', 'Hoiatusi']].concat(workers.map(w => [w, ...groups.map(g => sum(w, g) || ''), sum(w), new Set(list.filter(e => e.worker === w && e.hours > 0).map(e => e.date)).size, list.filter(e => e.worker === w && e.warn).length || '']));
       const colSum = i => { const c = colName(i + 1); return { f: `SUM(${c}2:${c}${workers.length + 1})`, v: Math.round(workers.reduce((t, w) => t + (+summary[workers.indexOf(w) + 1][i + 1] || 0), 0) * 100) / 100 }; };
       summary.push(['KOKKU', ...groups.map((g, i) => colSum(i)), colSum(groups.length)]);
       const fh = v => String(Math.round(v * 100) / 100).replace('.', ',');
-      const rows = [['Töötaja', 'Objekt (grupp)', 'Kuupäev', 'Algus', 'Lõpp', 'Tunnid', 'Hoiatus / märkus', 'Sõnum', 'Allikas']].concat(list.map(e => [e.worker, e.group, e.date.split('-').reverse().join('.'), e.start, e.end + (e.endDate && e.endDate !== e.date ? ' (+1)' : ''), +e.hours || 0, [e.warn, e.markus, e.louna ? `lõuna −${fh(e.louna)} h` : '', e.manual ? 'käsitsi' : ''].filter(Boolean).join('; '), (e.src || []).join(' | '), e.allikas === 'telegram' ? 'Telegram' : (e.src || []).length ? 'WhatsApp' : 'käsitsi']));
+      const rows = [['Töötaja', 'Objekt (grupp)', 'Kuupäev', 'Algus', 'Lõpp', 'Tunnid', 'Pausid (h)', 'Mahaarvatud sõit (h)', 'Hoiatus / märkus', 'Sõnum', 'Allikas']].concat(list.map(e => [e.worker, e.group, e.date.split('-').reverse().join('.'), e.start, e.end + (e.endDate && e.endDate !== e.date ? ' (+1)' : ''), +e.hours || 0, e.pausid ?? '', e.soiduaeg ?? '', [e.warn, e.markus, e.louna ? `lõuna −${fh(e.louna)} h` : '', e.manual ? 'käsitsi' : ''].filter(Boolean).join('; '), (e.src || []).join(' | '), e.allikas === 'kaart' ? 'Kaart' : e.allikas === 'telegram' ? 'Telegram' : (e.src || []).length ? 'WhatsApp' : 'käsitsi']));
       const nf = {}; for (let i = 1; i <= groups.length + 1; i++) nf[i] = 1;
+      const groupedHours = (label, period) => {
+        const groups = new Map();
+        for (const e of list.filter(item => validDay(item.date))) {
+          const start = period(e.date), key = JSON.stringify([e.worker, start]);
+          const row = groups.get(key) || [e.worker, start, 0, 0];
+          row[2] += +e.hours || 0;
+          row[3] += +e.pausid || 0;
+          groups.set(key, row);
+        }
+        return [['Töötaja', label, 'Töötunnid', 'Pausid (h)'], ...[...groups.values()].map(([name, start, work, pause]) => [name, start, Math.round(work * 100) / 100, Math.round(pause * 100) / 100])];
+      };
+      const monday = date => {
+        const ms = Date.parse(date), offset = (new Date(ms).getUTCDay() + 6) % 7;
+        return new Date(ms - offset * 86400000).toISOString().slice(0, 10);
+      };
       const out = writeXlsx([
         { name: 'Kokkuvõte ' + k, rows: summary, widths: [22, ...groups.map(() => 14), 12, 8, 10], numFmt: nf, bold: [summary.length - 1] },
-        { name: 'Vahetused', rows, widths: [20, 18, 12, 8, 10, 8, 40, 70, 11], numFmt: { 5: 1 } }]);
+        { name: 'Nädalad', rows: groupedHours('Nädala algus', monday), widths: [22, 16, 14, 14], numFmt: { 2: 1, 3: 1 } },
+        { name: 'Kuud', rows: groupedHours('Kuu', date => date.slice(0, 7)), widths: [22, 16, 14, 14], numFmt: { 2: 1, 3: 1 } },
+        { name: 'Vahetused', rows, widths: [20, 18, 12, 8, 10, 8, 10, 14, 40, 70, 11], numFmt: { 5: 1, 6: 1, 7: 1 } }]);
       res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="Tooajad_${k}.xlsx"`, 'Cache-Control': 'no-store' });
       return res.end(out);
     }

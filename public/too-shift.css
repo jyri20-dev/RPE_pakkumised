@@ -27,3 +27,8 @@
   .tw-driver .shift-buttons { width: 100%; }
   .tw-driver .shift-buttons button { flex: 1 1 auto; }
 }
+.shift-report { display:grid; gap:10px; }
+.shift-report label { display:grid; gap:4px; }
+.shift-report :is(select,textarea,input) { width:100%; min-width:0; }
+.shift-report button { justify-self:start; min-height:44px; }
+.worker-hours li { padding:5px 0; }

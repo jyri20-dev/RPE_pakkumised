@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const REG = root.RPETOO_SETTINGS = root.RPETOO_SETTINGS || {};
-  const GROUPS = [['Haldus', ['toolaadid', 'tehnika', 'autod', 'tootajad', 'piirkonnad', 'kaamerad', 'gps']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
+  const GROUPS = [['Haldus', ['planeerimine', 'piirkonnad', 'kaamerad']], ['Seaded', ['kaart', 'teavitused', 'diag', 'ajalugu']]];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let host = null, cur = '', ctxG = null, prevFocus = null;
 
@@ -29,6 +29,7 @@
   function show(id) {
     const ctx = ctxG, s = REG[id]; if (!host || !s) return; cur = id;
     const main = host.querySelector('#stg_main'); main.setAttribute('aria-labelledby', 'stg_t');
+    host.classList.toggle('stg-planning', id === 'planeerimine');
     main.innerHTML = `<header class="stg-sh"><h2 id="stg_t">${esc(s.title)}</h2>${s.desc ? `<p class="aita">${esc(s.desc)}</p>` : ''}</header><div class="stg-body" id="stg_body"></div>`;
     const body = main.querySelector('#stg_body');
     const sec = Object.assign({}, ctx, { rerender: () => { if (host && cur === id) { const st = main.scrollTop; renderBody(); main.scrollTop = st; host.querySelector('.stg-nav').innerHTML = navHtml(ctx); bindNav(); } }, go: show, close });
@@ -45,9 +46,180 @@
     document.body.appendChild(host); document.body.classList.add('stg-open');
     host.addEventListener('mousedown', e => { if (e.target === host) close(); });
     host.querySelector('#stg_x').onclick = close; document.addEventListener('keydown', onKey, true);
+    if (planningTabs.some(([id]) => id === start)) {
+      ctxG.planTab = start;
+      start = 'planeerimine';
+    }
     show(REG[start] ? start : first);
     const b = host.querySelector('.stg-ni[aria-selected=true]'); if (b) b.focus();
   }
+  const planningTabs = [
+    ['plaan', 'Tööplaan'], ['toolaadid', 'Tööliigid'], ['tehnika', 'Tehnika ja värvid'],
+    ['autod', 'Autod ja juhid'], ['brigaadid', 'Brigaadid'], ['tootajad', 'Töötajad'], ['gps', 'GPS (Navirec)']
+  ];
+
+  REG.planeerimine = {
+    title: 'Töö planeerimine', icon: '▤',
+    render(box, ctx) {
+      const initialArea = ctx.S.piirkond;
+      const selection = { tab: ctx.planTab || 'plaan', area: initialArea, season: ctx.S.hooaeg || 'talv', tool: ctx.S.toolaad || '', busy: false };
+      const mount = () => {
+        box.innerHTML = `<nav class="plan-nav" aria-label="Planeerimine">${planningTabs.map(([id, name]) =>
+          `<button type="button" data-plan-tab="${id}" aria-pressed="${selection.tab === id}">${name}</button>`).join('')}</nav>
+          <div data-plan-content></div>`;
+        box.querySelectorAll('[data-plan-tab]').forEach(button => button.onclick = () => {
+          if (selection.busy) return;
+          selection.tab = button.dataset.planTab;
+          mount();
+          box.querySelector('[aria-pressed="true"]').focus();
+        });
+        const content = box.querySelector('[data-plan-content]');
+        if (selection.tab === 'plaan') return renderPlan(content, ctx, selection);
+        const section = REG[selection.tab];
+        if (section) return section.render(content, { ...ctx, rerender: mount });
+      };
+      return mount();
+    }
+  };
+
+  function renderPlan(box, ctx, state) {
+    const D = ctx.D(), E = ctx.E, seasons = D.hooajad;
+    if (!D.piirkonnad.some(a => a.id === state.area)) state.area = D.piirkonnad[0]?.id || '';
+    const tools = D.toolaadid.filter(t => (t.hooaeg || 'aastaring') === state.season);
+    const tool = tools.find(t => t.id === state.tool) || tools[0];
+    state.tool = tool?.id || '';
+    const plan = tool?.plaanid?.[state.area] || {};
+    const option = (id, name, selected) => `<option value="${E(id)}"${id === selected ? ' selected' : ''}>${E(name)}</option>`;
+    const resources = [
+      { id: 'tehnika', title: 'Tehnika kategooriad', rows: D.tehnika, label: t => t.nimi },
+      { id: 'autod', title: 'Autod', rows: D.autod, label: a => [a.nimi, a.number].filter(Boolean).join(' · ') },
+      { id: 'brigaadid', title: 'Brigaadid', rows: D.brigaadid, label: b => b.nimi },
+      { id: 'tootajad', title: 'Töötajad', rows: D.kasutajad.filter(u => u.juht), label: u => u.nimi }
+    ];
+    const column = ({ id, title, rows, label }) => {
+      const assigned = new Set(plan[id] || []);
+      const card = (row, selected) => `<li draggable="true" data-plan-item="${E(row.id)}" data-kind="${id}">
+        ${row.varv ? `<i class="plan-color" style="--plan-color:${E(row.varv)}" aria-hidden="true"></i>` : ''}
+        <span>${E(label(row))}</span><button type="button" data-plan-set="${selected ? '0' : '1'}" aria-label="${selected ? 'Eemalda' : 'Lisa'} ${E(label(row))}">${selected ? 'Eemalda' : 'Lisa'}</button>
+      </li>`;
+      return `<section class="plan-column"><h3>${title}</h3>
+        <div class="plan-target" data-plan-drop="${id}"><h4>Tööplaanis</h4>
+          <ul>${rows.filter(row => assigned.has(row.id)).map(row => card(row, true)).join('')}</ul>
+          ${rows.some(row => assigned.has(row.id)) ? '' : '<p>Lohista siia või vajuta „Lisa“.</p>'}
+        </div><div class="plan-library"><h4>Saadaval</h4>
+          <ul>${rows.filter(row => !assigned.has(row.id)).map(row => card(row, false)).join('')}</ul>
+          ${rows.some(row => !assigned.has(row.id)) ? '' : '<p>Valikuid pole.</p>'}
+        </div></section>`;
+    };
+    box.innerHTML = `<div class="plan-filters">
+      <label>Piirkond<select data-plan-field="area">${D.piirkonnad.map(a => option(a.id, a.nimi, state.area)).join('')}</select></label>
+      <label>Hooaeg<select data-plan-field="season">${Object.entries(seasons).map(([id, name]) => option(id, name, state.season)).join('')}</select></label>
+      <label>Tööliik<select data-plan-field="tool"${tools.length ? '' : ' disabled'}>${tools.map(t => option(t.id, t.nimi, state.tool)).join('') || '<option>Tööliike pole</option>'}</select></label>
+    </div>
+    ${state.area ? `<form class="plan-add"><label>Lisa tööliik hooajale „${E(seasons[state.season])}“<input name="name" required maxlength="60" placeholder="nt Lumelükkamine"></label>
+      <label>Hooldusrühm<select name="group"><option value="">Määramata</option>${Object.entries(root.RPETOO_HOOLDUS).map(([id, name]) => option(id, name, '')).join('')}</select></label><button type="submit" class="pri">Lisa tööliik</button></form>` : ''}
+    <div data-plan-status role="status"></div>
+    ${tool && state.area ? `<div class="plan-board">${resources.map(column).join('')}</div>
+      <p class="aita plan-note">Tööplaan pakub kaardil selle töö jaoks sobivaid valikuid. Konkreetse töölõigu saad kaardil määrata autole või töötajale.</p>`
+      : `<p class="stg-empty">${state.area ? 'Lisa sellele hooajale esimene tööliik.' : 'Lisa esmalt piirkond.'}</p>`}`;
+    box.querySelectorAll('[data-plan-field]').forEach(input => input.onchange = () => {
+      state[input.dataset.planField] = input.value;
+      renderPlan(box, ctx, state);
+      box.querySelector(`[data-plan-field="${input.dataset.planField}"]`)?.focus();
+    });
+    const commit = async (fn, focus) => {
+      if (state.busy) return;
+      state.busy = true;
+      const controls = [...box.querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled)')];
+      controls.forEach(control => control.disabled = true);
+      try {
+        await fn();
+        await ctx.changed();
+        if (!box.isConnected) return;
+        renderPlan(box, ctx, state);
+        box.querySelector('[data-plan-status]').textContent = 'Tööplaan salvestatud.';
+        (focus?.() || box.querySelector('[data-plan-field="tool"]'))?.focus();
+      } catch (e) {
+        box.querySelector('[data-plan-status]').textContent = e.message;
+        controls.forEach(control => control.disabled = false);
+      } finally { state.busy = false; }
+    };
+    const assign = (item, seotud) => commit(() => ctx.J('tooplaan/' + tool.id, {
+      piirkondId: state.area, liik: item.dataset.kind, id: item.dataset.planItem, seotud
+    }), () => [...box.querySelectorAll('[data-plan-item]')].find(row => row.dataset.planItem === item.dataset.planItem && row.dataset.kind === item.dataset.kind)?.querySelector('button'));
+    const form = box.querySelector('.plan-add');
+    if (form) form.onsubmit = e => {
+      e.preventDefault();
+      const nimi = form.elements.name.value.trim(), hooldusklass = form.elements.group.value;
+      if (!nimi) return;
+      commit(async () => {
+        const result = await ctx.J('toolaad', { nimi, hooaeg: state.season, hooldusklass });
+        state.tool = result.toolaad.id;
+      });
+    };
+    let dragged;
+    box.querySelectorAll('[data-plan-item]').forEach(item => {
+      const button = item.querySelector('button');
+      button.onclick = () => assign(item, button.dataset.planSet === '1');
+      item.ondragstart = e => {
+        if (state.busy || button.dataset.planSet === '0') return e.preventDefault();
+        dragged = item;
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('text/plain', item.dataset.planItem);
+      };
+      item.ondragend = () => {
+        dragged = null;
+        box.querySelectorAll('.plan-target.over').forEach(el => el.classList.remove('over'));
+      };
+    });
+    box.querySelectorAll('[data-plan-drop]').forEach(target => {
+      const accepts = () => dragged?.dataset.kind === target.dataset.planDrop && !state.busy;
+      target.ondragover = e => {
+        if (!accepts()) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        target.classList.add('over');
+      };
+      target.ondragleave = e => { if (!target.contains(e.relatedTarget)) target.classList.remove('over'); };
+      target.ondrop = e => {
+        e.preventDefault();
+        target.classList.remove('over');
+        if (accepts()) assign(dragged, true);
+      };
+    });
+  }
+
+  REG.brigaadid = {
+    title: 'Brigaadid',
+    render(box, ctx) {
+      const { brigaadid, kasutajad, autod } = ctx.D(), E = ctx.E;
+      const workers = kasutajad.filter(u => u.juht);
+      const carName = a => [a.nimi, a.number].filter(Boolean).join(' · ');
+      const form = (team = {}) => `<form class="team-form" data-team="${E(team.id || '')}">
+        <div class="plan-filters"><label>Nimi<input name="nimi" value="${E(team.nimi || '')}" maxlength="80" required></label>
+        <label>Brigaadi auto<select name="autoId"><option value="">Määramata</option>${autod.map(a => `<option value="${E(a.id)}"${a.id === team.autoId ? ' selected' : ''}>${E(carName(a))}</option>`).join('')}</select></label></div>
+        <fieldset class="team-workers"><legend>Töötajad</legend>${workers.map(u => `<label class="keep"><input type="checkbox" name="kasutajad" value="${E(u.id)}"${team.kasutajad?.includes(u.id) ? ' checked' : ''}> ${E(u.nimi)}</label>`).join('') || '<p>Lisa töötaja õigusega „Kaart: juht“.</p>'}</fieldset>
+        <div class="section-actions"><button type="submit" class="pri">${team.id ? 'Salvesta brigaad' : 'Lisa brigaad'}</button>${team.id ? '<button type="button" class="dang" data-delete-team>Kustuta</button>' : ''}</div>
+      </form>`;
+      box.innerHTML = `<section class="team-list"><details open><summary>Uus brigaad</summary>${form()}</details>
+        ${brigaadid.map(team => `<details><summary>${E(team.nimi)} <small>${team.kasutajad.length} töötajat</small></summary>${form(team)}</details>`).join('')}</section>`;
+      box.querySelectorAll('form').forEach(item => {
+        const run = async action => {
+          item.querySelectorAll('button').forEach(b => b.disabled = true);
+          try { await action(); await ctx.changed(); ctx.rerender(); }
+          catch (error) { ctx.toast(error.message); item.querySelectorAll('button').forEach(b => b.disabled = false); }
+        };
+        item.onsubmit = e => {
+          e.preventDefault();
+          const fields = new FormData(item);
+          run(() => ctx.J('brigaad', { id: item.dataset.team || undefined, nimi: fields.get('nimi'), autoId: fields.get('autoId'), kasutajad: fields.getAll('kasutajad') }));
+        };
+        const del = item.querySelector('[data-delete-team]');
+        if (del) del.onclick = () => { if (confirm('Kustuta see brigaad?')) run(() => ctx.J('brigaad/' + item.dataset.team, undefined, 'DELETE')); };
+      });
+    }
+  };
+
   REG.tootajad = {
     title: 'Töötajad', icon: '♙',
     desc: 'Kaardi juhid ning nende seosed kategooriate, autode ja töölõikudega.',
@@ -70,7 +242,7 @@
         <label>Auto<select data-worker-car><option value="">Kõik autod</option><option value="-">Ilma autota</option>${autod.map(a => `<option value="${E(a.id)}">${E(carName(a))}</option>`).join('')}</select></label>
         <p role="status" data-worker-count></p>${admin ? '<a href="#/kasutajad/uus-tootaja" class="btn pri" data-accounts>Lisa töötaja</a>' : ''}</div>
       <div class="people-roster">${[...employeeData.values()].map(({ u, cars, categories, sections }) => `<details class="people-worker" data-worker="${E(u.id)}"><summary>
-        <div class="people-person"><span class="people-avatar" aria-hidden="true">${E(u.nimi.trim().split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase())}</span><div><strong>${E(u.nimi)}</strong><span>${E(u.email)}</span></div></div>
+        <div class="people-person"><span class="people-avatar" aria-hidden="true">${E(u.nimi.trim().split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase())}</span><div><strong>${E(u.nimi)}</strong><span>${E(u.email || u.kasutajanimi)}</span></div></div>
         <div class="people-worker-cars">${cars.length ? cars.map(car => chip(carName(car), car.varv)).join('') : '<small>Autot pole määratud</small>'}</div>
         <span class="people-worker-count">${sections.length} töölõiku</span></summary>
         <div class="people-worker-body">
@@ -90,7 +262,7 @@
         box.querySelectorAll('[data-worker]').forEach(row => {
           const { u, carIds } = employeeData.get(row.dataset.worker), selected = carFilter.value;
           const matchesCar = !selected || (selected === '-' ? carIds.size === 0 : carIds.has(selected));
-          row.hidden = !matchesCar || !`${u.nimi} ${u.email}`.toLocaleLowerCase('et').includes(term);
+          row.hidden = !matchesCar || !`${u.nimi} ${u.email} ${u.kasutajanimi || ''}`.toLocaleLowerCase('et').includes(term);
           if (!row.hidden) shown++;
         });
         box.querySelector('[data-worker-count]').textContent = `${shown} / ${workers.length} töötajat`;

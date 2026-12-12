@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { makeWorkClock } = require('../lib/work-clock');
+const { assignmentsFor } = require('../lib/work-assignments');
 const { makeDriverWork } = require('../lib/driver-work');
 
 const city = { id: '000000000001', nimi: 'Keila', oigused: ['kliendikaart'], aktiivne: true };
@@ -24,7 +26,7 @@ const users = {
 };
 const too = {
   load: () => data,
-  assignedTo: (_data, work, id) => work.juhtId === id,
+  assignedTo: (data, work, id) => work.maarangud?.length ? assignmentsFor(data, work, id).length > 0 : work.juhtId === id,
   update: fn => fn(data, (_who, kind, info) => mapLog.push([kind, info]))
 };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rpe-tooseanss-'));
@@ -33,6 +35,7 @@ const opts = {
   readJSON: (f, fallback) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback,
   writeJSON: (f, data) => fs.writeFileSync(f, JSON.stringify(data))
 };
+opts.clock = makeWorkClock(path.join(dir, 'tooajad'), opts.readJSON, opts.writeJSON);
 let work = makeDriverWork(opts);
 const fix = { lat: 59.299, lon: 24.404, accuracy: 10, speed: 0 };
 const call = async (user, method, action, body = {}, token = user.id) => {
@@ -122,6 +125,41 @@ const post = (who, action, body, token) => call(who, 'POST', action, body, token
   assert.equal((await post(driver, 'alusta', { loikId: another.id }, 'uus-sessioon')).seanss.loikId, another.id);
   assert.equal((await call(planner, 'GET', stale.seanss.id)).seanss.tulemus, 'maarang-muutunud');
   assert.equal(audit.filter(event => event[0] === 'Töö alustatud').length, 4);
+  // The driver, brigade and machine are independent obligations on the same section.
+  const carried = (await call(driver, 'GET', '', {}, 'uus-sessioon')).seanss;
+  await post(driver, 'lopeta', { id: carried.id, tehtud: false }, 'uus-sessioon');
+  const shared = { ...another, id: 'ebcad12159', juhtId: '', toolaadId: 'auto-algus', maarangud: [
+    { liik: 'tootaja', id: driver.id }, { liik: 'brigaad', id: 'br1' }, { liik: 'auto', id: 'machine' }
+  ] };
+  data.brigaadid = [{ id: 'br1', autoId: 'car', kasutajad: [other.id] }];
+  data.autod = [{ id: 'machine', kasutajad: [other.id] }];
+  data.toolaadid = [{ id: 'auto-algus', gpsAlgus: 'auto' }];
+  data.loigud.push(shared);
+  const mark = { loikId: shared.id, ...fix, accuracy: 5 };
+  assert.equal((await post(driver, 'gps-alusta', mark, 'uus-sessioon')).seanss, null);
+  t += 8000;
+  const mine = (await post(driver, 'gps-alusta', { ...mark, lat: 59.2992, lon: 24.4042 }, 'uus-sessioon')).seanss;
+  assert.ok(mine);
+  await assert.rejects(post(other, 'alusta', { loikId: shared.id }), { code: 409 });
+  const teammate = (await post(other, 'alusta', { loikId: shared.id, maarang: 'brigaad:br1' })).seanss;
+  assert.equal(teammate.autoId, 'car');
+  t += 600000;
+  await post(driver, 'paus', { id: mine.id }, 'uus-sessioon');
+  t += 600000;
+  await post(driver, 'jatka', { id: mine.id }, 'uus-sessioon');
+  await post(driver, 'lopeta', { id: mine.id, tehtud: true }, 'uus-sessioon');
+  assert.equal(shared.staatus, 'ootel');
+  assert.ok(shared.maarangud[0].tehtud);
+  await post(other, 'lopeta', { id: teammate.id, tehtud: true });
+  assert.equal(shared.staatus, 'ootel');
+  const machine = (await post(other, 'alusta', { loikId: shared.id, maarang: 'auto:machine' })).seanss;
+  assert.equal(machine.autoId, 'machine');
+  t += 200000;
+  await post(other, 'lopeta', { id: machine.id, tehtud: true });
+  assert.equal(shared.staatus, 'tehtud');
+  const hours = await call(driver, 'GET', 'tunnid', {}, 'uus-sessioon');
+  assert.ok(hours.vahetused.some(row => row.pausid === .17 && row.tunnid === .17));
+  await assert.rejects(call(city, 'GET', 'tunnid'), { code: 403 });
   console.log('driver-work: OK');
 })().catch(error => { console.error(error); process.exitCode = 1; })
   .finally(() => fs.rmSync(dir, { recursive: true, force: true }));

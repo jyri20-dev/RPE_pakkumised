@@ -72,3 +72,21 @@
   .tw #t_cam .cm-t .im { aspect-ratio: 16/10; }
   .tw #t_wx .wx > span b { padding-inline: 0; }
 }
+
+@media (max-width: 800px) {
+  .tw.tw-driver {
+    --map-mobile-height: clamp(210px, 32dvh, 360px);
+    grid-template-areas: "ribbon" "stage" "tools" "status";
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto auto auto auto;
+  }
+  .tw.tw-driver.fold { grid-template-areas: "ribbon" "stage" "status"; grid-template-rows: auto auto auto; }
+  .tw.tw-driver .map-tools {
+    position:static; width:100%; min-width:0; max-height:172px; box-sizing:border-box;
+    box-shadow:none; border-radius:0; padding:6px; background:var(--surface);
+  }
+  .tw.tw-driver .worker-row { min-height:44px; }
+  .tw.tw-driver .map-status { position:sticky; bottom:0; z-index:1011; background:var(--surface); }
+  .tw.tw-driver #t_shift { padding:5px 7px; }
+  .tw.tw-driver .shift-buttons button { min-height:42px; }
+}
